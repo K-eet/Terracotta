@@ -1,0 +1,124 @@
+import json
+import socket
+import sys
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from shutil import copyfile
+from threading import Thread
+from unittest.mock import Mock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api import main
+from scripts import dev
+from terracotta.dataset import DATA_DIR, Dataset, load_dataset
+
+
+@pytest.fixture
+def exports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    for filename in ("mailbox.json", "crm_export.json", "signals.json", "team.json"):
+        copyfile(DATA_DIR / filename, tmp_path / filename)
+
+    def load() -> Dataset:
+        return load_dataset(tmp_path)
+
+    monkeypatch.setattr(main, "load_dataset", load)
+    main.get_dataset.cache_clear()
+    yield tmp_path
+    main.get_dataset.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "broken_field", ["from", "subject", "receivedDateTime", "conversationId"]
+)
+def test_invalid_message_produces_sanitized_readiness_failure(
+    exports: Path, broken_field: str
+) -> None:
+    mailbox = exports / "mailbox.json"
+    payload = json.loads(mailbox.read_text())
+    message = payload["mailboxes"][0]["value"][0]
+    if broken_field == "conversationId":
+        message[broken_field] = "  "
+    else:
+        del message[broken_field]
+    mailbox.write_text(json.dumps(payload))
+
+    with TestClient(main.app) as client:
+        for route in ("/api/health", "/api/demo"):
+            response = client.get(route)
+            assert response.status_code == 503
+            assert response.json() == {
+                "detail": "Invalid data in required export mailbox.json"
+            }
+
+
+def test_readiness_requires_signals_even_for_demo_summary(exports: Path) -> None:
+    (exports / "signals.json").unlink()
+    with TestClient(main.app) as client:
+        for route in ("/api/health", "/api/demo"):
+            response = client.get(route)
+            assert response.status_code == 503
+            assert response.json() == {
+                "detail": "Cannot read required export signals.json"
+            }
+
+
+def test_dev_refuses_an_occupied_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    with socket.socket() as listener:
+        listener.bind((dev.API_HOST, 0))
+        listener.listen()
+        monkeypatch.setattr(dev, "API_PORT", listener.getsockname()[1])
+        with pytest.raises(RuntimeError, match="Cannot bind API"):
+            dev.run()
+
+
+def test_dev_windows_launch_does_not_pass_posix_file_descriptors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    popen = Mock()
+    monkeypatch.setattr(dev, "OS_NAME", "nt")
+    monkeypatch.setattr("scripts.dev.subprocess.Popen", popen)
+    with socket.socket() as listener:
+        assert dev.start_api(listener) is popen.return_value
+        assert listener.fileno() == -1
+    popen.assert_called_once_with(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "api.main:app",
+            "--host",
+            dev.API_HOST,
+            "--port",
+            str(dev.API_PORT),
+        ]
+    )
+
+
+def test_health_probe_ignores_configured_proxies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class HealthHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            assert self.path == "/api/health"
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"status":"ok"}')
+
+    with HTTPServer((dev.API_HOST, 0), HealthHandler) as server:
+        monkeypatch.setattr(
+            dev, "API_URL", f"http://{dev.API_HOST}:{server.server_port}"
+        )
+        monkeypatch.setenv("http_proxy", "http://127.0.0.1:1")
+        monkeypatch.setenv("no_proxy", "")
+        api = Mock()
+        api.poll.return_value = None
+        listener = Thread(target=server.serve_forever)
+        listener.start()
+        try:
+            dev.wait_for_api(api)
+        finally:
+            server.shutdown()
+            listener.join()
