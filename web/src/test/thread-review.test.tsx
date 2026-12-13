@@ -35,18 +35,32 @@ it.each(["approve", "dismiss"] as const)(
   "supports evidence and explicit draft %s",
   async (action) => {
     const state = action === "approve" ? "approved" : "dismissed";
+    let savedDraft: Draft | null = null;
     const requests = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/owners") return Response.json([]);
       if (url.includes("/draft") && !init?.method) {
-        return Response.json(null);
+        return Response.json(savedDraft);
       }
       if (init?.method === "POST") {
         return Response.json(draft);
       }
       if (init?.method === "PATCH") {
-        return Response.json({ ...draft, body: "Edited follow-up", state });
+        savedDraft = { ...draft, body: "Edited follow-up", state };
+        return Response.json(savedDraft);
       }
-      return Response.json(thread);
+      return Response.json(
+        savedDraft?.state === "approved"
+          ? {
+              ...thread,
+              status: "awaiting_reply",
+              next_action: {
+                action: "follow_up",
+                due_date: "2026-12-22",
+                reason: "Follow up after simulated send",
+              },
+            }
+          : thread,
+      );
     });
     vi.stubGlobal("fetch", requests);
     render(
@@ -64,6 +78,11 @@ it.each(["approve", "dismiss"] as const)(
       screen.getByRole("button", { name: new RegExp(action, "i") }),
     );
     expect(await screen.findByText(new RegExp(state, "i"))).toBeVisible();
+    if (action === "approve") {
+      expect(await screen.findByText("Awaiting reply")).toBeVisible();
+      expect(screen.getByText("Due 22 Dec 2026")).toBeVisible();
+      expect(screen.getByText(/simulated send recorded/i)).toBeVisible();
+    }
     expect(requests.mock.calls.some(([url]) => url.endsWith("/send"))).toBe(
       false,
     );
@@ -95,7 +114,7 @@ it("loads the owner's saved draft on thread open", async () => {
     <ThreadPage params={Promise.resolve({ threadId: thread.thread_id })} />,
   );
   expect(await screen.findByDisplayValue("Previously edited")).toBeVisible();
-  expect(screen.getByText("Approved")).toBeVisible();
+  expect(screen.getByText("Approved · simulated send")).toBeVisible();
   expect(
     screen.getByRole("link", { name: /back to my actions/i }),
   ).toHaveAttribute("href", "/?owner_id=owner-1");

@@ -175,6 +175,20 @@ function read<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
+function followUpDate(rules: Rules) {
+  const date = new Date("2026-12-13T12:00:00Z");
+  let remaining = rules.follow_up_working_days;
+  while (remaining > 0) {
+    date.setUTCDate(date.getUTCDate() + 1);
+    if (
+      date.getUTCDay() !== 0 &&
+      date.getUTCDay() !== 6 &&
+      !rules.bank_holidays.includes(date.toISOString().slice(0, 10))
+    )
+      remaining--;
+  }
+  return date.toISOString().slice(0, 10);
+}
 export async function demoRequest(
   raw: string,
   init?: RequestInit,
@@ -182,6 +196,34 @@ export async function demoRequest(
   const url = new URL(raw, "http://demo.local");
   const method = init?.method || "GET";
   const path = url.pathname;
+  const drafts = read<Record<string, Draft>>("terracotta-demo-drafts", {});
+  const rules = read<Rules>("terracotta-demo-rules", defaults);
+  const assessments = threads.map((thread): ThreadAssessment =>
+    drafts[thread.thread_id]?.state === "approved"
+      ? {
+          ...thread,
+          status: "awaiting_reply",
+          contact_email:
+            thread.extracted.referred_contact?.email || thread.contact_email,
+          next_action: {
+            action: "follow_up",
+            due_date: followUpDate(rules),
+            reason:
+              "Simulated send recorded on 13 Dec. Follow up if no reply arrives.",
+          },
+          evidence: [
+            ...thread.evidence,
+            {
+              kind: "message",
+              source_id: "sample-simulated-send-" + thread.thread_id,
+              excerpt:
+                "SIMULATED OUTBOUND · No real email was sent.\n\n" +
+                drafts[thread.thread_id].body,
+            },
+          ],
+        }
+      : thread,
+  );
   if (path === "/api/demo")
     return {
       as_of: "2026-12-13",
@@ -210,13 +252,13 @@ export async function demoRequest(
     return read("terracotta-demo-rules", defaults);
   }
   if (path.startsWith("/api/queue/"))
-    return threads.filter(
+    return assessments.filter(
       (t) =>
         t.owner_id === decodeURIComponent(path.split("/").at(-1)!) &&
         t.next_action.due_date <= "2026-12-13",
     );
   if (path === "/api/threads")
-    return threads.filter(
+    return assessments.filter(
       (t) =>
         (!url.searchParams.get("owner_id") ||
           t.owner_id === url.searchParams.get("owner_id")) &&
@@ -224,11 +266,10 @@ export async function demoRequest(
           t.status === url.searchParams.get("status")),
     );
   const id = decodeURIComponent(path.split("/")[3] || "");
-  const thread = threads.find((t) => t.thread_id === id);
+  const thread = assessments.find((t) => t.thread_id === id);
   if (!thread)
     throw new ApiError(404, "This sample conversation does not exist.");
   if (!path.endsWith("/draft")) return thread;
-  const drafts = read<Record<string, Draft>>("terracotta-demo-drafts", {});
   if (method === "GET") return drafts[id] || null;
   if (method === "POST")
     drafts[id] = {

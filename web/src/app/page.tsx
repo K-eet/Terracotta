@@ -167,7 +167,7 @@ function Queue() {
         )}
         <div className="panel-footer">
           <span>{visible.length} actions in this view</span>
-          <span>Approval only. Nothing is sent automatically.</span>
+          <span>Simulation only. No real email is sent.</span>
         </div>
       </section>
     </>

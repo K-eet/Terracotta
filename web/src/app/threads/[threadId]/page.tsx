@@ -21,7 +21,13 @@ import {
   useResource,
 } from "../../ui";
 
-function DraftEditor({ thread }: { thread: ThreadAssessment }) {
+function DraftEditor({
+  thread,
+  onApproved,
+}: {
+  thread: ThreadAssessment;
+  onApproved: () => void;
+}) {
   const path =
     "/api/threads/" + encodeURIComponent(thread.thread_id) + "/draft";
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -92,6 +98,7 @@ function DraftEditor({ thread }: { thread: ThreadAssessment }) {
       setDraft(value);
       setBody(value.body);
       setSaved(state === "pending");
+      if (state === "approved") onApproved();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save draft.");
     } finally {
@@ -111,7 +118,8 @@ function DraftEditor({ thread }: { thread: ThreadAssessment }) {
       <div className="draft-content">
         <p className="draft-intro">
           A starting point, not an autopilot. Review the evidence and make this
-          message yours.
+          message yours. Approval simulates a send and schedules a follow-up; no
+          real email is sent.
         </p>
         {loading ? (
           <Loading />
@@ -128,10 +136,10 @@ function DraftEditor({ thread }: { thread: ThreadAssessment }) {
             <div className="draft-envelope">
               <span>To</span>
               <strong>
-                {thread.next_action.action === "add_contact_and_start_thread"
-                  ? thread.extracted.referred_contact?.email ||
-                    "Referred contact email not matched"
-                  : thread.contact_email || "Contact not matched"}
+                {thread.extracted.referred_contact?.email ||
+                  (thread.next_action.action === "add_contact_and_start_thread"
+                    ? "Referred contact email not matched"
+                    : thread.contact_email || "Contact not matched")}
               </strong>
               <span>Subject</span>
               <strong>{draft.subject}</strong>
@@ -158,7 +166,7 @@ function DraftEditor({ thread }: { thread: ThreadAssessment }) {
                     ? "Unsaved changes"
                     : "Pending your review"
                 : draft.state === "approved"
-                  ? "Approved"
+                  ? "Approved · simulated send"
                   : "Dismissed"}
             </div>
             {pending ? (
@@ -169,7 +177,7 @@ function DraftEditor({ thread }: { thread: ThreadAssessment }) {
                   disabled={busy || !body.trim()}
                   onClick={() => void review("approved")}
                 >
-                  {busy ? "Saving…" : "Approve draft"}
+                  {busy ? "Saving…" : "Approve & simulate send"}
                 </Button>
                 <Button
                   variant="secondary"
@@ -188,7 +196,9 @@ function DraftEditor({ thread }: { thread: ThreadAssessment }) {
               </div>
             ) : (
               <p className="decision-note">
-                Decision recorded. No email was sent.
+                {draft.state === "approved"
+                  ? "Simulated send recorded. No real email was sent."
+                  : "Dismissal recorded. No email was sent."}
               </p>
             )}
           </>
@@ -217,7 +227,7 @@ function DraftEditor({ thread }: { thread: ThreadAssessment }) {
         )}
       </div>
       <div className="panel-footer">
-        <span>No sending. No CRM write-back.</span>
+        <span>Simulation only. No real email or CRM write-back.</span>
         <span>You stay in control.</span>
       </div>
     </section>
@@ -351,7 +361,7 @@ function Review({ threadId }: { threadId: string }) {
             )}
           </section>
         </div>
-        <DraftEditor thread={t} />
+        <DraftEditor thread={t} onApproved={thread.retry} />
       </div>
     </>
   );

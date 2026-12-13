@@ -8,7 +8,9 @@ Open [the local demo](http://127.0.0.1:3000) or
 [the OpenAPI schema](http://127.0.0.1:8000/openapi.json). The app reads the bundled synthetic
 dataset with no credentials. The workspace includes an owner queue, a searchable team
 pipeline, outreach overlaps, evidence-led draft approval, and editable timing rules.
-Draft approval records a decision only: no email is sent and no CRM is modified.
+Approving a draft simulates an outbound message: the thread becomes Awaiting reply
+and its follow-up is due after the configured working-day interval (7 by default).
+No real email is sent and no CRM is modified.
 
 ### Standalone interactive sample
 
