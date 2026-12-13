@@ -10,6 +10,7 @@ from urllib.request import urlopen
 API_HOST = "127.0.0.1"
 API_PORT = 8000
 API_URL = f"http://{API_HOST}:{API_PORT}"
+OS_NAME = os.name
 
 
 def wait_for_api(api: subprocess.Popen[bytes]) -> None:
@@ -30,9 +31,19 @@ def wait_for_api(api: subprocess.Popen[bytes]) -> None:
     raise RuntimeError("API did not become ready within 15 seconds")
 
 
+def start_api(listener: socket.socket) -> subprocess.Popen[bytes]:
+    command = [sys.executable, "-m", "uvicorn", "api.main:app"]
+    if OS_NAME == "posix":
+        fd = listener.fileno()
+        return subprocess.Popen([*command, "--fd", str(fd)], pass_fds=(fd,))
+    listener.close()
+    return subprocess.Popen([*command, "--host", API_HOST, "--port", str(API_PORT)])
+
+
 def run() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
-        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if OS_NAME == "posix":
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             listener.bind((API_HOST, API_PORT))
         except OSError as error:
@@ -40,17 +51,13 @@ def run() -> int:
                 f"Cannot bind API to {API_URL}: {error.strerror}"
             ) from None
         listener.listen()
-        fd = listener.fileno()
-        with subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "api.main:app", "--fd", str(fd)],
-            pass_fds=(fd,),
-        ) as api:
+        with start_api(listener) as api:
             listener.close()
             try:
                 wait_for_api(api)
                 return subprocess.call(
                     [
-                        "npm",
+                        "npm.cmd" if OS_NAME == "nt" else "npm",
                         "--prefix",
                         "web",
                         "run",

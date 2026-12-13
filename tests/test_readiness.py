@@ -1,8 +1,10 @@
 import json
 import socket
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from shutil import copyfile
+from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -68,3 +70,26 @@ def test_dev_refuses_an_occupied_port(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(dev, "API_PORT", listener.getsockname()[1])
         with pytest.raises(RuntimeError, match="Cannot bind API"):
             dev.run()
+
+
+def test_dev_windows_launch_does_not_pass_posix_file_descriptors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    popen = Mock()
+    monkeypatch.setattr(dev, "OS_NAME", "nt")
+    monkeypatch.setattr(dev.subprocess, "Popen", popen)
+    with socket.socket() as listener:
+        assert dev.start_api(listener) is popen.return_value
+        assert listener.fileno() == -1
+    popen.assert_called_once_with(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "api.main:app",
+            "--host",
+            dev.API_HOST,
+            "--port",
+            str(dev.API_PORT),
+        ]
+    )
