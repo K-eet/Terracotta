@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@devin/ds-kit";
 import type { Owner, ThreadAssessment } from "../contracts.generated";
@@ -11,7 +10,6 @@ import {
   ErrorState,
   Loading,
   OwnerSelect,
-  PageTitle,
   ThreadTable,
   useResource,
 } from "./ui";
@@ -45,42 +43,6 @@ function Queue() {
   const error = owners.error || queue.error;
   return (
     <>
-      <PageTitle
-        eyebrow="YOUR DAILY BRIEF"
-        title="Make the next move."
-        aside={
-          owners.data && (
-            <OwnerSelect
-              owners={owners.data}
-              value={ownerId}
-              onChange={(id) =>
-                router.replace("/?owner_id=" + encodeURIComponent(id), {
-                  scroll: false,
-                })
-              }
-            />
-          )
-        }
-      >
-        The right conversations, at the right time. Every action backed by
-        evidence.
-      </PageTitle>
-      <section className="brief-banner">
-        <div className="brief-icon" aria-hidden="true">
-          ↗
-        </div>
-        <div>
-          <p className="eyebrow">OPPORTUNITY, NOT JUST FOLLOW-UP</p>
-          <h2>A fresh signal can change the conversation.</h2>
-          <p>
-            Funding rounds and finance hires bring deferred prospects back into
-            view.
-          </p>
-        </div>
-        <Link href="/team" className="text-link">
-          Explore the pipeline <span aria-hidden="true">→</span>
-        </Link>
-      </section>
       <div className="metrics" aria-label="Queue overview">
         <div className="metric">
           <span>Actions due</span>
@@ -117,11 +79,19 @@ function Queue() {
         </div>
       </div>
       <section className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Your action queue</h2>
-            <p>Prioritised by due date. You decide what happens next.</p>
-          </div>
+        <div className="panel-heading queue-heading">
+          <h1 className="queue-title">Action Queue</h1>
+          {owners.data && (
+            <OwnerSelect
+              owners={owners.data}
+              value={ownerId}
+              onChange={(id) =>
+                router.replace("/?owner_id=" + encodeURIComponent(id), {
+                  scroll: false,
+                })
+              }
+            />
+          )}
           <label className="search-field">
             <span className="sr-only">Search companies or contacts</span>
             <Input
