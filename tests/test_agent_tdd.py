@@ -372,6 +372,11 @@ def test_referral_email_belongs_to_named_contact(
     ("body", "expected"),
     [
         ("Confirmed for 18 December at 10:00. Could you send the agenda?", "booked"),
+        ("Friday 10am is confirmed; could you send an agenda?", "booked"),
+        (
+            "Friday 18 December at 10:00 is confirmed; could you send an agenda?",
+            "booked",
+        ),
         ("Confirmed. 18 December at 10:00.", "booked"),
         ("That works. Friday 18 December at 10:00.", "booked"),
         ("Confirmed. Is 18 December at 10:00 possible?", "live"),

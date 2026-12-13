@@ -1,7 +1,7 @@
 import re
 from calendar import day_name, month_name
 from dataclasses import dataclass, field
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from html.parser import HTMLParser
 from typing import Literal
 
@@ -71,7 +71,15 @@ _REVISIT = re.compile(
     rf"(?: (?P<year>\d{{4}}))?\b",
     re.IGNORECASE,
 )
-_TIME = re.compile(r"\s*(?:,|at)?\s*(\d{1,2}):(\d{2})(?!\d)")
+_TIME = re.compile(
+    r"\s*(?:,|at)?\s*(?P<hour>\d{1,2})"
+    r"(?::(?P<minute>\d{2})|(?=\s*(?:am|pm)\b))"
+    r"(?:\s*(?P<meridiem>am|pm))?\b",
+    re.IGNORECASE,
+)
+_WEEKDAY_SLOT = re.compile(
+    rf"\b(?P<weekday>{_WEEKDAY_PATTERN}){_TIME.pattern}", re.IGNORECASE
+)
 
 
 def _forward_date(reference: date, month: int, day: int, year: str | None) -> date:
@@ -111,18 +119,31 @@ def _revisit_date(text: str, reference: date) -> date | None:
     return _forward_date(reference, month, 1, match["year"])
 
 
+def _parse_clock(match: re.Match[str]) -> time | None:
+    hour = int(match["hour"])
+    minute = int(match["minute"] or 0)
+    if meridiem := match["meridiem"]:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if meridiem.lower() == "pm" else 0)
+    return time(hour, minute) if hour < 24 and minute < 60 else None
+
+
 def _meeting_time(text: str, reference: date) -> tuple[datetime, bool] | None:
     for match in _DATE.finditer(text):
         clock = _TIME.match(text, match.end())
         day = _parse_date(match, reference)
-        if day and clock:
-            hour, minute = map(int, clock.groups())
-            if hour < 24 and minute < 60:
-                weekday = _DATE_WEEKDAY.search(text, 0, match.start())
-                consistent = (
-                    weekday is None or _WEEKDAYS[weekday[1].casefold()] == day.weekday()
-                )
-                return datetime.combine(day, time(hour, minute)), consistent
+        if day and clock and (start := _parse_clock(clock)) is not None:
+            weekday = _DATE_WEEKDAY.search(text, 0, match.start())
+            consistent = (
+                weekday is None or _WEEKDAYS[weekday[1].casefold()] == day.weekday()
+            )
+            return datetime.combine(day, start), consistent
+    for match in _WEEKDAY_SLOT.finditer(text):
+        if (start := _parse_clock(match)) is not None:
+            weekday_index = _WEEKDAYS[match["weekday"].casefold()]
+            day = reference + timedelta(days=(weekday_index - reference.weekday()) % 7)
+            return datetime.combine(day, start), True
     return None
 
 
@@ -204,29 +225,35 @@ _LIVE = re.compile(
 )
 _BARE_CONFIRMATION = {"confirmed.", "that works."}
 _BARE_MEETING_SLOT = re.compile(
-    rf"(?:(?:{_WEEKDAY_PATTERN})\s+)?{_DATE.pattern}{_TIME.pattern}[.!;]?",
+    rf"(?:(?:{_WEEKDAY_PATTERN})\s+)?{_DATE.pattern}{_TIME.pattern}[.!]?",
+    re.IGNORECASE,
+)
+_SLOT_QUESTION = re.compile(
+    r"^(?:is (?:that|this|the slot) (?:available|free|possible)|"
+    r"(?:does|would) (?:that|this|the slot) work)\b",
     re.IGNORECASE,
 )
 
 
 def _confirmed_meeting_time(text: str, sent: date) -> tuple[datetime, bool] | None:
     previous_was_bare_confirmation = False
-    statements = (
-        clause.strip()
-        for sentence in re.split(r"(?<=[.!?])\s+", text)
-        for clause in ([sentence] if sentence.endswith("?") else sentence.split(";"))
-    )
-    for statement in statements:
-        if not statement.endswith("?") and (
-            _BOOKING.search(statement)
-            or (
-                previous_was_bare_confirmation
-                and _BARE_MEETING_SLOT.fullmatch(statement)
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        clauses = [clause.strip() for clause in sentence.split(";")]
+        for index, clause in enumerate(clauses):
+            next_clause = clauses[index + 1] if index + 1 < len(clauses) else ""
+            slot_is_question = clause.endswith("?") or (
+                next_clause.endswith("?") and _SLOT_QUESTION.match(next_clause)
             )
-        ):
-            if meeting := _meeting_time(statement, sent):
-                return meeting
-        previous_was_bare_confirmation = statement.casefold() in _BARE_CONFIRMATION
+            if not slot_is_question and (
+                _BOOKING.search(clause)
+                or (
+                    previous_was_bare_confirmation
+                    and _BARE_MEETING_SLOT.fullmatch(clause)
+                )
+            ):
+                if meeting := _meeting_time(clause, sent):
+                    return meeting
+            previous_was_bare_confirmation = clause.casefold() in _BARE_CONFIRMATION
     return None
 
 
