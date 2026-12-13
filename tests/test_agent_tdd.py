@@ -365,6 +365,15 @@ def test_referral_does_not_use_the_senders_signature_email(dataset: Dataset) -> 
     [
         ("Confirmed for 18 December at 10:00. Could you send the agenda?", "booked"),
         ("Would 18 December at 10:00 work for me to send an invite?", "live"),
+        ("Confirmed receipt of the deck. Are you free Tuesday 3pm?", "live"),
+        (
+            "Confirmed receipt of the deck. I am free 18 December at 10:00. Does that work?",
+            "live",
+        ),
+        (
+            "Confirmed receipt of the deck; I am free 18 December at 10:00.",
+            "live",
+        ),
     ],
 )
 def test_confirmed_meeting_can_include_an_unrelated_question(

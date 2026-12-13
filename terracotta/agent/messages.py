@@ -188,7 +188,7 @@ _DEFERRAL = re.compile(
 )
 _BOOKING = re.compile(
     r"\b(?:confirmed|booked in|grabbed a slot|see you|speak then|talk then|"
-    r"works for me|is good for me|invite sent|sent (?:an|the) invite|"
+    r"works(?: for me)?|it is|is good for me|invite sent|sent (?:an|the) invite|"
     r"invitation in your calendar)\b",
     re.IGNORECASE,
 )
@@ -198,12 +198,11 @@ _LIVE = re.compile(
 
 
 def _confirmed_meeting_time(text: str, sent: date) -> datetime | None:
-    statements = " ".join(
-        sentence
-        for sentence in re.split(r"(?<=[.!?])\s+", text)
-        if not sentence.endswith("?")
-    )
-    return _meeting_time(statements, sent) if _BOOKING.search(statements) else None
+    for statement in re.split(r"(?<=[.!?;])\s+", text):
+        if not statement.endswith("?") and _BOOKING.search(statement):
+            if meeting := _meeting_time(statement, sent):
+                return meeting
+    return None
 
 
 @dataclass
