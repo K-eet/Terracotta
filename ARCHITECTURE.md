@@ -10,8 +10,8 @@ Approval records a decision; there is no email send or CRM write-back endpoint.
 Requires Python 3.11+, uv and Node.js 22.12+ (LTS). Run `make install` once to install the
 locked dependencies; then `make test`, `make lint` and `make dev` need no
 credentials. Open http://127.0.0.1:3000 (UI stubs) and
-http://127.0.0.1:8000/openapi.json (API contracts). Product routes intentionally return
-501. The API validates all required exports before the web server starts. An
+http://127.0.0.1:8000/openapi.json (API contracts). The API validates all
+required exports before the web server starts. An
 unavailable or invalid export yields a 503 naming the file, not its contents.
 Use `TERRACOTTA_DB_PATH` to override the repo-local SQLite path. `make eval` invokes
 the agent, exports both formats and calls the supplied
@@ -47,7 +47,7 @@ strict xfail/`it.fails` markers for the behavior you implement.
 | GET `/api/conflicts` | Company domains with more than one distinct mailbox owner |
 | GET, PUT `/api/rules` | Load or replace the rule set |
 | GET `/api/threads/{thread_id}/draft?owner_id=…` | Saved draft or `null` for the thread owner; 403 for another owner and 404 for unknown thread |
-| POST `/api/threads/{thread_id}/draft?owner_id=…` | Generate a pending draft |
+| POST `/api/threads/{thread_id}/draft?owner_id=…` | Generate and save a pending draft; 403 for another owner |
 | PATCH `/api/threads/{thread_id}/draft` | `DraftReview` payload to edit, approve or dismiss; 403 for another owner |
 
 The local owner ID is for synthetic demo scoping, not authentication. Before

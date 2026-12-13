@@ -1,7 +1,10 @@
+from collections import defaultdict
 from collections.abc import Callable
 from functools import lru_cache
+from html.parser import HTMLParser
 from os import environ
 from pathlib import Path
+from re import split
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -18,6 +21,7 @@ from terracotta.contracts import (
     Status,
     ThreadAssessment,
     ThreadContext,
+    ThreadMessage,
 )
 from terracotta.dataset import Dataset, DatasetLoadError, TeamMember, load_dataset
 from terracotta.drafting import draft
@@ -68,11 +72,85 @@ def get_draft_source() -> DraftSource:
 DraftDep = Annotated[DraftSource, Depends(get_draft_source)]
 
 
-def get_thread_context_source() -> Callable[[ThreadAssessment], ThreadContext]:
-    def build_context(thread: ThreadAssessment) -> ThreadContext:
-        raise NotImplementedError("TDD: backend API")
+class _BodyParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.parts: list[str] = []
 
-    return build_context
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "br":
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in {"div", "p"}:
+            self.parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        self.parts.append(data)
+
+
+def _message_text(content: str, content_type: str) -> str:
+    if content_type.lower() == "html":
+        parser = _BodyParser()
+        parser.feed(content)
+        parser.close()
+        content = "".join(parser.parts)
+    return split(r"(?im)^\s*_{5,}\s*\n\s*From:", content, maxsplit=1)[0].strip()
+
+
+def _build_context(thread: ThreadAssessment) -> ThreadContext:
+    data = get_dataset()
+    mailbox = next(
+        (box for box in data.mailbox.mailboxes if box.user_id == thread.owner_id),
+        None,
+    )
+    messages = (
+        sorted(
+            (msg for msg in mailbox.value if msg.conversationId == thread.thread_id),
+            key=lambda msg: msg.sentDateTime,
+        )
+        if mailbox is not None
+        else []
+    )
+    if mailbox is None or not messages:
+        raise HTTPException(status_code=404, detail="Thread messages not found")
+    sent_folders = {
+        folder.id
+        for folder in mailbox.mailFolders
+        if folder.wellKnownName == "sentitems"
+    }
+    contact_name = None
+    if thread.contact_email:
+        email = thread.contact_email.casefold()
+        contact_name = next(
+            (
+                address.name
+                for msg in messages
+                for recipient in (msg.from_, *msg.toRecipients, *msg.ccRecipients)
+                if (address := recipient.emailAddress).address.casefold() == email
+                and address.name
+            ),
+            None,
+        )
+    return ThreadContext(
+        subject=messages[0].subject,
+        contact_name=contact_name,
+        messages=tuple(
+            ThreadMessage(
+                message_id=msg.id,
+                direction="outbound"
+                if msg.parentFolderId in sent_folders
+                else "inbound",
+                sent_at=msg.sentDateTime,
+                body=_message_text(msg.body.content, msg.body.contentType),
+            )
+            for msg in messages
+        ),
+    )
+
+
+def get_thread_context_source() -> Callable[[ThreadAssessment], ThreadContext]:
+    return _build_context
 
 
 ThreadContextDep = Annotated[
@@ -80,8 +158,29 @@ ThreadContextDep = Annotated[
 ]
 
 
-def not_implemented() -> HTTPException:
-    return HTTPException(status_code=501, detail="TDD: backend API")
+def _find_owner(owner_id: str) -> TeamMember:
+    for owner in get_dataset().team.users:
+        if owner.user_id == owner_id:
+            return owner
+    raise HTTPException(status_code=404, detail="Owner not found")
+
+
+def _find_thread(
+    thread_id: str, repository: Repository, assessments: AssessmentSource
+) -> ThreadAssessment:
+    for thread in assessments(repository.get_rules()):
+        if thread.thread_id == thread_id:
+            return thread
+    raise HTTPException(status_code=404, detail="Thread not found")
+
+
+def _require_owner(thread: ThreadAssessment, owner_id: str) -> TeamMember:
+    owner = _find_owner(owner_id)
+    if thread.owner_id != owner_id:
+        raise HTTPException(
+            status_code=403, detail="Only the thread owner may manage drafts"
+        )
+    return owner
 
 
 @app.get("/api/health")
@@ -102,14 +201,26 @@ def demo_summary() -> DemoSummary:
 
 @app.get("/api/owners")
 def get_owners() -> list[Owner]:
-    raise not_implemented()
+    return [
+        Owner(user_id=user.user_id, name=user.name, email=user.email)
+        for user in get_dataset().team.users
+    ]
 
 
 @app.get("/api/queue/{owner_id}")
 def get_queue(
     owner_id: str, repository: RepositoryDep, assessments: AssessmentDep
 ) -> list[ThreadAssessment]:
-    raise not_implemented()
+    _find_owner(owner_id)
+    today = get_dataset().team.lender.today
+    return sorted(
+        (
+            thread
+            for thread in assessments(repository.get_rules())
+            if thread.owner_id == owner_id and thread.next_action.due_date <= today
+        ),
+        key=lambda thread: (thread.next_action.due_date, thread.thread_id),
+    )
 
 
 @app.get("/api/threads")
@@ -119,31 +230,64 @@ def list_threads(
     owner_id: str | None = None,
     status: Status | None = None,
 ) -> list[ThreadAssessment]:
-    raise not_implemented()
+    if owner_id is not None:
+        _find_owner(owner_id)
+    return [
+        thread
+        for thread in assessments(repository.get_rules())
+        if (owner_id is None or thread.owner_id == owner_id)
+        and (status is None or thread.status == status)
+    ]
 
 
 @app.get("/api/threads/{thread_id}")
 def get_thread(
     thread_id: str, repository: RepositoryDep, assessments: AssessmentDep
 ) -> ThreadAssessment:
-    raise not_implemented()
+    return _find_thread(thread_id, repository, assessments)
 
 
 @app.get("/api/conflicts")
 def get_conflicts(
     repository: RepositoryDep, assessments: AssessmentDep
 ) -> list[Conflict]:
-    raise not_implemented()
+    by_domain: dict[str, list[ThreadAssessment]] = defaultdict(list)
+    for thread in assessments(repository.get_rules()):
+        domain = (thread.company_domain or "").strip().lower()
+        if domain:
+            by_domain[domain].append(thread)
+
+    conflicts = []
+    for domain, threads in sorted(by_domain.items()):
+        owners = {thread.owner_id for thread in threads}
+        if len(owners) > 1:
+            conflicts.append(
+                Conflict(
+                    company_domain=domain,
+                    company_name=next(
+                        (
+                            thread.company_name
+                            for thread in threads
+                            if thread.company_name
+                        ),
+                        domain,
+                    ),
+                    owner_ids=sorted(owners),
+                    thread_ids=sorted(thread.thread_id for thread in threads),
+                )
+            )
+    return conflicts
 
 
 @app.get("/api/rules")
 def get_rules(repository: RepositoryDep) -> Rules:
-    raise not_implemented()
+    return repository.get_rules()
 
 
 @app.put("/api/rules")
 def put_rules(rules: Rules, repository: RepositoryDep) -> Rules:
-    raise not_implemented()
+    repository.save_rules(rules)
+    return rules
 
 
 @app.get("/api/threads/{thread_id}/draft")
@@ -153,7 +297,9 @@ def get_draft(
     repository: RepositoryDep,
     assessments: AssessmentDep,
 ) -> Draft | None:
-    raise not_implemented()
+    thread = _find_thread(thread_id, repository, assessments)
+    _require_owner(thread, owner_id)
+    return repository.get_draft(thread_id, owner_id)
 
 
 @app.post("/api/threads/{thread_id}/draft")
@@ -165,11 +311,30 @@ def create_draft(
     draft_source: DraftDep,
     context_source: ThreadContextDep,
 ) -> Draft:
-    raise not_implemented()
+    thread = _find_thread(thread_id, repository, assessments)
+    owner = _require_owner(thread, owner_id)
+    pending = draft_source(thread, context_source(thread), owner)
+    repository.save_draft(pending)
+    return pending
 
 
 @app.patch("/api/threads/{thread_id}/draft")
 def review_draft(
-    thread_id: str, review: DraftReview, repository: RepositoryDep
+    thread_id: str,
+    review: DraftReview,
+    repository: RepositoryDep,
+    assessments: AssessmentDep,
 ) -> Draft:
-    raise not_implemented()
+    thread = _find_thread(thread_id, repository, assessments)
+    _require_owner(thread, review.owner_id)
+    saved = repository.get_draft(thread_id, review.owner_id)
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Draft not found")
+    reviewed = saved.model_copy(
+        update={
+            "state": review.state,
+            "body": saved.body if review.body is None else review.body,
+        }
+    )
+    repository.save_draft(reviewed)
+    return reviewed
