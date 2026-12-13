@@ -1014,6 +1014,10 @@ main {
   margin-bottom: 8px;
 }
 .draft-body-label textarea {
+  color: var(--text);
+  -webkit-text-fill-color: var(--text);
+  caret-color: var(--text);
+  color-scheme: light;
   min-height: 300px;
   font-family: var(--font);
   font-size: 0.75rem;
