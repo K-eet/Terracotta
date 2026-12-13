@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { DemoSummary as Summary } from "../contracts.generated";
+import { request } from "./ui";
 
 export default function DemoSummary() {
   const [summary, setSummary] = useState<Summary | "unavailable" | null>(null);
@@ -10,11 +11,10 @@ export default function DemoSummary() {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/api/demo", {
+        const data = await request<Summary>("/api/demo", {
           signal: controller.signal,
         });
-        if (!response.ok) throw new Error("Demo data unavailable");
-        setSummary((await response.json()) as Summary);
+        setSummary(data);
       } catch {
         if (!controller.signal.aborted) setSummary("unavailable");
       }

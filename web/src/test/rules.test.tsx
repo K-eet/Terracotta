@@ -1,9 +1,8 @@
-import { screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import RulesPage from "../app/rules/page";
 import type { Rules } from "../contracts.generated";
-import { expectPageSpec } from "./tdd";
 
 const rules: Rules = {
   follow_up_working_days: 7,
@@ -14,36 +13,45 @@ const rules: Rules = {
   ooo_retry_working_days: 1,
   bank_holidays: ["2026-12-25", "2026-12-28", "2027-01-01"],
 };
-
-it.fails("loads and saves the configured timing rules", async (context) => {
-  const requests = vi.fn(async (_url: string, init?: RequestInit) =>
+it("saves timing edits with the existing holiday calendar", async () => {
+  const api = vi.fn(async (_url: string, init?: RequestInit) =>
     Response.json(
-      init?.method === "PUT" ? { ...rules, follow_up_working_days: 5 } : rules,
+      init?.method === "PUT" ? JSON.parse(String(init.body)) : rules,
     ),
   );
-  vi.stubGlobal("fetch", requests);
-  await expectPageSpec(
-    context,
-    <RulesPage />,
-    "Timing rules editor is not implemented yet.",
-    async () => {
-      const input = await screen.findByRole("spinbutton", {
-        name: /follow.up.*working days/i,
-      });
-      expect(input).toHaveValue(7);
-      const user = userEvent.setup();
-      await user.clear(input);
-      await user.type(input, "5");
-      await user.click(screen.getByRole("button", { name: /save/i }));
-      expect(await screen.findByRole("status")).toHaveTextContent(/saved/i);
-      const put = requests.mock.calls.find(
-        ([, init]) => init?.method === "PUT",
-      );
-      expect(put?.[0]).toBe("/api/rules");
-      expect(JSON.parse(String(put?.[1]?.body))).toEqual({
-        ...rules,
-        follow_up_working_days: 5,
-      });
-    },
+  vi.stubGlobal("fetch", api);
+  render(<RulesPage />);
+  const user = userEvent.setup();
+  const field = await screen.findByLabelText("Follow-up interval");
+  await user.clear(field);
+  await user.type(field, "5");
+  await user.click(screen.getByRole("button", { name: "Save timing rules" }));
+  expect(await screen.findByRole("status")).toHaveTextContent(
+    "Timing rules saved",
   );
+  const saved = api.mock.calls.find(([, init]) => init?.method === "PUT");
+  expect(JSON.parse(String(saved?.[1]?.body))).toEqual({
+    ...rules,
+    follow_up_working_days: 5,
+  });
+});
+it("keeps entered rules and reports a failed save", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === "PUT"
+        ? Response.json({ detail: "Storage unavailable" }, { status: 503 })
+        : Response.json(rules),
+    ),
+  );
+  render(<RulesPage />);
+  const user = userEvent.setup();
+  const field = await screen.findByLabelText("Follow-up interval");
+  await user.clear(field);
+  await user.type(field, "4");
+  await user.click(screen.getByRole("button", { name: "Save timing rules" }));
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent("Storage unavailable"),
+  );
+  expect(field).toHaveValue(4);
 });
