@@ -309,3 +309,29 @@ def test_ooo_does_not_reset_unanswered_outreach(dataset: Dataset) -> None:
         if thread.contact_email == "ben.rossi@jaspon.co"
     )
     assert thread.next_action.action == "close_or_try_other_contact"
+
+
+def test_ooo_range_retries_after_the_end_of_the_absence(
+    dataset: Dataset, dev_labels: list[Label]
+) -> None:
+    label = next(
+        label
+        for label in dev_labels
+        if label.next_action.action == "retry_after_return"
+    )
+    alternate = dataset.model_copy(deep=True)
+    message = next(
+        m
+        for b in alternate.mailbox.mailboxes
+        for m in b.value
+        if m.conversationId == label.thread_id
+        and m.subject.startswith("Automatic reply:")
+    )
+    message.body.content = "I am out of the office from 21 December through 4 January."
+    thread = next(
+        t
+        for t in assess(alternate, as_of=alternate.team.lender.today, rules=Rules())
+        if t.thread_id == label.thread_id
+    )
+    assert thread.extracted.return_date == date(2027, 1, 4)
+    assert thread.next_action.due_date == date(2027, 1, 5)

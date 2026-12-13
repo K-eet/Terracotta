@@ -132,6 +132,24 @@ _OOO = re.compile(
 _RETURN = re.compile(
     r"\b(?:back|return(?:ing)?|out of (?:the )?office until)\b", re.IGNORECASE
 )
+_RANGE_SEPARATOR = re.compile(r"\s*(?:(?:to|through|until)\b|[-–—])\s*", re.IGNORECASE)
+
+
+def _ooo_return_date(text: str, sent: date) -> date | None:
+    marker = _RETURN.search(text)
+    if marker and (explicit := _DATE.search(text, marker.end())):
+        return _parse_date(explicit, sent)
+    first = _DATE.search(text)
+    if not first:
+        return None
+    start = _parse_date(first, sent)
+    if separator := _RANGE_SEPARATOR.match(text, first.end()):
+        end = _DATE.search(text, separator.end())
+        if end:
+            return _parse_date(end, start or sent)
+    return start
+
+
 _NAME = r"[A-Z][\w’'-]+(?: (?:[A-Z][\w’'-]+|van|von|de|del|da|di))+"
 _REFERRALS = (
     re.compile(
@@ -193,9 +211,7 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
     if _BOUNCE.search(message.subject) or _BOUNCE.search(text):
         return Intent("bounce")
     if _OOO.search(message.subject) or _OOO.search(text):
-        marker = _RETURN.search(text)
-        match = _DATE.search(text, marker.end()) if marker else _DATE.search(text)
-        returning = _parse_date(match, sent) if match else None
+        returning = _ooo_return_date(text, sent)
         return Intent(
             "ooo", Extracted(return_date=returning), confident=returning is not None
         )
