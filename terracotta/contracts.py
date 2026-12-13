@@ -1,0 +1,114 @@
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Status = Literal[
+    "awaiting_reply",
+    "live",
+    "meeting_booked",
+    "not_now",
+    "referred",
+    "declined",
+    "bounced_ooo",
+]
+Action = Literal[
+    "follow_up",
+    "close_or_try_other_contact",
+    "reply",
+    "update_crm_stage",
+    "park_until",
+    "re_engage",
+    "add_contact_and_start_thread",
+    "close_and_suppress",
+    "fix_address",
+    "retry_after_return",
+]
+DraftState = Literal["pending", "approved", "dismissed"]
+
+
+class Rules(BaseModel):
+    follow_up_working_days: int = Field(default=7, ge=1)
+    max_unanswered_touches: int = Field(default=3, ge=1)
+    reply_working_days: int = Field(default=2, ge=1)
+    park_days: int = Field(default=90, ge=1)
+    suppress_months: int = Field(default=12, ge=1)
+    ooo_retry_working_days: int = Field(default=1, ge=1)
+    bank_holidays: tuple[date, ...] = (
+        date(2026, 12, 25),
+        date(2026, 12, 28),
+        date(2027, 1, 1),
+    )
+
+
+class NextAction(BaseModel):
+    action: Action
+    due_date: date
+    reason: str
+
+
+class Evidence(BaseModel):
+    kind: Literal["message", "signal"]
+    source_id: str
+    excerpt: str
+
+
+class ReferredContact(BaseModel):
+    name: str
+    email: str | None = None
+    title: str | None = None
+
+
+class Extracted(BaseModel):
+    meeting: datetime | None = None
+    revisit_date: date | None = None
+    return_date: date | None = None
+    referred_contact: ReferredContact | None = None
+    reactivation_signal: str | None = None
+
+
+class ThreadAssessment(BaseModel):
+    thread_id: str
+    owner_id: str
+    company_id: str | None = None
+    company_name: str | None = None
+    company_domain: str | None = None
+    contact_email: str | None = None
+    status: Status
+    next_action: NextAction
+    evidence: list[Evidence] = Field(default_factory=list)
+    extracted: Extracted = Field(default_factory=Extracted)
+    confidence: Literal["high", "low"] = "high"
+
+
+class Conflict(BaseModel):
+    company_domain: str
+    company_name: str
+    owner_ids: list[str]
+    thread_ids: list[str]
+
+
+class Owner(BaseModel):
+    user_id: str
+    name: str
+    email: str
+
+
+class DemoSummary(BaseModel):
+    as_of: date
+    thread_count: int
+    owner_count: int
+
+
+class Draft(BaseModel):
+    thread_id: str
+    owner_id: str
+    subject: str
+    body: str
+    state: DraftState = "pending"
+
+
+class DraftReview(BaseModel):
+    owner_id: str
+    state: DraftState
+    body: str | None = None
