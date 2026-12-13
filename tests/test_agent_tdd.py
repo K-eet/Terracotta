@@ -378,6 +378,8 @@ def test_referral_email_belongs_to_named_contact(
             "booked",
         ),
         ("Confirmed. 18 December at 10:00.", "booked"),
+        ("Confirmed. Friday at 10am.", "booked"),
+        ("Confirmed. Friday at 10am?", "live"),
         ("That works. Friday 18 December at 10:00.", "booked"),
         ("Confirmed. Is 18 December at 10:00 possible?", "live"),
         ("Confirmed. 18 December at 10:00?", "live"),

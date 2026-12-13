@@ -234,7 +234,8 @@ _RESCHEDULE = re.compile(
 )
 _BARE_CONFIRMATION = {"confirmed.", "that works."}
 _BARE_MEETING_SLOT = re.compile(
-    rf"(?:(?:{_WEEKDAY_PATTERN})\s+)?{_DATE.pattern}{_TIME.pattern}[.!]?",
+    rf"(?:(?:next\s+)?(?:{_WEEKDAY_PATTERN})|"
+    rf"(?:(?:{_WEEKDAY_PATTERN})\s+)?{_DATE.pattern}){_TIME.pattern}[.!]?",
     re.IGNORECASE,
 )
 _SLOT_QUESTION = re.compile(
