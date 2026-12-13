@@ -10,6 +10,7 @@ dataset with no credentials. The workspace includes an owner queue, a searchable
 pipeline, outreach overlaps, evidence-led draft approval, and editable timing rules.
 Approving a draft simulates an outbound message: the thread becomes Awaiting reply
 and its follow-up is due after the configured working-day interval (7 by default).
+Confirmed meetings and declined threads retain their status and existing action.
 No real email is sent and no CRM is modified.
 
 ### Standalone interactive sample

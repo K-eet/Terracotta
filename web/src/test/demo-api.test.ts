@@ -4,14 +4,14 @@ import type { Draft, Rules, ThreadAssessment } from "../contracts.generated";
 
 beforeEach(() => localStorage.clear());
 
-async function approveSample(id = "sample-1") {
-  await demoRequest("/api/threads/" + id + "/draft?owner_id=U01", {
+async function approveSample(id = "sample-1", ownerId = "U01") {
+  await demoRequest("/api/threads/" + id + "/draft?owner_id=" + ownerId, {
     method: "POST",
   });
   return demoRequest("/api/threads/" + id + "/draft", {
     method: "PATCH",
     body: JSON.stringify({
-      owner_id: "U01",
+      owner_id: ownerId,
       state: "approved",
       body: "Edited message for a simulated send.",
     }),
@@ -40,6 +40,22 @@ it("simulates approval, persists the outbound evidence, and removes it from toda
     "/api/threads?status=awaiting_reply",
   )) as ThreadAssessment[];
   expect(pipeline.some((item) => item.thread_id === "sample-1")).toBe(true);
+});
+
+it("logs the simulated touch without replacing a confirmed meeting or CRM task", async () => {
+  const before = (await demoRequest(
+    "/api/threads/sample-5",
+  )) as ThreadAssessment;
+  await approveSample("sample-5", "U02");
+  const after = (await demoRequest(
+    "/api/threads/sample-5",
+  )) as ThreadAssessment;
+  expect(after.status).toBe("meeting_booked");
+  expect(after.extracted.meeting).toBe(before.extracted.meeting);
+  expect(after.next_action).toEqual(before.next_action);
+  expect(after.evidence).toHaveLength(before.evidence.length + 1);
+  const queue = (await demoRequest("/api/queue/U02")) as ThreadAssessment[];
+  expect(queue.some((item) => item.thread_id === "sample-5")).toBe(true);
 });
 
 it("uses the current rules and skips bank holidays for simulated follow-ups", async () => {

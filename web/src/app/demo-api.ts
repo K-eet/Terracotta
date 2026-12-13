@@ -198,32 +198,35 @@ export async function demoRequest(
   const path = url.pathname;
   const drafts = read<Record<string, Draft>>("terracotta-demo-drafts", {});
   const rules = read<Rules>("terracotta-demo-rules", defaults);
-  const assessments = threads.map((thread): ThreadAssessment =>
-    drafts[thread.thread_id]?.state === "approved"
-      ? {
-          ...thread,
-          status: "awaiting_reply",
-          contact_email:
-            thread.extracted.referred_contact?.email || thread.contact_email,
-          next_action: {
+  const assessments = threads.map((thread): ThreadAssessment => {
+    if (drafts[thread.thread_id]?.state !== "approved") return thread;
+    const keepStatus =
+      thread.status === "meeting_booked" || thread.status === "declined";
+    return {
+      ...thread,
+      status: keepStatus ? thread.status : "awaiting_reply",
+      contact_email:
+        thread.extracted.referred_contact?.email || thread.contact_email,
+      next_action: keepStatus
+        ? thread.next_action
+        : {
             action: "follow_up",
             due_date: followUpDate(rules),
             reason:
               "Simulated send recorded on 13 Dec. Follow up if no reply arrives.",
           },
-          evidence: [
-            ...thread.evidence,
-            {
-              kind: "message",
-              source_id: "sample-simulated-send-" + thread.thread_id,
-              excerpt:
-                "SIMULATED OUTBOUND · No real email was sent.\n\n" +
-                drafts[thread.thread_id].body,
-            },
-          ],
-        }
-      : thread,
-  );
+      evidence: [
+        ...thread.evidence,
+        {
+          kind: "message",
+          source_id: "sample-simulated-send-" + thread.thread_id,
+          excerpt:
+            "SIMULATED OUTBOUND · No real email was sent.\n\n" +
+            drafts[thread.thread_id].body,
+        },
+      ],
+    };
+  });
   if (path === "/api/demo")
     return {
       as_of: "2026-12-13",

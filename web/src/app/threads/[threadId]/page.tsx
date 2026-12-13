@@ -118,8 +118,8 @@ function DraftEditor({
       <div className="draft-content">
         <p className="draft-intro">
           A starting point, not an autopilot. Review the evidence and make this
-          message yours. Approval simulates a send and schedules a follow-up; no
-          real email is sent.
+          message yours. Approval records a simulated send, never a real email.
+          Confirmed meetings and declines keep their status.
         </p>
         {loading ? (
           <Loading />
