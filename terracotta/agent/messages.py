@@ -204,7 +204,12 @@ _BARE_MEETING_SLOT = re.compile(
 
 def _confirmed_meeting_time(text: str, sent: date) -> datetime | None:
     previous_was_bare_confirmation = False
-    for statement in re.split(r"(?<=[.!?;])\s+", text):
+    statements = (
+        clause.strip()
+        for sentence in re.split(r"(?<=[.!?])\s+", text)
+        for clause in ([sentence] if sentence.endswith("?") else sentence.split(";"))
+    )
+    for statement in statements:
         if not statement.endswith("?") and (
             _BOOKING.search(statement)
             or (
