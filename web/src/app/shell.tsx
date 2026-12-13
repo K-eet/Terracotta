@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { TooltipProvider } from "@devin/ds-kit";
+import { setTheme, TooltipProvider, useTheme } from "@devin/ds-kit";
 import DemoSummary from "./demo-summary";
 
 const links = [
@@ -32,6 +32,10 @@ function savePresentation(enabled: boolean) {
   window.dispatchEvent(new Event(presentationEvent));
 }
 export default function Shell({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  useEffect(() => {
+    if (theme !== "light") setTheme("light");
+  }, [theme]);
   const path = usePathname();
   const presentation = useSyncExternalStore(
     subscribePresentation,
@@ -79,14 +83,6 @@ export default function Shell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="control-note">
-            <span className="control-dot" />
-            <strong>Built around your judgment</strong>
-            <p>
-              Evidence first.
-              <br />A human makes the final call.
-            </p>
-          </div>
           <div className="workspace-owner">
             <span className="workspace-avatar">A</span>
             <div>

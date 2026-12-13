@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { setTheme } from "@devin/ds-kit";
 import Shell from "../app/shell";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
@@ -9,6 +10,22 @@ vi.mock("../app/demo-summary", () => ({ default: () => null }));
 afterEach(() => {
   vi.restoreAllMocks();
   delete document.documentElement.dataset.presentation;
+});
+
+it("keeps workspace controls light when the design kit selects dark mode", () => {
+  setTheme("dark");
+  render(
+    <Shell>
+      <input aria-label="Search companies" />
+    </Shell>,
+  );
+  expect(document.documentElement).toHaveClass("light");
+  expect(document.body).toHaveClass("light");
+  expect(document.documentElement.style.colorScheme).toBe("light");
+
+  act(() => setTheme("dark"));
+  expect(document.documentElement).toHaveClass("light");
+  expect(document.body).not.toHaveClass("dark");
 });
 
 it("keeps the live workspace and TV toggle usable when browser storage is blocked", async () => {
