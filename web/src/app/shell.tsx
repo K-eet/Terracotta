@@ -14,15 +14,22 @@ const links = [
 ];
 const presentationEvent = "terracotta-presentation-change";
 function subscribePresentation(callback: () => void) {
-  window.addEventListener("storage", callback);
   window.addEventListener(presentationEvent, callback);
   return () => {
-    window.removeEventListener("storage", callback);
     window.removeEventListener(presentationEvent, callback);
   };
 }
 function readPresentation() {
-  return localStorage.getItem("terracotta-presentation") === "1";
+  return document.documentElement.dataset.presentation === "true";
+}
+function savePresentation(enabled: boolean) {
+  document.documentElement.dataset.presentation = String(enabled);
+  try {
+    localStorage.setItem("terracotta-presentation", enabled ? "1" : "0");
+  } catch {
+    // Presentation still works for this page when browser storage is blocked.
+  }
+  window.dispatchEvent(new Event(presentationEvent));
 }
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -32,18 +39,17 @@ export default function Shell({ children }: { children: ReactNode }) {
     () => false,
   );
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("present") === "1") {
-      localStorage.setItem("terracotta-presentation", "1");
-      window.dispatchEvent(new Event(presentationEvent));
+    let enabled =
+      new URLSearchParams(window.location.search).get("present") === "1";
+    try {
+      enabled ||= localStorage.getItem("terracotta-presentation") === "1";
+    } catch {
+      // Ignore unavailable persistence rather than breaking the workspace.
     }
+    savePresentation(enabled);
   }, []);
-  useEffect(() => {
-    document.documentElement.dataset.presentation = String(presentation);
-  }, [presentation]);
   function togglePresentation() {
-    const enabled = !presentation;
-    localStorage.setItem("terracotta-presentation", enabled ? "1" : "0");
-    window.dispatchEvent(new Event(presentationEvent));
+    savePresentation(!presentation);
   }
   return (
     <TooltipProvider>
