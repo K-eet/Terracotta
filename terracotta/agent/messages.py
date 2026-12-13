@@ -71,10 +71,11 @@ _REVISIT = re.compile(
     rf"(?: (?P<year>\d{{4}}))?\b",
     re.IGNORECASE,
 )
+_MERIDIEM = r"(?:[ap]m|[ap]\.m)\b"
 _TIME = re.compile(
     r"\s*(?:,|at)?\s*(?P<hour>\d{1,2})"
-    r"(?::(?P<minute>\d{2})|(?=\s*(?:am|pm)\b))"
-    r"(?:\s*(?P<meridiem>am|pm))?\b",
+    rf"(?::(?P<minute>\d{{2}})\b|(?=\s*{_MERIDIEM}))"
+    rf"(?:\s*(?P<meridiem>{_MERIDIEM})\.?)?",
     re.IGNORECASE,
 )
 _WEEKDAY_SLOT = re.compile(
@@ -126,7 +127,7 @@ def _parse_clock(match: re.Match[str]) -> time | None:
     if meridiem := match["meridiem"]:
         if not 1 <= hour <= 12:
             return None
-        hour = hour % 12 + (12 if meridiem.lower() == "pm" else 0)
+        hour = hour % 12 + (12 if meridiem[0].lower() == "p" else 0)
     return time(hour, minute) if hour < 24 and minute < 60 else None
 
 

@@ -445,15 +445,45 @@ def test_mismatched_weekday_needs_owner_confirmation(
 
 
 def test_next_weekday_slot_is_in_the_following_week(dataset: Dataset) -> None:
-    message = dataset.mailbox.mailboxes[0].value[0].model_copy(
-        update={
-            "meetingMessageType": None,
-            "sentDateTime": datetime.fromisoformat("2026-12-11T08:00:00+00:00"),
-        }
+    message = (
+        dataset.mailbox.mailboxes[0]
+        .value[0]
+        .model_copy(
+            update={
+                "meetingMessageType": None,
+                "sentDateTime": datetime.fromisoformat("2026-12-11T08:00:00+00:00"),
+            }
+        )
     )
     intent = read_intent(message, "See you next Friday at 10am.", outbound=True)
     assert intent is not None and intent.kind == "booked"
     assert intent.extracted.meeting == datetime(2026, 12, 18, 10)
+
+
+@pytest.mark.parametrize(
+    "body, hour, minute",
+    [
+        ("See you Friday at 3:30 p.m.", 15, 30),
+        ("See you Friday at 3:30 P.M. Does that work?", 15, 30),
+        ("See you Friday at 10 A.M.; could you send an agenda?", 10, 0),
+    ],
+)
+def test_meeting_slot_with_dotted_meridiem(
+    dataset: Dataset, body: str, hour: int, minute: int
+) -> None:
+    message = (
+        dataset.mailbox.mailboxes[0]
+        .value[0]
+        .model_copy(
+            update={
+                "meetingMessageType": None,
+                "sentDateTime": datetime.fromisoformat("2026-12-13T08:00:00+00:00"),
+            }
+        )
+    )
+    intent = read_intent(message, body, outbound=True)
+    assert intent is not None and intent.kind == "booked"
+    assert intent.extracted.meeting == datetime(2026, 12, 18, hour, minute)
 
 
 @pytest.mark.parametrize("event_type", ["meetingRequest", "meetingAccepted"])
