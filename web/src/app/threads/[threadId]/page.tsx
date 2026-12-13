@@ -109,17 +109,12 @@ function DraftEditor({
   return (
     <section className="panel draft-panel">
       <div className="panel-heading">
-        <div>
-          <p className="eyebrow">HUMAN IN THE LOOP</p>
-          <h2>Your words. Your decision.</h2>
-        </div>
-        <span className="draft-label">Draft review</span>
+        <h2>Draft Review</h2>
       </div>
       <div className="draft-content">
         <p className="draft-intro">
-          A starting point, not an autopilot. Review the evidence and make this
-          message yours. Approval records a simulated send, never a real email.
-          Confirmed meetings and declines keep their status.
+          Approval records a simulated send, never a real email. Confirmed
+          meetings and declines keep their status.
         </p>
         {loading ? (
           <Loading />
@@ -228,7 +223,6 @@ function DraftEditor({
       </div>
       <div className="panel-footer">
         <span>Simulation only. No real email or CRM write-back.</span>
-        <span>You stay in control.</span>
       </div>
     </section>
   );
@@ -334,8 +328,7 @@ function Review({ threadId }: { threadId: string }) {
           <section className="panel evidence-panel">
             <div className="panel-heading">
               <div>
-                <h2>The evidence behind it</h2>
-                <p>Source excerpts from the synthetic mailbox and signals.</p>
+                <h2>evidence</h2>
               </div>
             </div>
             {t.evidence?.length ? (

@@ -555,6 +555,15 @@ main {
 .panel-heading .eyebrow {
   font-size: 0.5rem;
 }
+.queue-heading {
+  flex-wrap: wrap;
+}
+.queue-title {
+  font-size: 1.25rem;
+}
+.queue-heading .search-field {
+  margin-left: auto;
+}
 .search-field {
   width: 240px;
   max-width: 100%;
@@ -870,7 +879,7 @@ main {
 }
 .review-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 25px;
 }
@@ -967,19 +976,8 @@ main {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.draft-panel {
-  position: sticky;
-  top: 25px;
-}
 .draft-panel .panel-heading {
   border-bottom: 1px solid var(--border);
-}
-.draft-label {
-  font-size: 0.5625rem;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  color: var(--text-muted);
-  padding: 4px 7px;
 }
 .draft-content {
   padding: 24px;
