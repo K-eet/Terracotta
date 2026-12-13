@@ -10,7 +10,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 
-from api.repository import Repository, SQLiteRepository
+from api.repository import DraftAlreadySent, Repository, SQLiteRepository
 from api.simulated import SimulatedSend
 from terracotta.agent import assess
 from terracotta.contracts import (
@@ -367,30 +367,17 @@ def review_draft(
 ) -> Draft:
     thread = _find_thread(thread_id, repository, assessments)
     _require_owner(thread, review.owner_id)
-    saved = repository.get_draft(thread_id, review.owner_id)
-    if saved is None:
-        raise HTTPException(status_code=404, detail="Draft not found")
-    reviewed = saved.model_copy(
-        update={
-            "state": review.state,
-            "body": saved.body if review.body is None else review.body,
-        }
+    today = get_dataset().team.lender.today
+    now = datetime.now(UTC)
+    sent_at = (
+        datetime.combine(today, time.max, tzinfo=UTC)
+        if now.date() > today
+        else datetime.combine(today, now.timetz())
     )
-    send = None
-    if review.state == "approved":
-        today = get_dataset().team.lender.today
-        now = datetime.now(UTC)
-        sent_at = (
-            datetime.combine(today, time.max, tzinfo=UTC)
-            if now.date() > today
-            else datetime.combine(today, now.timetz())
-        )
-        send = SimulatedSend(
-            thread_id=thread_id,
-            owner_id=review.owner_id,
-            subject=reviewed.subject,
-            body=reviewed.body,
-            sent_at=sent_at,
-        )
-    repository.save_review(reviewed, send)
+    try:
+        reviewed = repository.save_review(thread_id, review, sent_at)
+    except DraftAlreadySent:
+        raise HTTPException(status_code=409, detail="Draft already sent") from None
+    if reviewed is None:
+        raise HTTPException(status_code=404, detail="Draft not found")
     return reviewed

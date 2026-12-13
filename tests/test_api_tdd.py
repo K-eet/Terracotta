@@ -241,6 +241,37 @@ def test_get_draft_validates_ids(client: TestClient, dataset: Dataset) -> None:
     assert_status(client.get(path), 422)
 
 
+def test_approved_drafts_allow_only_identical_approval_retries(
+    client: TestClient, dataset: Dataset, tmp_path: Path
+) -> None:
+    params = {"owner_id": dataset.team.users[0].user_id}
+    path = "/api/threads/today/draft"
+    assert_status(client.post(path, params=params), 200)
+    approval = {**params, "state": "approved", "body": "Sent body"}
+    approved = client.patch(path, json=approval)
+    assert_status(approved, 200)
+    repo = SQLiteRepository(tmp_path / "test.sqlite3")
+    (sent,) = repo.list_simulated_sends()
+    assert sent.body == "Sent body"
+
+    for retry in (approval, {**params, "state": "approved"}):
+        response = client.patch(path, json=retry)
+        assert_status(response, 200)
+        assert response.json() == approved.json()
+
+    for edit in (
+        {**approval, "body": "Not sent"},
+        {**params, "state": "pending"},
+        {**params, "state": "dismissed"},
+    ):
+        response = client.patch(path, json=edit)
+        assert_status(response, 409)
+        assert response.json() == {"detail": "Draft already sent"}
+
+    assert client.get(path, params=params).json() == approved.json()
+    assert repo.list_simulated_sends() == (sent,)
+
+
 def test_approval_simulates_send_and_reassesses_with_current_rules(
     client: TestClient,
     dataset: Dataset,

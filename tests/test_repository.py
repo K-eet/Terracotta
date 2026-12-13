@@ -3,7 +3,7 @@ from pathlib import Path
 
 from api.repository import SQLiteRepository
 from api.simulated import SimulatedSend
-from terracotta.contracts import Draft, Rules
+from terracotta.contracts import Draft, DraftReview, Rules
 
 
 def test_sqlite_keeps_rules_and_owner_scoped_drafts(tmp_path: Path) -> None:
@@ -33,13 +33,17 @@ def test_sqlite_keeps_one_simulated_send_per_generated_draft(tmp_path: Path) -> 
         sent_at=datetime(2026, 12, 13, tzinfo=UTC),
     )
     repo.save_draft(pending)
-    repo.save_review(approved, send)
-    repo.save_review(approved, send)
+    review = DraftReview(owner_id=pending.owner_id, state="approved")
+    assert repo.save_review(pending.thread_id, review, send.sent_at) == approved
+    assert repo.save_review(pending.thread_id, review, send.sent_at) == approved
     assert repo.list_simulated_sends() == (send,)
 
     repo.save_draft(pending)
     another_send = send.model_copy(update={"body": "Second follow-up"})
-    repo.save_review(approved, another_send)
+    second_review = review.model_copy(update={"body": another_send.body})
+    repo.save_review(pending.thread_id, second_review, another_send.sent_at)
     reopened = SQLiteRepository(path)
-    assert reopened.get_draft("thread", "owner") == approved
+    assert reopened.get_draft("thread", "owner") == approved.model_copy(
+        update={"body": another_send.body}
+    )
     assert reopened.list_simulated_sends() == (send, another_send)

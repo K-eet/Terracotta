@@ -1,10 +1,15 @@
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 from sqlite3 import Connection, connect
 from typing import Protocol
 
 from api.simulated import SimulatedSend
-from terracotta.contracts import Draft, Rules
+from terracotta.contracts import Draft, DraftReview, Rules
+
+
+class DraftAlreadySent(Exception):
+    pass
 
 
 class Repository(Protocol):
@@ -16,7 +21,9 @@ class Repository(Protocol):
 
     def save_draft(self, draft: Draft) -> None: ...
 
-    def save_review(self, draft: Draft, send: SimulatedSend | None) -> None: ...
+    def save_review(
+        self, thread_id: str, review: DraftReview, sent_at: datetime
+    ) -> Draft | None: ...
 
     def list_simulated_sends(self) -> tuple[SimulatedSend, ...]: ...
 
@@ -38,11 +45,7 @@ class SQLiteRepository:
 
     def get_draft(self, thread_id: str, owner_id: str) -> Draft | None:
         with closing(self._connect()) as db:
-            row = db.execute(
-                "SELECT payload FROM drafts WHERE thread_id = ? AND owner_id = ?",
-                (thread_id, owner_id),
-            ).fetchone()
-        return Draft.model_validate_json(row[0]) if row is not None else None
+            return self._read_draft(db, thread_id, owner_id)
 
     def save_draft(self, draft: Draft) -> None:
         with closing(self._connect()) as db, db:
@@ -53,10 +56,29 @@ class SQLiteRepository:
                 (draft.thread_id, draft.owner_id),
             )
 
-    def save_review(self, draft: Draft, send: SimulatedSend | None) -> None:
+    def save_review(
+        self, thread_id: str, review: DraftReview, sent_at: datetime
+    ) -> Draft | None:
         with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            stored = self._read_draft(db, thread_id, review.owner_id)
+            if stored is None:
+                return None
+            body = stored.body if review.body is None else review.body
+            if stored.state == "approved":
+                if review.state != "approved" or body != stored.body:
+                    raise DraftAlreadySent()
+                return stored
+            draft = stored.model_copy(update={"body": body, "state": review.state})
             self._write_draft(db, draft)
-            if send is not None:
+            if draft.state == "approved":
+                send = SimulatedSend(
+                    thread_id=thread_id,
+                    owner_id=draft.owner_id,
+                    subject=draft.subject,
+                    body=draft.body,
+                    sent_at=sent_at,
+                )
                 db.execute(
                     "INSERT INTO simulated_sends (thread_id, owner_id, payload) "
                     "SELECT ?, ?, ? WHERE NOT EXISTS ("
@@ -70,11 +92,20 @@ class SQLiteRepository:
                         draft.owner_id,
                     ),
                 )
+            return draft
 
     def list_simulated_sends(self) -> tuple[SimulatedSend, ...]:
         with closing(self._connect()) as db:
             rows = db.execute("SELECT payload FROM simulated_sends ORDER BY rowid")
             return tuple(SimulatedSend.model_validate_json(row[0]) for row in rows)
+
+    @staticmethod
+    def _read_draft(db: Connection, thread_id: str, owner_id: str) -> Draft | None:
+        row = db.execute(
+            "SELECT payload FROM drafts WHERE thread_id = ? AND owner_id = ?",
+            (thread_id, owner_id),
+        ).fetchone()
+        return Draft.model_validate_json(row[0]) if row is not None else None
 
     @staticmethod
     def _write_draft(db: Connection, draft: Draft) -> None:
@@ -115,7 +146,9 @@ class SupabaseRepository:
     def save_draft(self, draft: Draft) -> None:
         raise NotImplementedError("Supabase adapter is not configured")
 
-    def save_review(self, draft: Draft, send: SimulatedSend | None) -> None:
+    def save_review(
+        self, thread_id: str, review: DraftReview, sent_at: datetime
+    ) -> Draft | None:
         raise NotImplementedError("Supabase adapter is not configured")
 
     def list_simulated_sends(self) -> tuple[SimulatedSend, ...]:
