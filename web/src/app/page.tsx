@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@devin/ds-kit";
 import type { Owner, ThreadAssessment } from "../contracts.generated";
 import {
@@ -15,10 +16,11 @@ import {
   useResource,
 } from "./ui";
 
-export default function QueuePage() {
+function Queue() {
+  const query = useSearchParams();
+  const router = useRouter();
   const owners = useResource<Owner[]>("/api/owners");
-  const [selectedOwner, setSelectedOwner] = useState("");
-  const ownerId = selectedOwner || owners.data?.[0]?.user_id || "";
+  const ownerId = query?.get("owner_id") || owners.data?.[0]?.user_id || "";
   const queue = useResource<ThreadAssessment[]>(
     ownerId ? "/api/queue/" + encodeURIComponent(ownerId) : null,
   );
@@ -51,7 +53,11 @@ export default function QueuePage() {
             <OwnerSelect
               owners={owners.data}
               value={ownerId}
-              onChange={setSelectedOwner}
+              onChange={(id) =>
+                router.replace("/?owner_id=" + encodeURIComponent(id), {
+                  scroll: false,
+                })
+              }
             />
           )
         }
@@ -165,5 +171,13 @@ export default function QueuePage() {
         </div>
       </section>
     </>
+  );
+}
+
+export default function QueuePage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Queue />
+    </Suspense>
   );
 }

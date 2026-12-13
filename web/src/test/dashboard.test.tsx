@@ -1,11 +1,21 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import QueuePage from "../app/page";
 import TeamPage from "../app/team/page";
 import ConflictsPage from "../app/conflicts/page";
 import type { Conflict, Owner } from "../contracts.generated";
 import { makeThread } from "./fixtures";
+const navigation = vi.hoisted(() => ({ owner: "", replace: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () =>
+    new URLSearchParams(navigation.owner ? { owner_id: navigation.owner } : {}),
+  useRouter: () => ({ replace: navigation.replace }),
+}));
+afterEach(() => {
+  navigation.owner = "";
+  navigation.replace.mockClear();
+});
 
 const owners: Owner[] = [
   {
@@ -50,6 +60,24 @@ function mockApi(responses: Record<string, unknown>) {
 }
 
 describe("owner queue", () => {
+  it("reopens the reviewed owner's queue from the URL and updates its selection URL", async () => {
+    navigation.owner = "owner-2";
+    mockApi({
+      "/api/owners": owners,
+      "/api/queue/owner-2": [
+        makeThread({ owner_id: "owner-2", company_name: "Beacon" }),
+      ],
+    });
+    render(<QueuePage />);
+    expect(await screen.findByText("Beacon")).toBeVisible();
+    expect(screen.getByLabelText("Owner")).toHaveValue("owner-2");
+    await userEvent
+      .setup()
+      .selectOptions(screen.getByLabelText("Owner"), "owner-1");
+    expect(navigation.replace).toHaveBeenCalledWith("/?owner_id=owner-1", {
+      scroll: false,
+    });
+  });
   it("shows the owner's overdue work with a reason and an evidence link", async () => {
     mockApi({ "/api/owners": owners, "/api/queue/owner-1": [thread] });
     render(<QueuePage />);

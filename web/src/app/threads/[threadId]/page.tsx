@@ -237,7 +237,10 @@ function Review({ threadId }: { threadId: string }) {
   const owner = owners.data?.find((o) => o.user_id === t.owner_id);
   return (
     <>
-      <Link className="back-link" href="/">
+      <Link
+        className="back-link"
+        href={"/?owner_id=" + encodeURIComponent(t.owner_id)}
+      >
         ← Back to my actions
       </Link>
       <PageTitle

@@ -97,6 +97,9 @@ it("loads the owner's saved draft on thread open", async () => {
   expect(await screen.findByDisplayValue("Previously edited")).toBeVisible();
   expect(screen.getByText("Approved")).toBeVisible();
   expect(
+    screen.getByRole("link", { name: /back to my actions/i }),
+  ).toHaveAttribute("href", "/?owner_id=owner-1");
+  expect(
     screen.queryByRole("button", { name: /generate draft/i }),
   ).not.toBeInTheDocument();
 });
