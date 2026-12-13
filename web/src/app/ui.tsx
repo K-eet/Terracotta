@@ -112,17 +112,17 @@ export function PageTitle({
   children,
   aside,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   aside?: React.ReactNode;
 }) {
   return (
     <div className="page-heading">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1>{title}</h1>
-        <p className="subtitle">{children}</p>
+        {children && <p className="subtitle">{children}</p>}
       </div>
       {aside}
     </div>

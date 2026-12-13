@@ -328,7 +328,7 @@ function Review({ threadId }: { threadId: string }) {
           <section className="panel evidence-panel">
             <div className="panel-heading">
               <div>
-                <h2>evidence</h2>
+                <h2>Evidence</h2>
               </div>
             </div>
             {t.evidence?.length ? (
