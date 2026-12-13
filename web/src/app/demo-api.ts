@@ -235,14 +235,23 @@ export async function demoRequest(
       thread_id: id,
       owner_id: thread.owner_id,
       state: "pending",
-      subject: "Re: Exploring the next stage of growth",
+      subject:
+        thread.next_action.action === "add_contact_and_start_thread"
+          ? "Introduction: growth financing"
+          : "Re: Exploring the next stage of growth",
       body:
         "Hi " +
-        (thread.contact_email?.startsWith("rhaddad") ? "Rosa" : "there") +
+        (thread.next_action.action === "add_contact_and_start_thread"
+          ? thread.extracted.referred_contact?.name || "there"
+          : thread.contact_email?.startsWith("rhaddad")
+            ? "Rosa"
+            : "there") +
         ",\n\n" +
-        (thread.next_action.action === "re_engage"
-          ? "Congratulations on the new equity round. When we last spoke, you mentioned revisiting growth financing once the raise was complete."
-          : "I wanted to pick up our conversation about growth financing.") +
+        (thread.next_action.action === "add_contact_and_start_thread"
+          ? "Your finance team referred me to you as the right person to speak with about growth financing. I’m Eleanor at Ashbrook Growth Capital."
+          : thread.next_action.action === "re_engage"
+            ? "Congratulations on the new equity round. When we last spoke, you mentioned revisiting growth financing once the raise was complete."
+            : "I wanted to pick up our conversation about growth financing.") +
         "\n\nWould it be useful to compare notes on how a growth facility could support your next phase of expansion alongside the equity? Happy to find a time that works for you.\n\nBest,\n" +
         owners.find((o) => o.user_id === thread.owner_id)?.name,
     };

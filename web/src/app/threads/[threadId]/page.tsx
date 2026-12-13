@@ -127,7 +127,12 @@ function DraftEditor({ thread }: { thread: ThreadAssessment }) {
           <>
             <div className="draft-envelope">
               <span>To</span>
-              <strong>{thread.contact_email || "Contact not matched"}</strong>
+              <strong>
+                {thread.next_action.action === "add_contact_and_start_thread"
+                  ? thread.extracted.referred_contact?.email ||
+                    "Referred contact email not matched"
+                  : thread.contact_email || "Contact not matched"}
+              </strong>
               <span>Subject</span>
               <strong>{draft.subject}</strong>
             </div>

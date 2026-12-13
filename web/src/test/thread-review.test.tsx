@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import ThreadPage from "../app/threads/[threadId]/page";
 import type { Draft } from "../contracts.generated";
 import { makeThread } from "./fixtures";
+import { demoRequest } from "../app/demo-api";
 
 const thread = makeThread({
   thread_id: "thread-1",
@@ -98,4 +99,34 @@ it("loads the owner's saved draft on thread open", async () => {
   expect(
     screen.queryByRole("button", { name: /generate draft/i }),
   ).not.toBeInTheDocument();
+});
+
+it("addresses referral introductions to the referred contact", async () => {
+  localStorage.clear();
+  const referred = (await demoRequest(
+    "/api/threads/sample-4",
+  )) as typeof thread;
+  const introduction = (await demoRequest(
+    "/api/threads/sample-4/draft?owner_id=U01",
+    { method: "POST" },
+  )) as Draft;
+  expect(introduction.body).toContain("Hi Alex Morgan");
+  expect(introduction.subject).toMatch(/introduction/i);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      Response.json(
+        url === "/api/owners"
+          ? []
+          : url.includes("/draft?")
+            ? introduction
+            : referred,
+      ),
+    ),
+  );
+  render(<ThreadPage params={Promise.resolve({ threadId: "sample-4" })} />);
+  expect(
+    await screen.findByRole("textbox", { name: /draft body/i }),
+  ).toHaveValue(introduction.body);
+  expect(screen.getByText("alex@rooken.tech")).toBeVisible();
 });
