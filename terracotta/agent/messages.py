@@ -1,5 +1,5 @@
 import re
-from calendar import month_name
+from calendar import day_name, month_name
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from html.parser import HTMLParser
@@ -195,13 +195,26 @@ _BOOKING = re.compile(
 _LIVE = re.compile(
     r"\?|\b(?:happy to (?:chat|talk)|let's talk|come back to you)\b", re.IGNORECASE
 )
+_BARE_CONFIRMATION = {"confirmed.", "that works."}
+_BARE_MEETING_SLOT = re.compile(
+    rf"(?:(?:{'|'.join(day_name)})\s+)?{_DATE.pattern}{_TIME.pattern}[.!;]?",
+    re.IGNORECASE,
+)
 
 
 def _confirmed_meeting_time(text: str, sent: date) -> datetime | None:
+    previous_was_bare_confirmation = False
     for statement in re.split(r"(?<=[.!?;])\s+", text):
-        if not statement.endswith("?") and _BOOKING.search(statement):
+        if not statement.endswith("?") and (
+            _BOOKING.search(statement)
+            or (
+                previous_was_bare_confirmation
+                and _BARE_MEETING_SLOT.fullmatch(statement)
+            )
+        ):
             if meeting := _meeting_time(statement, sent):
                 return meeting
+        previous_was_bare_confirmation = statement.casefold() in _BARE_CONFIRMATION
     return None
 
 
