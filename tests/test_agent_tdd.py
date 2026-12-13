@@ -344,20 +344,28 @@ def test_ooo_range_retries_after_the_end_of_the_absence(
     assert thread.next_action.due_date == date(2027, 1, 5)
 
 
-def test_referral_does_not_use_the_senders_signature_email(dataset: Dataset) -> None:
+@pytest.mark.parametrize(
+    ("body", "email"),
+    [
+        ("Please speak to Jane Doe (CFO). Best, Alex Smith alex@example.com", None),
+        ("Contact Jane Doe at jane@example.com.", "jane@example.com"),
+        ("Contact Jane Doe on jane@example.com.", "jane@example.com"),
+        ("Contact Jane Doe via jane@example.com.", "jane@example.com"),
+        ("Contact Jane Doe: jane@example.com.", "jane@example.com"),
+    ],
+)
+def test_referral_email_belongs_to_named_contact(
+    dataset: Dataset, body: str, email: str | None
+) -> None:
     message = (
         dataset.mailbox.mailboxes[0]
         .value[0]
         .model_copy(update={"subject": "Re: Introduction", "meetingMessageType": None})
     )
-    intent = read_intent(
-        message,
-        "Please speak to Jane Doe (CFO). Best, Alex Smith alex@example.com",
-        outbound=False,
-    )
+    intent = read_intent(message, body, outbound=False)
     assert intent is not None and intent.extracted.referred_contact is not None
     assert intent.extracted.referred_contact.name == "Jane Doe"
-    assert intent.extracted.referred_contact.email is None
+    assert intent.extracted.referred_contact.email == email
 
 
 @pytest.mark.parametrize(

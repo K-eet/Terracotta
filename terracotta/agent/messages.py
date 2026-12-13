@@ -167,7 +167,7 @@ _REFERRALS = (
 )
 _EMAIL = r"(?P<email>[\w.+%-]+@[\w.-]+\.[a-z]{2,})\b"
 _ADJACENT_REFERRAL_EMAIL = re.compile(
-    rf"\s*(?:this\s*)?[,:(<]?\s*{_EMAIL}", re.IGNORECASE
+    rf"\s*(?:(?:this|at|on|via)\b\s*)?[,:(<]?\s*{_EMAIL}", re.IGNORECASE
 )
 _EXPLICIT_REFERRAL_EMAIL = re.compile(
     rf"\b(?:(?:their|her|his) email(?: is|:)|"
