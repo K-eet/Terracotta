@@ -4,8 +4,7 @@ from pathlib import Path
 from sqlite3 import Connection, connect
 from typing import Protocol
 
-from api.simulated import SimulatedSend
-from terracotta.contracts import Draft, DraftReview, Rules
+from terracotta.contracts import Draft, DraftReview, Rules, SimulatedSend
 
 
 class DraftAlreadySent(Exception):

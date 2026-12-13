@@ -2,8 +2,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from api.repository import SQLiteRepository
-from api.simulated import SimulatedSend
-from terracotta.contracts import Draft, DraftReview, Rules
+from terracotta.contracts import Draft, DraftReview, Rules, SimulatedSend
 
 
 def test_sqlite_keeps_rules_and_owner_scoped_drafts(tmp_path: Path) -> None:

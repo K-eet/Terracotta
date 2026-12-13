@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -21,6 +21,7 @@ from terracotta.contracts import (
     Evidence,
     NextAction,
     Rules,
+    SimulatedSend,
     ThreadAssessment,
     ThreadContext,
 )
@@ -340,12 +341,32 @@ def test_approval_simulates_send_and_reassesses_with_current_rules(
     )
 
     def fake_assess(
-        data: Dataset, *, as_of: date, rules: Rules
+        data: Dataset,
+        *,
+        as_of: date,
+        rules: Rules,
+        simulated_sends: Sequence[SimulatedSend] = (),
     ) -> list[ThreadAssessment]:
         assert data.team.lender.today == today
         assert as_of == today
+        updated = assessment
+        if simulated_sends:
+            (send,) = simulated_sends
+            assert (send.thread_id, send.owner_id) == ("today", owner.user_id)
+            assert send.body == "Approved copy"
+            due_dates = {7: date(2026, 12, 22), 10: date(2026, 12, 29)}
+            updated = assessment.model_copy(
+                update={
+                    "status": "awaiting_reply",
+                    "next_action": NextAction(
+                        action="follow_up",
+                        due_date=due_dates[rules.follow_up_working_days],
+                        reason="Simulated outbound",
+                    ),
+                }
+            )
         return [
-            assessment,
+            updated,
             assessment.model_copy(
                 update={
                     "thread_id": "other",

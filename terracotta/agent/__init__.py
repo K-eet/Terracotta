@@ -1,8 +1,10 @@
 import re
 from calendar import monthrange
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from heapq import merge
 
 from terracotta.agent.messages import (
     BOOKING_EVENT_TYPES,
@@ -10,11 +12,24 @@ from terracotta.agent.messages import (
     message_text,
     read_intent,
 )
-from terracotta.contracts import Evidence, NextAction, Rules, Status, ThreadAssessment
+from terracotta.contracts import (
+    Evidence,
+    NextAction,
+    Rules,
+    SimulatedSend,
+    Status,
+    ThreadAssessment,
+)
 from terracotta.dataset import Company, Dataset, GraphMessage, Signal
 
 
-def assess(dataset: Dataset, *, as_of: date, rules: Rules) -> list[ThreadAssessment]:
+def assess(
+    dataset: Dataset,
+    *,
+    as_of: date,
+    rules: Rules,
+    simulated_sends: Sequence[SimulatedSend] = (),
+) -> list[ThreadAssessment]:
     companies_by_contact = {
         contact.email.lower(): company
         for company in reversed(dataset.crm.companies)
@@ -42,6 +57,11 @@ def assess(dataset: Dataset, *, as_of: date, rules: Rules) -> list[ThreadAssessm
                 threads[message.conversationId].append(
                     _Message(message, box.user_id, outbound)
                 )
+    sends_by_thread: dict[str, list[_SimulatedMessage]] = defaultdict(list)
+    for index, send in enumerate(simulated_sends):
+        if send.sent_at.date() <= as_of:
+            sends_by_thread[send.thread_id].append(_SimulatedMessage(send, index))
+
     results = []
     for thread_id, messages in sorted(threads.items()):
         messages.sort(
@@ -57,8 +77,20 @@ def assess(dataset: Dataset, *, as_of: date, rules: Rules) -> list[ThreadAssessm
             domain or ""
         )
         state = _ThreadState()
-        for item in messages:
-            state.consume(item, message_text(item.message))
+        sends = sorted(
+            (
+                item
+                for item in sends_by_thread.get(thread_id, ())
+                if item.send.owner_id == messages[0].owner_id
+            ),
+            key=lambda item: item.sent_at,
+        )
+        mail_events: Sequence[_Message | _SimulatedMessage] = messages
+        for item in merge(mail_events, sends, key=lambda item: item.sent_at):
+            if isinstance(item, _SimulatedMessage):
+                state.consume_simulated(item)
+            else:
+                state.consume(item, message_text(item.message))
         status, action = _next_action(
             state, as_of, rules, _reactivation(state, signals, domain, company)
         )
@@ -96,6 +128,20 @@ class _Message:
     owner_id: str
     outbound: bool
 
+    @property
+    def sent_at(self) -> datetime:
+        return self.message.sentDateTime
+
+
+@dataclass(frozen=True)
+class _SimulatedMessage:
+    send: SimulatedSend
+    index: int
+
+    @property
+    def sent_at(self) -> datetime:
+        return self.send.sent_at
+
 
 def _domain(email: str) -> str:
     return email.lower().rpartition("@")[2]
@@ -122,6 +168,20 @@ class _ThreadState:
     unanswered: int = 0
     evidence: list[Evidence] = field(default_factory=list)
     calendar_booking: bool = False
+
+    def consume_simulated(self, item: _SimulatedMessage) -> None:
+        send = item.send
+        if self.intent.kind not in {"booked", "declined", "bounce"}:
+            self.intent = Intent("live")
+            self.unanswered += 1
+            self.changed_on = send.sent_at.date()
+        self.evidence.append(
+            Evidence(
+                kind="message",
+                source_id=f"simulated:{send.thread_id}:{item.index}",
+                excerpt=send.body.strip()[:500] or send.subject,
+            )
+        )
 
     def consume(self, item: _Message, text: str) -> None:
         message = item.message

@@ -1,7 +1,7 @@
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 Status = Literal[
     "awaiting_reply",
@@ -116,6 +116,19 @@ class DraftReview(BaseModel):
     owner_id: str
     state: DraftState
     body: str | None = None
+
+
+class SimulatedSend(ResponseModel):
+    thread_id: str
+    owner_id: str
+    subject: str
+    body: str
+    sent_at: AwareDatetime
+
+    @field_validator("sent_at")
+    @classmethod
+    def normalize_utc(cls, value: datetime) -> datetime:
+        return value.astimezone(UTC)
 
 
 class ThreadMessage(BaseModel):
