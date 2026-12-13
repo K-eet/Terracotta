@@ -1,0 +1,1264 @@
+{
+  "as_of": "2026-12-12",
+  "signals": [
+    {
+      "signal_id": "S001",
+      "date": "2026-07-16",
+      "type": "headcount_change",
+      "company_name": "Ferria Med",
+      "company_domain": "ferriamed.tech",
+      "headline": "Ferria Med cuts around 13% of staff",
+      "source": "news",
+      "details": {
+        "change_pct": -13
+      }
+    },
+    {
+      "signal_id": "S002",
+      "date": "2026-07-17",
+      "type": "headcount_change",
+      "company_name": "Tirrra",
+      "company_domain": null,
+      "headline": "Tirrra cuts around 28% of staff",
+      "source": "press_release",
+      "details": {
+        "change_pct": -28
+      }
+    },
+    {
+      "signal_id": "S003",
+      "date": "2026-07-17",
+      "type": "funding_round",
+      "company_name": "Wick Care",
+      "company_domain": "wickcare.com",
+      "headline": "Wick Care raises €46.5m Series B led by Northbeam Ventures",
+      "source": "news",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 46.5,
+        "lead_investor": "Northbeam Ventures"
+      }
+    },
+    {
+      "signal_id": "S004",
+      "date": "2026-07-19",
+      "type": "funding_round",
+      "company_name": "Rooko AB",
+      "company_domain": null,
+      "headline": "Rooko AB raises €22.1m Series B led by Greyfriars Growth",
+      "source": "registry_filing",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 22.1,
+        "lead_investor": "Greyfriars Growth"
+      }
+    },
+    {
+      "signal_id": "S005",
+      "date": "2026-07-24",
+      "type": "funding_round",
+      "company_name": "Valeo Therapeutics",
+      "company_domain": "valeotherapeutics.eu",
+      "headline": "Valeo Therapeutics raises €26.3m Series B led by Ironleaf Capital",
+      "source": "news",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 26.3,
+        "lead_investor": "Ironleaf Capital"
+      }
+    },
+    {
+      "signal_id": "S006",
+      "date": "2026-07-24",
+      "type": "funding_round",
+      "company_name": "Delao",
+      "company_domain": "delao.eu",
+      "headline": "Delao raises €47.1m Series B led by Quarry Hill Partners",
+      "source": "news",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 47.1,
+        "lead_investor": "Quarry Hill Partners"
+      }
+    },
+    {
+      "signal_id": "S007",
+      "date": "2026-07-26",
+      "type": "finance_hire",
+      "company_name": "Birchex Hire",
+      "company_domain": "birchexhire.eu",
+      "headline": "Birchex Hire appoints Tariq Laurent as CFO",
+      "source": "funding_database",
+      "details": {
+        "person_name": "Tariq Laurent",
+        "title": "CFO",
+        "previously": "VP Finance at a Series C fintech"
+      }
+    },
+    {
+      "signal_id": "S008",
+      "date": "2026-07-29",
+      "type": "funding_round",
+      "company_name": "Miraar Health",
+      "company_domain": null,
+      "headline": "Miraar Health raises €29.0m Series B led by Saltmarsh Ventures",
+      "source": "news",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 29.0,
+        "lead_investor": "Saltmarsh Ventures"
+      }
+    },
+    {
+      "signal_id": "S009",
+      "date": "2026-08-01",
+      "type": "funding_round",
+      "company_name": "Quoris Guard",
+      "company_domain": "quorisguard.io",
+      "headline": "Quoris Guard raises €44.7m Series B led by Corvane Partners",
+      "source": "funding_database",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 44.7,
+        "lead_investor": "Corvane Partners"
+      }
+    },
+    {
+      "signal_id": "S010",
+      "date": "2026-08-03",
+      "type": "funding_round",
+      "company_name": "Mossen",
+      "company_domain": "mossen.eu",
+      "headline": "Mossen raises €79.6m Series C led by Corvane Partners",
+      "source": "news",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 79.6,
+        "lead_investor": "Corvane Partners"
+      }
+    },
+    {
+      "signal_id": "S011",
+      "date": "2026-08-04",
+      "type": "funding_round",
+      "company_name": "Delphly",
+      "company_domain": null,
+      "headline": "Delphly raises €73.8m Series C led by Ironleaf Capital",
+      "source": "news",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 73.8,
+        "lead_investor": "Ironleaf Capital"
+      }
+    },
+    {
+      "signal_id": "S012",
+      "date": "2026-08-08",
+      "type": "funding_round",
+      "company_name": "Gyreen",
+      "company_domain": "gyreen.ai",
+      "headline": "Gyreen raises €24.3m Series B led by Wildmere Ventures",
+      "source": "news",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 24.3,
+        "lead_investor": "Wildmere Ventures"
+      }
+    },
+    {
+      "signal_id": "S013",
+      "date": "2026-08-09",
+      "type": "funding_round",
+      "company_name": "Gralra",
+      "company_domain": "gralra.com",
+      "headline": "Gralra raises €96.3m pre-IPO round led by Sablewood Ventures",
+      "source": "news",
+      "details": {
+        "round": "pre-IPO round",
+        "amount_eur_m": 96.3,
+        "lead_investor": "Sablewood Ventures"
+      }
+    },
+    {
+      "signal_id": "S014",
+      "date": "2026-08-09",
+      "type": "headcount_change",
+      "company_name": "Oake Stack",
+      "company_domain": null,
+      "headline": "Oake Stack cuts around 16% of staff",
+      "source": "linkedin",
+      "details": {
+        "change_pct": -16
+      }
+    },
+    {
+      "signal_id": "S015",
+      "date": "2026-08-11",
+      "type": "headcount_change",
+      "company_name": "Gyreen",
+      "company_domain": "gyreen.ai",
+      "headline": "Gyreen headcount up 77% in six months",
+      "source": "linkedin",
+      "details": {
+        "change_pct": 77
+      }
+    },
+    {
+      "signal_id": "S016",
+      "date": "2026-08-14",
+      "type": "headcount_change",
+      "company_name": "Haldis Sec GmbH",
+      "company_domain": "haldissec.com",
+      "headline": "Haldis Sec GmbH cuts around 22% of staff",
+      "source": "linkedin",
+      "details": {
+        "change_pct": -22
+      }
+    },
+    {
+      "signal_id": "S017",
+      "date": "2026-08-16",
+      "type": "lender_facility",
+      "company_name": "Wickly",
+      "company_domain": "wickly.com",
+      "headline": "Wickly secures €4.2m debt facility from a high-street bank",
+      "source": "linkedin",
+      "details": {
+        "facility_eur_m": 4.2,
+        "lender": "a high-street bank"
+      }
+    },
+    {
+      "signal_id": "S018",
+      "date": "2026-08-19",
+      "type": "finance_hire",
+      "company_name": "Caelon",
+      "company_domain": "caelon.com",
+      "headline": "Caelon appoints Sara Oduya as CFO",
+      "source": "funding_database",
+      "details": {
+        "person_name": "Sara Oduya",
+        "title": "CFO",
+        "previously": "Finance Director at a listed software group"
+      }
+    },
+    {
+      "signal_id": "S019",
+      "date": "2026-08-20",
+      "type": "funding_round",
+      "company_name": "Xel",
+      "company_domain": "xel.tech",
+      "headline": "Xel raises €26.2m Series B led by Sablewood Ventures",
+      "source": "news",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 26.2,
+        "lead_investor": "Sablewood Ventures"
+      }
+    },
+    {
+      "signal_id": "S020",
+      "date": "2026-08-20",
+      "type": "funding_round",
+      "company_name": "Ostron",
+      "company_domain": "ostron.tech",
+      "headline": "Ostron raises €141.0m Series D led by Saltmarsh Ventures",
+      "source": "registry_filing",
+      "details": {
+        "round": "Series D",
+        "amount_eur_m": 141.0,
+        "lead_investor": "Saltmarsh Ventures"
+      }
+    },
+    {
+      "signal_id": "S021",
+      "date": "2026-08-22",
+      "type": "headcount_change",
+      "company_name": "Yew Risk",
+      "company_domain": "yewrisk.co",
+      "headline": "Yew Risk cuts around 8% of staff",
+      "source": "registry_filing",
+      "details": {
+        "change_pct": -8
+      }
+    },
+    {
+      "signal_id": "S022",
+      "date": "2026-08-25",
+      "type": "funding_round",
+      "company_name": "Tirrra",
+      "company_domain": "tirrra.co",
+      "headline": "Tirrra raises €29.7m Series B led by Fenwick Row Ventures",
+      "source": "registry_filing",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 29.7,
+        "lead_investor": "Fenwick Row Ventures"
+      }
+    },
+    {
+      "signal_id": "S023",
+      "date": "2026-08-28",
+      "type": "lender_facility",
+      "company_name": "Hald",
+      "company_domain": "hald.eu",
+      "headline": "Hald secures €22.5m debt facility from Torvald Capital",
+      "source": "news",
+      "details": {
+        "facility_eur_m": 22.5,
+        "lender": "Torvald Capital"
+      }
+    },
+    {
+      "signal_id": "S024",
+      "date": "2026-08-29",
+      "type": "funding_round",
+      "company_name": "Emben Hub AB",
+      "company_domain": "embenhub.tech",
+      "headline": "Emben Hub AB raises €100.3m pre-IPO round led by Greyfriars Growth",
+      "source": "news",
+      "details": {
+        "round": "pre-IPO round",
+        "amount_eur_m": 100.3,
+        "lead_investor": "Greyfriars Growth"
+      }
+    },
+    {
+      "signal_id": "S025",
+      "date": "2026-09-01",
+      "type": "headcount_change",
+      "company_name": "Eskris",
+      "company_domain": "eskris.com",
+      "headline": "Eskris cuts around 18% of staff",
+      "source": "linkedin",
+      "details": {
+        "change_pct": -18
+      }
+    },
+    {
+      "signal_id": "S026",
+      "date": "2026-09-02",
+      "type": "headcount_change",
+      "company_name": "Nyxa",
+      "company_domain": "nyxa.com",
+      "headline": "Nyxa headcount up 24% in six months",
+      "source": "news",
+      "details": {
+        "change_pct": 24
+      }
+    },
+    {
+      "signal_id": "S027",
+      "date": "2026-09-02",
+      "type": "finance_hire",
+      "company_name": "Ilex Ledger",
+      "company_domain": "ilexledger.com",
+      "headline": "Ilex Ledger appoints Marek Larsen as VP Finance",
+      "source": "registry_filing",
+      "details": {
+        "person_name": "Marek Larsen",
+        "title": "VP Finance",
+        "previously": "CFO at a scale-up"
+      }
+    },
+    {
+      "signal_id": "S028",
+      "date": "2026-09-03",
+      "type": "funding_round",
+      "company_name": "Hollina",
+      "company_domain": "hollina.ai",
+      "headline": "Hollina raises €84.7m Series C led by Quarry Hill Partners",
+      "source": "news",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 84.7,
+        "lead_investor": "Quarry Hill Partners"
+      }
+    },
+    {
+      "signal_id": "S029",
+      "date": "2026-09-04",
+      "type": "funding_round",
+      "company_name": "Yewra",
+      "company_domain": null,
+      "headline": "Yewra raises €120.0m Series D led by Ostrava Peak Ventures",
+      "source": "press_release",
+      "details": {
+        "round": "Series D",
+        "amount_eur_m": 120.0,
+        "lead_investor": "Ostrava Peak Ventures"
+      }
+    },
+    {
+      "signal_id": "S030",
+      "date": "2026-09-05",
+      "type": "finance_hire",
+      "company_name": "Emberen Risk",
+      "company_domain": null,
+      "headline": "Emberen Risk appoints Isla Becker as VP Finance",
+      "source": "funding_database",
+      "details": {
+        "person_name": "Isla Becker",
+        "title": "VP Finance",
+        "previously": "CFO at a scale-up"
+      }
+    },
+    {
+      "signal_id": "S031",
+      "date": "2026-09-06",
+      "type": "other",
+      "company_name": "Kinden",
+      "company_domain": "kinden.io",
+      "headline": "Kinden acquires smaller competitor",
+      "source": "registry_filing",
+      "details": {
+        "headline": "Kinden acquires smaller competitor"
+      }
+    },
+    {
+      "signal_id": "S032",
+      "date": "2026-09-09",
+      "type": "funding_round",
+      "company_name": "Aster Volt",
+      "company_domain": "astervolt.co",
+      "headline": "Aster Volt raises €72.6m Series C led by Greyfriars Growth",
+      "source": "news",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 72.6,
+        "lead_investor": "Greyfriars Growth"
+      }
+    },
+    {
+      "signal_id": "S033",
+      "date": "2026-09-13",
+      "type": "headcount_change",
+      "company_name": "Miraly",
+      "company_domain": null,
+      "headline": "Miraly cuts around 15% of staff",
+      "source": "news",
+      "details": {
+        "change_pct": -15
+      }
+    },
+    {
+      "signal_id": "S034",
+      "date": "2026-09-14",
+      "type": "lender_facility",
+      "company_name": "Delphra",
+      "company_domain": "delphra.io",
+      "headline": "Delphra secures €9.0m debt facility from Torvald Capital",
+      "source": "news",
+      "details": {
+        "facility_eur_m": 9.0,
+        "lender": "Torvald Capital"
+      }
+    },
+    {
+      "signal_id": "S035",
+      "date": "2026-09-15",
+      "type": "headcount_change",
+      "company_name": "Brinon Grid",
+      "company_domain": "brinongrid.io",
+      "headline": "Brinon Grid headcount up 28% in six months",
+      "source": "funding_database",
+      "details": {
+        "change_pct": 28
+      }
+    },
+    {
+      "signal_id": "S036",
+      "date": "2026-09-17",
+      "type": "headcount_change",
+      "company_name": "Delphio Exchange",
+      "company_domain": null,
+      "headline": "Delphio Exchange headcount up 23% in six months",
+      "source": "linkedin",
+      "details": {
+        "change_pct": 23
+      }
+    },
+    {
+      "signal_id": "S037",
+      "date": "2026-09-18",
+      "type": "funding_round",
+      "company_name": "Yewis Thermal",
+      "company_domain": "yewisthermal.co",
+      "headline": "Yewis Thermal raises €120.9m pre-IPO round led by Oxbow Lane Ventures",
+      "source": "funding_database",
+      "details": {
+        "round": "pre-IPO round",
+        "amount_eur_m": 120.9,
+        "lead_investor": "Oxbow Lane Ventures"
+      }
+    },
+    {
+      "signal_id": "S038",
+      "date": "2026-09-18",
+      "type": "other",
+      "company_name": "Nettly",
+      "company_domain": "nettly.com",
+      "headline": "Nettly launches new product line",
+      "source": "linkedin",
+      "details": {
+        "headline": "Nettly launches new product line"
+      }
+    },
+    {
+      "signal_id": "S039",
+      "date": "2026-09-19",
+      "type": "funding_round",
+      "company_name": "Novex Quantum B.V.",
+      "company_domain": "novexquantum.io",
+      "headline": "Novex Quantum B.V. raises €66.0m Series C led by Ironleaf Capital",
+      "source": "registry_filing",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 66.0,
+        "lead_investor": "Ironleaf Capital"
+      }
+    },
+    {
+      "signal_id": "S040",
+      "date": "2026-09-19",
+      "type": "funding_round",
+      "company_name": "Rhunly Ledger",
+      "company_domain": "rhunlyledger.tech",
+      "headline": "Rhunly Ledger raises €40.2m Series B led by Sablewood Ventures",
+      "source": "news",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 40.2,
+        "lead_investor": "Sablewood Ventures"
+      }
+    },
+    {
+      "signal_id": "S041",
+      "date": "2026-09-22",
+      "type": "finance_hire",
+      "company_name": "Flinto",
+      "company_domain": "flinto.io",
+      "headline": "Flinto appoints Felix Duarte as VP Finance",
+      "source": "news",
+      "details": {
+        "person_name": "Felix Duarte",
+        "title": "VP Finance",
+        "previously": "CFO at a scale-up"
+      }
+    },
+    {
+      "signal_id": "S042",
+      "date": "2026-09-23",
+      "type": "funding_round",
+      "company_name": "Bircha",
+      "company_domain": "bircha.ai",
+      "headline": "Bircha raises €68.0m Series D led by Lumen Ridge Ventures",
+      "source": "funding_database",
+      "details": {
+        "round": "Series D",
+        "amount_eur_m": 68.0,
+        "lead_investor": "Lumen Ridge Ventures"
+      }
+    },
+    {
+      "signal_id": "S043",
+      "date": "2026-09-24",
+      "type": "funding_round",
+      "company_name": "Rhunly Ledger",
+      "company_domain": "rhunlyledger.tech",
+      "headline": "Rhunly Ledger raises €19.7m Series B led by Brightfold Capital",
+      "source": "funding_database",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 19.7,
+        "lead_investor": "Brightfold Capital"
+      }
+    },
+    {
+      "signal_id": "S044",
+      "date": "2026-09-27",
+      "type": "funding_round",
+      "company_name": "Hollinen Cover",
+      "company_domain": "hollinencover.tech",
+      "headline": "Hollinen Cover raises €28.1m Series B led by Lumen Ridge Ventures",
+      "source": "news",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 28.1,
+        "lead_investor": "Lumen Ridge Ventures"
+      }
+    },
+    {
+      "signal_id": "S045",
+      "date": "2026-09-28",
+      "type": "funding_round",
+      "company_name": "Alder",
+      "company_domain": "alder.com",
+      "headline": "Alder raises €64.4m Series C led by Lumen Ridge Ventures",
+      "source": "news",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 64.4,
+        "lead_investor": "Lumen Ridge Ventures"
+      }
+    },
+    {
+      "signal_id": "S046",
+      "date": "2026-09-29",
+      "type": "other",
+      "company_name": "Delais Terra",
+      "company_domain": "delaisterra.co",
+      "headline": "Delais Terra acquires smaller competitor",
+      "source": "funding_database",
+      "details": {
+        "headline": "Delais Terra acquires smaller competitor"
+      }
+    },
+    {
+      "signal_id": "S047",
+      "date": "2026-10-01",
+      "type": "headcount_change",
+      "company_name": "Brinly Cloud",
+      "company_domain": "brinlycloud.io",
+      "headline": "Brinly Cloud headcount up 25% in six months",
+      "source": "news",
+      "details": {
+        "change_pct": 25
+      }
+    },
+    {
+      "signal_id": "S048",
+      "date": "2026-10-02",
+      "type": "other",
+      "company_name": "Sedgeio",
+      "company_domain": "sedgeio.com",
+      "headline": "Sedgeio launches new product line",
+      "source": "registry_filing",
+      "details": {
+        "headline": "Sedgeio launches new product line"
+      }
+    },
+    {
+      "signal_id": "S049",
+      "date": "2026-10-02",
+      "type": "headcount_change",
+      "company_name": "Sedgeon Lock",
+      "company_domain": "sedgeonlock.ai",
+      "headline": "Sedgeon Lock headcount up 75% in six months",
+      "source": "registry_filing",
+      "details": {
+        "change_pct": 75
+      }
+    },
+    {
+      "signal_id": "S050",
+      "date": "2026-10-04",
+      "type": "headcount_change",
+      "company_name": "Bircha B.V.",
+      "company_domain": "bircha.ai",
+      "headline": "Bircha B.V. headcount up 76% in six months",
+      "source": "news",
+      "details": {
+        "change_pct": 76
+      }
+    },
+    {
+      "signal_id": "S051",
+      "date": "2026-10-05",
+      "type": "headcount_change",
+      "company_name": "Delao",
+      "company_domain": null,
+      "headline": "Delao headcount up 21% in six months",
+      "source": "press_release",
+      "details": {
+        "change_pct": 21
+      }
+    },
+    {
+      "signal_id": "S052",
+      "date": "2026-10-10",
+      "type": "funding_round",
+      "company_name": "Odel",
+      "company_domain": null,
+      "headline": "Odel raises €49.0m Series B led by Brightfold Capital",
+      "source": "press_release",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 49.0,
+        "lead_investor": "Brightfold Capital"
+      }
+    },
+    {
+      "signal_id": "S053",
+      "date": "2026-10-10",
+      "type": "finance_hire",
+      "company_name": "Kaelis Trust",
+      "company_domain": null,
+      "headline": "Kaelis Trust appoints Diego Keller as VP Finance",
+      "source": "linkedin",
+      "details": {
+        "person_name": "Diego Keller",
+        "title": "VP Finance",
+        "previously": "Investment banker"
+      }
+    },
+    {
+      "signal_id": "S054",
+      "date": "2026-10-10",
+      "type": "funding_round",
+      "company_name": "Delphly",
+      "company_domain": null,
+      "headline": "Delphly raises €89.4m Series C led by Lumen Ridge Ventures",
+      "source": "news",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 89.4,
+        "lead_investor": "Lumen Ridge Ventures"
+      }
+    },
+    {
+      "signal_id": "S055",
+      "date": "2026-10-11",
+      "type": "funding_round",
+      "company_name": "Mossis Health",
+      "company_domain": "mossishealth.ai",
+      "headline": "Mossis Health raises €57.1m Series C led by Corvane Partners",
+      "source": "funding_database",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 57.1,
+        "lead_investor": "Corvane Partners"
+      }
+    },
+    {
+      "signal_id": "S056",
+      "date": "2026-10-15",
+      "type": "headcount_change",
+      "company_name": "Tamra",
+      "company_domain": "tamra.ai",
+      "headline": "Tamra cuts around 11% of staff",
+      "source": "linkedin",
+      "details": {
+        "change_pct": -11
+      }
+    },
+    {
+      "signal_id": "S057",
+      "date": "2026-10-16",
+      "type": "funding_round",
+      "company_name": "Delphly GmbH",
+      "company_domain": "delphly.eu",
+      "headline": "Delphly GmbH raises €43.0m Series C led by Tallis Bridge Capital",
+      "source": "linkedin",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 43.0,
+        "lead_investor": "Tallis Bridge Capital"
+      }
+    },
+    {
+      "signal_id": "S058",
+      "date": "2026-10-16",
+      "type": "other",
+      "company_name": "Wickia",
+      "company_domain": null,
+      "headline": "Wickia wins enterprise contract",
+      "source": "press_release",
+      "details": {
+        "headline": "Wickia wins enterprise contract"
+      }
+    },
+    {
+      "signal_id": "S059",
+      "date": "2026-10-17",
+      "type": "lender_facility",
+      "company_name": "Iskex Settle",
+      "company_domain": "iskexsettle.tech",
+      "headline": "Iskex Settle secures €17.1m debt facility from a high-street bank",
+      "source": "funding_database",
+      "details": {
+        "facility_eur_m": 17.1,
+        "lender": "a high-street bank"
+      }
+    },
+    {
+      "signal_id": "S060",
+      "date": "2026-10-18",
+      "type": "funding_round",
+      "company_name": "Haldar",
+      "company_domain": null,
+      "headline": "Haldar raises €80.1m Series C led by Quarry Hill Partners",
+      "source": "registry_filing",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 80.1,
+        "lead_investor": "Quarry Hill Partners"
+      }
+    },
+    {
+      "signal_id": "S061",
+      "date": "2026-10-19",
+      "type": "headcount_change",
+      "company_name": "Pyraen Health",
+      "company_domain": null,
+      "headline": "Pyraen Health headcount up 33% in six months",
+      "source": "press_release",
+      "details": {
+        "change_pct": 33
+      }
+    },
+    {
+      "signal_id": "S062",
+      "date": "2026-10-21",
+      "type": "funding_round",
+      "company_name": "Odelen",
+      "company_domain": "odelen.ai",
+      "headline": "Odelen raises €40.5m Series C led by Northbeam Ventures",
+      "source": "funding_database",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 40.5,
+        "lead_investor": "Northbeam Ventures"
+      }
+    },
+    {
+      "signal_id": "S063",
+      "date": "2026-10-25",
+      "type": "funding_round",
+      "company_name": "Mernum Ops AB",
+      "company_domain": "mernumops.eu",
+      "headline": "Mernum Ops AB raises €134.2m Series D led by Kestrel Point Partners",
+      "source": "press_release",
+      "details": {
+        "round": "Series D",
+        "amount_eur_m": 134.2,
+        "lead_investor": "Kestrel Point Partners"
+      }
+    },
+    {
+      "signal_id": "S064",
+      "date": "2026-10-29",
+      "type": "lender_facility",
+      "company_name": "Cobaltum",
+      "company_domain": null,
+      "headline": "Cobaltum secures €12.5m debt facility from Kilnstone Debt Partners",
+      "source": "registry_filing",
+      "details": {
+        "facility_eur_m": 12.5,
+        "lender": "Kilnstone Debt Partners"
+      }
+    },
+    {
+      "signal_id": "S065",
+      "date": "2026-10-29",
+      "type": "funding_round",
+      "company_name": "Eskr",
+      "company_domain": "eskr.eu",
+      "headline": "Eskr raises €19.0m Series B led by Kestrel Point Partners",
+      "source": "registry_filing",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 19.0,
+        "lead_investor": "Kestrel Point Partners"
+      }
+    },
+    {
+      "signal_id": "S066",
+      "date": "2026-11-04",
+      "type": "funding_round",
+      "company_name": "Kaelra",
+      "company_domain": "kaelra.co",
+      "headline": "Kaelra raises €72.3m Series C led by Greyfriars Growth",
+      "source": "news",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 72.3,
+        "lead_investor": "Greyfriars Growth"
+      }
+    },
+    {
+      "signal_id": "S067",
+      "date": "2026-11-05",
+      "type": "headcount_change",
+      "company_name": "Xelo Drives",
+      "company_domain": "xelodrives.co",
+      "headline": "Xelo Drives headcount up 29% in six months",
+      "source": "press_release",
+      "details": {
+        "change_pct": 29
+      }
+    },
+    {
+      "signal_id": "S068",
+      "date": "2026-11-08",
+      "type": "finance_hire",
+      "company_name": "Bircha",
+      "company_domain": "bircha.ai",
+      "headline": "Bircha appoints Mikkel Sorensen as VP Finance",
+      "source": "press_release",
+      "details": {
+        "person_name": "Mikkel Sorensen",
+        "title": "VP Finance",
+        "previously": "Investment banker"
+      }
+    },
+    {
+      "signal_id": "S069",
+      "date": "2026-11-10",
+      "type": "other",
+      "company_name": "Mossis Health",
+      "company_domain": "mossishealth.ai",
+      "headline": "Mossis Health acquires smaller competitor",
+      "source": "registry_filing",
+      "details": {
+        "headline": "Mossis Health acquires smaller competitor"
+      }
+    },
+    {
+      "signal_id": "S070",
+      "date": "2026-11-11",
+      "type": "headcount_change",
+      "company_name": "Emben Hub",
+      "company_domain": "embenhub.tech",
+      "headline": "Emben Hub headcount up 17% in six months",
+      "source": "linkedin",
+      "details": {
+        "change_pct": 17
+      }
+    },
+    {
+      "signal_id": "S071",
+      "date": "2026-11-15",
+      "type": "other",
+      "company_name": "Haldar",
+      "company_domain": "haldar.tech",
+      "headline": "Haldar named in industry rising stars list",
+      "source": "registry_filing",
+      "details": {
+        "headline": "Haldar named in industry rising stars list"
+      }
+    },
+    {
+      "signal_id": "S072",
+      "date": "2026-11-16",
+      "type": "lender_facility",
+      "company_name": "Halca Machines",
+      "company_domain": "halcamachines.io",
+      "headline": "Halca Machines secures €22.3m debt facility from a high-street bank",
+      "source": "linkedin",
+      "details": {
+        "facility_eur_m": 22.3,
+        "lender": "a high-street bank"
+      }
+    },
+    {
+      "signal_id": "S073",
+      "date": "2026-11-17",
+      "type": "finance_hire",
+      "company_name": "Gildo Grid",
+      "company_domain": "gildogrid.co",
+      "headline": "Gildo Grid appoints Rosa Ferreira as Chief Financial Officer",
+      "source": "news",
+      "details": {
+        "person_name": "Rosa Ferreira",
+        "title": "Chief Financial Officer",
+        "previously": "Finance Director at a listed software group"
+      }
+    },
+    {
+      "signal_id": "S074",
+      "date": "2026-11-18",
+      "type": "lender_facility",
+      "company_name": "Brynon Health GmbH",
+      "company_domain": "brynonhealth.io",
+      "headline": "Brynon Health GmbH secures €22.8m debt facility from a high-street bank",
+      "source": "news",
+      "details": {
+        "facility_eur_m": 22.8,
+        "lender": "a high-street bank"
+      }
+    },
+    {
+      "signal_id": "S075",
+      "date": "2026-11-18",
+      "type": "lender_facility",
+      "company_name": "Rhun Stack",
+      "company_domain": "rhunstack.eu",
+      "headline": "Rhun Stack secures €5.0m debt facility from Kilnstone Debt Partners",
+      "source": "press_release",
+      "details": {
+        "facility_eur_m": 5.0,
+        "lender": "Kilnstone Debt Partners"
+      }
+    },
+    {
+      "signal_id": "S076",
+      "date": "2026-11-18",
+      "type": "other",
+      "company_name": "Orin",
+      "company_domain": "orin.ai",
+      "headline": "Orin wins enterprise contract",
+      "source": "funding_database",
+      "details": {
+        "headline": "Orin wins enterprise contract"
+      }
+    },
+    {
+      "signal_id": "S077",
+      "date": "2026-11-19",
+      "type": "finance_hire",
+      "company_name": "Braera Motion",
+      "company_domain": "braeramotion.eu",
+      "headline": "Braera Motion appoints Mikkel Sorensen as Chief Financial Officer",
+      "source": "news",
+      "details": {
+        "person_name": "Mikkel Sorensen",
+        "title": "Chief Financial Officer",
+        "previously": "Finance Director at a listed software group"
+      }
+    },
+    {
+      "signal_id": "S078",
+      "date": "2026-11-23",
+      "type": "lender_facility",
+      "company_name": "Ivarex",
+      "company_domain": "ivarex.co",
+      "headline": "Ivarex secures €8.3m debt facility from Torvald Capital",
+      "source": "press_release",
+      "details": {
+        "facility_eur_m": 8.3,
+        "lender": "Torvald Capital"
+      }
+    },
+    {
+      "signal_id": "S079",
+      "date": "2026-11-24",
+      "type": "finance_hire",
+      "company_name": "Flintum Med",
+      "company_domain": "flintummed.eu",
+      "headline": "Flintum Med appoints Theo Wagner as CFO",
+      "source": "press_release",
+      "details": {
+        "person_name": "Theo Wagner",
+        "title": "CFO",
+        "previously": "VP Finance at a Series C fintech"
+      }
+    },
+    {
+      "signal_id": "S080",
+      "date": "2026-11-26",
+      "type": "funding_round",
+      "company_name": "Jaspia Med GmbH",
+      "company_domain": null,
+      "headline": "Jaspia Med GmbH raises €22.7m Series B led by Kestrel Point Partners",
+      "source": "press_release",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 22.7,
+        "lead_investor": "Kestrel Point Partners"
+      }
+    },
+    {
+      "signal_id": "S081",
+      "date": "2026-11-26",
+      "type": "funding_round",
+      "company_name": "Pellen Vital",
+      "company_domain": null,
+      "headline": "Pellen Vital raises €46.7m Series B led by Ostrava Peak Ventures",
+      "source": "news",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 46.7,
+        "lead_investor": "Ostrava Peak Ventures"
+      }
+    },
+    {
+      "signal_id": "S082",
+      "date": "2026-11-27",
+      "type": "funding_round",
+      "company_name": "Halcis",
+      "company_domain": null,
+      "headline": "Halcis raises €54.4m Series C led by Kestrel Point Partners",
+      "source": "registry_filing",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 54.4,
+        "lead_investor": "Kestrel Point Partners"
+      }
+    },
+    {
+      "signal_id": "S083",
+      "date": "2026-11-28",
+      "type": "lender_facility",
+      "company_name": "Flintar SAS",
+      "company_domain": "flintar.eu",
+      "headline": "Flintar SAS secures €24.0m debt facility from a high-street bank",
+      "source": "news",
+      "details": {
+        "facility_eur_m": 24.0,
+        "lender": "a high-street bank"
+      }
+    },
+    {
+      "signal_id": "S084",
+      "date": "2026-11-29",
+      "type": "funding_round",
+      "company_name": "Delaar",
+      "company_domain": null,
+      "headline": "Delaar raises €36.4m Series B led by Halyard Capital",
+      "source": "funding_database",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 36.4,
+        "lead_investor": "Halyard Capital"
+      }
+    },
+    {
+      "signal_id": "S085",
+      "date": "2026-11-29",
+      "type": "funding_round",
+      "company_name": "Larka Cover",
+      "company_domain": "larkacover.com",
+      "headline": "Larka Cover raises €27.4m Series B led by Wildmere Ventures",
+      "source": "news",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 27.4,
+        "lead_investor": "Wildmere Ventures"
+      }
+    },
+    {
+      "signal_id": "S086",
+      "date": "2026-11-29",
+      "type": "funding_round",
+      "company_name": "Fjorum AB",
+      "company_domain": "fjorum.com",
+      "headline": "Fjorum AB raises €18.0m Series B led by Greyfriars Growth",
+      "source": "news",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 18.0,
+        "lead_investor": "Greyfriars Growth"
+      }
+    },
+    {
+      "signal_id": "S087",
+      "date": "2026-11-29",
+      "type": "lender_facility",
+      "company_name": "Tamren",
+      "company_domain": "tamren.com",
+      "headline": "Tamren secures €24.4m debt facility from Northgate Venture Lending",
+      "source": "linkedin",
+      "details": {
+        "facility_eur_m": 24.4,
+        "lender": "Northgate Venture Lending"
+      }
+    },
+    {
+      "signal_id": "S088",
+      "date": "2026-12-02",
+      "type": "funding_round",
+      "company_name": "Albi",
+      "company_domain": "albi.com",
+      "headline": "Albi raises €75.8m Series D led by Quarry Hill Partners",
+      "source": "registry_filing",
+      "details": {
+        "round": "Series D",
+        "amount_eur_m": 75.8,
+        "lead_investor": "Quarry Hill Partners"
+      }
+    },
+    {
+      "signal_id": "S089",
+      "date": "2026-12-04",
+      "type": "lender_facility",
+      "company_name": "Brinar",
+      "company_domain": null,
+      "headline": "Brinar secures €8.0m debt facility from Silverbank Growth",
+      "source": "news",
+      "details": {
+        "facility_eur_m": 8.0,
+        "lender": "Silverbank Growth"
+      }
+    },
+    {
+      "signal_id": "S090",
+      "date": "2026-12-04",
+      "type": "other",
+      "company_name": "Quilla",
+      "company_domain": "quilla.com",
+      "headline": "Quilla named in Sifted rising stars list",
+      "source": "funding_database",
+      "details": {
+        "headline": "Quilla named in Sifted rising stars list"
+      }
+    },
+    {
+      "signal_id": "S091",
+      "date": "2026-12-05",
+      "type": "funding_round",
+      "company_name": "Quilla",
+      "company_domain": "quilla.com",
+      "headline": "Quilla raises €36.6m Series B led by Corvane Partners",
+      "source": "news",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 36.6,
+        "lead_investor": "Corvane Partners"
+      }
+    },
+    {
+      "signal_id": "S092",
+      "date": "2026-12-05",
+      "type": "lender_facility",
+      "company_name": "Xelra Sentinel",
+      "company_domain": "xelrasentinel.com",
+      "headline": "Xelra Sentinel secures €16.6m debt facility from Kilnstone Debt Partners",
+      "source": "news",
+      "details": {
+        "facility_eur_m": 16.6,
+        "lender": "Kilnstone Debt Partners"
+      }
+    },
+    {
+      "signal_id": "S093",
+      "date": "2026-12-06",
+      "type": "funding_round",
+      "company_name": "Braeon",
+      "company_domain": "braeon.com",
+      "headline": "Braeon raises €63.4m Series C led by Northbeam Ventures",
+      "source": "funding_database",
+      "details": {
+        "round": "Series C",
+        "amount_eur_m": 63.4,
+        "lead_investor": "Northbeam Ventures"
+      }
+    },
+    {
+      "signal_id": "S094",
+      "date": "2026-12-07",
+      "type": "other",
+      "company_name": "Ilexum Materials",
+      "company_domain": "ilexummaterials.com",
+      "headline": "Ilexum Materials launches new product line",
+      "source": "registry_filing",
+      "details": {
+        "headline": "Ilexum Materials launches new product line"
+      }
+    },
+    {
+      "signal_id": "S095",
+      "date": "2026-12-08",
+      "type": "funding_round",
+      "company_name": "Umbrra Kitchen",
+      "company_domain": "umbrrakitchen.com",
+      "headline": "Umbrra Kitchen raises €23.8m Series B led by Fenwick Row Ventures",
+      "source": "funding_database",
+      "details": {
+        "round": "Series B",
+        "amount_eur_m": 23.8,
+        "lead_investor": "Fenwick Row Ventures"
+      }
+    }
+  ]
+}

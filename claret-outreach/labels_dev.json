@@ -1,0 +1,609 @@
+{
+  "today": "2026-12-13",
+  "labels": [
+    {
+      "thread_id": "AAQkAGI20M4tORMKBIuCdvwHTeHxbXqQv5TPZ7UcRNmjsCWhJa3UU0vyMzNLyHf1=",
+      "mailbox": "hannah.wu@ashbrookgc.com",
+      "owner_id": "U09",
+      "company_id": "C194",
+      "contact_email": "eva.keller@wylissystems.io",
+      "status": "referred",
+      "next_action": {
+        "action": "add_contact_and_start_thread",
+        "due_date": "2026-12-13",
+        "reason": "Referred to Yara Castillo (Head of Finance, yara.castillo@wylissystems.io)."
+      },
+      "extracted": {
+        "referred_contact": {
+          "name": "Yara Castillo",
+          "title": "Head of Finance",
+          "email": "yara.castillo@wylissystems.io"
+        }
+      }
+    },
+    {
+      "thread_id": "AAQkAGI20h3NctEG_mKmXMc78qqonUbd96BZvRe3XWZkbN7bgBmHAqqCXV86D_LL=",
+      "mailbox": "lukas.brenner@ashbrookgc.com",
+      "owner_id": "U06",
+      "company_id": "C084",
+      "contact_email": "lotte@pyrao.com",
+      "status": "awaiting_reply",
+      "next_action": {
+        "action": "follow_up",
+        "due_date": "2026-12-09",
+        "reason": "Our message of 30 November is unanswered; follow up 7 working days later (touch 2 of 3)."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI21mTTT7w51dAQM2-gleusErKma4dAP4k1Ox1DHt9s4dVZQ8KUhkBEu4p0=",
+      "mailbox": "sofia.lindqvist@ashbrookgc.com",
+      "owner_id": "U03",
+      "company_id": "C045",
+      "contact_email": "slindgren@lumia.eu",
+      "status": "declined",
+      "next_action": {
+        "action": "close_and_suppress",
+        "due_date": "2027-12-04",
+        "reason": "Clear no on 4 December; suppress for 12 months."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI22Kud_r6JYa_pIBarFhgS9uceeH1ggF5yHDpmwvRp69dD89BcKhm4lh_Z=",
+      "mailbox": "chloe.martin@ashbrookgc.com",
+      "owner_id": "U07",
+      "company_id": "C266",
+      "contact_email": "omar@gildonkitchen.com",
+      "status": "awaiting_reply",
+      "next_action": {
+        "action": "follow_up",
+        "due_date": "2026-12-22",
+        "reason": "Our message of 11 December is unanswered; follow up 7 working days later (touch 2 of 3)."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI22qYaG0qPDusWxd2Vr8Ti9K8sV6qF3MufBCtb6vXIar-fdxenxkBJD84S=",
+      "mailbox": "chloe.martin@ashbrookgc.com",
+      "owner_id": "U07",
+      "company_id": "C106",
+      "contact_email": "eeriksson@elarar.tech",
+      "status": "awaiting_reply",
+      "next_action": {
+        "action": "follow_up",
+        "due_date": "2026-12-21",
+        "reason": "Our message of 10 December is unanswered; follow up 7 working days later (touch 2 of 3)."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI22tDqT-YtfdTgYIbeJooImSqKES6sKLuLPw9kH61Q9Y6e8biiI5M0NaPt=",
+      "mailbox": "priya.raman@ashbrookgc.com",
+      "owner_id": "U05",
+      "company_id": "C113",
+      "contact_email": "s.larsen@halc.com",
+      "status": "meeting_booked",
+      "next_action": {
+        "action": "update_crm_stage",
+        "due_date": "2026-12-13",
+        "reason": "Call agreed for Monday 30 November; set CRM stage to Meeting."
+      },
+      "extracted": {
+        "meeting": "2026-11-30T15:30"
+      }
+    },
+    {
+      "thread_id": "AAQkAGI23jHu1GkZwQBAcFfxbirgE1rVo4VfjOcGNVxNPf1c2rLGTJepPqRtqZT9=",
+      "mailbox": "daniel.okafor@ashbrookgc.com",
+      "owner_id": "U08",
+      "company_id": "C070",
+      "contact_email": "jonas.hoffmann@brinar.tech",
+      "status": "awaiting_reply",
+      "next_action": {
+        "action": "follow_up",
+        "due_date": "2026-12-11",
+        "reason": "Our message of 2 December is unanswered; follow up 7 working days later (touch 3 of 3)."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI26iwToVza3DQ4YQpepsl8KZGkpZtwkJJxLYtDuFKGAO7fsRb8MFz_ipNe=",
+      "mailbox": "james.fairley@ashbrookgc.com",
+      "owner_id": "U10",
+      "company_id": "C195",
+      "contact_email": "gabriel.becker@jasp.com",
+      "status": "bounced_ooo",
+      "next_action": {
+        "action": "retry_after_return",
+        "due_date": "2026-12-13",
+        "reason": "Auto-reply says back on 7 December; retry after that."
+      },
+      "extracted": {
+        "return_date": "2026-12-07"
+      }
+    },
+    {
+      "thread_id": "AAQkAGI26xkpqPxHGJ9_Vr2gXr11J2lDr7OhSCOU9_ioECqnZ2Qrb-GSfuVsY-Ks=",
+      "mailbox": "tom.harrington@ashbrookgc.com",
+      "owner_id": "U04",
+      "company_id": "C064",
+      "contact_email": "rhaddad@sedgeonlock.ai",
+      "status": "live",
+      "next_action": {
+        "action": "reply",
+        "due_date": "2026-11-12",
+        "reason": "Rafael replied on 10 November; owner to reply within 2 working days."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI28Jn6B6tBiecr6ZlJGtXAUI_U9wYPLcbQ5Y6kOspJsg13ilPJ77a5cGYy=",
+      "mailbox": "hannah.wu@ashbrookgc.com",
+      "owner_id": "U09",
+      "company_id": "C283",
+      "contact_email": "viktor@brinongrid.io",
+      "status": "not_now",
+      "next_action": {
+        "action": "park_until",
+        "due_date": "2027-01-01",
+        "reason": "Viktor asked to revisit in January."
+      },
+      "extracted": {
+        "revisit_date": "2027-01-01"
+      }
+    },
+    {
+      "thread_id": "AAQkAGI29cxqSU01oSW0Z56g0Csbu-akABjXnGY6qRqT0Kd1m-RMqb4deqpUsmO1=",
+      "mailbox": "sofia.lindqvist@ashbrookgc.com",
+      "owner_id": "U03",
+      "company_id": "C135",
+      "contact_email": "elena.kovacs@brynisearth.com",
+      "status": "awaiting_reply",
+      "next_action": {
+        "action": "follow_up",
+        "due_date": "2026-12-17",
+        "reason": "Our message of 8 December is unanswered; follow up 7 working days later (touch 2 of 3)."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2A4GKYxShNZd5qb1NKZ605oy8jwcQ8FdafExRPBg-4vlLTSXY0CphYLw0=",
+      "mailbox": "chloe.martin@ashbrookgc.com",
+      "owner_id": "U07",
+      "company_id": "C188",
+      "contact_email": "elena.kaur@hesponwear.com",
+      "status": "meeting_booked",
+      "next_action": {
+        "action": "update_crm_stage",
+        "due_date": "2026-12-13",
+        "reason": "Call agreed for Monday 16 November; set CRM stage to Meeting."
+      },
+      "extracted": {
+        "meeting": "2026-11-16T09:30"
+      }
+    },
+    {
+      "thread_id": "AAQkAGI2CYBuatMnqFdT66X5qKLa2bV1amfPLeInPBpIx0RKhj3ccZuNIjumd-8R=",
+      "mailbox": "priya.raman@ashbrookgc.com",
+      "owner_id": "U05",
+      "company_id": "C030",
+      "contact_email": "fhalvorsen@brynumshield.tech",
+      "status": "meeting_booked",
+      "next_action": {
+        "action": "update_crm_stage",
+        "due_date": "2026-12-13",
+        "reason": "Call agreed for Monday 7 December; set CRM stage to Meeting."
+      },
+      "extracted": {
+        "meeting": "2026-12-07T10:00"
+      }
+    },
+    {
+      "thread_id": "AAQkAGI2EgmOMtuskPk2N9OuyczqK-9Kxde45FK0Dd-QqQISRG-NcHU80g-d5mP5=",
+      "mailbox": "lukas.brenner@ashbrookgc.com",
+      "owner_id": "U06",
+      "company_id": "C094",
+      "contact_email": "hugo@quilla.com",
+      "status": "not_now",
+      "next_action": {
+        "action": "re_engage",
+        "due_date": "2026-12-13",
+        "reason": "Deferred earlier, but Quilla raises €36.6m Series B led by Corvane Partners on 5 December."
+      },
+      "extracted": {
+        "revisit_date": null,
+        "reactivation_signal": "S091"
+      }
+    },
+    {
+      "thread_id": "AAQkAGI2Fyd9Y0NmpWbK-vrydttk2IEL2EeSbt5u48P9XsWDIUrSo3qu8NYvD7Zp=",
+      "mailbox": "priya.raman@ashbrookgc.com",
+      "owner_id": "U05",
+      "company_id": "C002",
+      "contact_email": "henrik.duarte@birchrisk.com",
+      "status": "live",
+      "next_action": {
+        "action": "reply",
+        "due_date": "2026-12-07",
+        "reason": "Henrik replied on 3 December; owner to reply within 2 working days."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2Gdv_jOuVfPJYeAyHEwC_yER9hueER3UVQZ7KGMVR-hrKxrJirHFBuzBu=",
+      "mailbox": "hannah.wu@ashbrookgc.com",
+      "owner_id": "U09",
+      "company_id": "C269",
+      "contact_email": "d.eriksson@cindialabs.com",
+      "status": "live",
+      "next_action": {
+        "action": "reply",
+        "due_date": "2026-12-11",
+        "reason": "Dalia replied on 9 December; owner to reply within 2 working days."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2OrYyEaQqO9yobHLuJolIjTbpps7oJr5tio65xhaji5M16ugYe7yy8Cl_=",
+      "mailbox": "priya.raman@ashbrookgc.com",
+      "owner_id": "U05",
+      "company_id": "C130",
+      "contact_email": "obecker@yewrisk.co",
+      "status": "live",
+      "next_action": {
+        "action": "reply",
+        "due_date": "2026-11-26",
+        "reason": "Olivia replied on 24 November; owner to reply within 2 working days."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2PM7EiNUF7YlNklA5wwt3xeMgpIVOXHnRDSsIugSYQATw-Rg-CaFiak9L=",
+      "mailbox": "priya.raman@ashbrookgc.com",
+      "owner_id": "U05",
+      "company_id": "C157",
+      "contact_email": "okeller@zephly.eu",
+      "status": "awaiting_reply",
+      "next_action": {
+        "action": "close_or_try_other_contact",
+        "due_date": "2026-12-13",
+        "reason": "Three touches since 6 November with no reply; stop chasing this contact."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2WmFlZcLMLeRR5NpLJGxkBkXlqbq97HLzxmRrSA_307TyynuXsCbeILd2=",
+      "mailbox": "tom.harrington@ashbrookgc.com",
+      "owner_id": "U04",
+      "company_id": "C078",
+      "contact_email": "rosa@junadata.com",
+      "status": "live",
+      "next_action": {
+        "action": "reply",
+        "due_date": "2026-12-09",
+        "reason": "Rosa replied on 7 December; owner to reply within 2 working days."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2Xd2_22rfuY3Rez1ckQWE_gwsizfHOgrtKiIl0uQcV7_qUbK0iHrDdql8=",
+      "mailbox": "hannah.wu@ashbrookgc.com",
+      "owner_id": "U09",
+      "company_id": "C006",
+      "contact_email": "aisha@tamren.com",
+      "status": "awaiting_reply",
+      "next_action": {
+        "action": "follow_up",
+        "due_date": "2026-11-11",
+        "reason": "Our message of 2 November is unanswered; follow up 7 working days later (touch 3 of 3)."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2Z28oNWN96MTLRYeiIbRp1XifPDG_4SRem_1T601qxlmzgV43GzAJQXds=",
+      "mailbox": "marcus.adeyemi@ashbrookgc.com",
+      "owner_id": "U02",
+      "company_id": "C034",
+      "contact_email": "e.larsen@odelen.ai",
+      "status": "not_now",
+      "next_action": {
+        "action": "re_engage",
+        "due_date": "2026-12-13",
+        "reason": "Deferred earlier, but Odelen raises €40.5m Series C led by Northbeam Ventures on 21 October."
+      },
+      "extracted": {
+        "revisit_date": null,
+        "reactivation_signal": "S062"
+      }
+    },
+    {
+      "thread_id": "AAQkAGI2_ko3VpbVhvkm2nbFdmKhaxDNYS_5TpEmfeFKaNbDWRPlAchnfHNjRswZ=",
+      "mailbox": "james.fairley@ashbrookgc.com",
+      "owner_id": "U10",
+      "company_id": "C161",
+      "contact_email": "ekovacs@valeartreasury.eu",
+      "status": "referred",
+      "next_action": {
+        "action": "add_contact_and_start_thread",
+        "due_date": "2026-12-13",
+        "reason": "Referred to Aisha Marchetti (Finance Director, aisha.marchetti@valeartreasury.eu)."
+      },
+      "extracted": {
+        "referred_contact": {
+          "name": "Aisha Marchetti",
+          "title": "Finance Director",
+          "email": "aisha.marchetti@valeartreasury.eu"
+        }
+      }
+    },
+    {
+      "thread_id": "AAQkAGI2aiiorzlKFW7Ycq43TGV1jmVFSru8t80wOm7ph4RdpS1HpI2vRS-sgp1B=",
+      "mailbox": "chloe.martin@ashbrookgc.com",
+      "owner_id": "U07",
+      "company_id": "C029",
+      "contact_email": "mateo.laurent@delph.tech",
+      "status": "declined",
+      "next_action": {
+        "action": "close_and_suppress",
+        "due_date": "2027-10-15",
+        "reason": "Clear no on 15 October; suppress for 12 months."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2asUvbwYzrzKI7ZEZqxDvFsnPrDTwOKWT9wLG0ZZkKj2aBY5q7AXasMEt=",
+      "mailbox": "daniel.okafor@ashbrookgc.com",
+      "owner_id": "U08",
+      "company_id": "C264",
+      "contact_email": "rrichter@xelioops.com",
+      "status": "not_now",
+      "next_action": {
+        "action": "park_until",
+        "due_date": "2027-05-01",
+        "reason": "Rafael asked to revisit in May."
+      },
+      "extracted": {
+        "revisit_date": "2027-05-01"
+      }
+    },
+    {
+      "thread_id": "AAQkAGI2bBqVr7Y0DBUhy9lySQuH5fpUDZGdnocu7-Tp6oCk4wri736nM62I62MG=",
+      "mailbox": "james.fairley@ashbrookgc.com",
+      "owner_id": "U10",
+      "company_id": "C001",
+      "contact_email": "rhaddad@noviapay.com",
+      "status": "live",
+      "next_action": {
+        "action": "reply",
+        "due_date": "2026-11-17",
+        "reason": "Rosa replied on 13 November; owner to reply within 2 working days."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2cMMnmBeMraS1wp4sO_ZneD47hHAP-yCyvQup-o1Bv0-dghWakJQm9dfy=",
+      "mailbox": "hannah.wu@ashbrookgc.com",
+      "owner_id": "U09",
+      "company_id": "C198",
+      "contact_email": "kasper@pineis.tech",
+      "status": "declined",
+      "next_action": {
+        "action": "close_and_suppress",
+        "due_date": "2027-09-15",
+        "reason": "Clear no on 15 September; suppress for 12 months."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2chdsB9b-kXy9M4JwNDVmZystJjxKyw390-XWL6kPeKZWeQ4H1t1Zab20=",
+      "mailbox": "chloe.martin@ashbrookgc.com",
+      "owner_id": "U07",
+      "company_id": "C216",
+      "contact_email": "sara.vandijk@sylvexmarket.eu",
+      "status": "referred",
+      "next_action": {
+        "action": "add_contact_and_start_thread",
+        "due_date": "2026-12-13",
+        "reason": "Referred to Tobias Mensah (Finance Director, tobias.mensah@sylvexmarket.eu)."
+      },
+      "extracted": {
+        "referred_contact": {
+          "name": "Tobias Mensah",
+          "title": "Finance Director",
+          "email": "tobias.mensah@sylvexmarket.eu"
+        }
+      }
+    },
+    {
+      "thread_id": "AAQkAGI2eWA8bJ7Dnord6z4O0NIRBSOm3UC5kICzlUaTJnfQBX1QS_Knt0VI8-BM=",
+      "mailbox": "tom.harrington@ashbrookgc.com",
+      "owner_id": "U04",
+      "company_id": "C286",
+      "contact_email": "ebrennan@nyxia.com",
+      "status": "live",
+      "next_action": {
+        "action": "reply",
+        "due_date": "2026-11-09",
+        "reason": "Eva replied on 5 November; owner to reply within 2 working days."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2htXazPaoGhOFl90U7OvmMCIPiM_PfI52P5_GVU1g9q5uPk4VJ_bRCIu9=",
+      "mailbox": "priya.raman@ashbrookgc.com",
+      "owner_id": "U05",
+      "company_id": "C044",
+      "contact_email": "margot@emberenrisk.eu",
+      "status": "not_now",
+      "next_action": {
+        "action": "park_until",
+        "due_date": "2027-03-01",
+        "reason": "Margot asked to revisit in March."
+      },
+      "extracted": {
+        "revisit_date": "2027-03-01"
+      }
+    },
+    {
+      "thread_id": "AAQkAGI2mDUoMrZ-1hZNBrZebs8gq4J0Pv6UXNcYWfoHJYTkE1UEz_tR53BK1voK=",
+      "mailbox": "chloe.martin@ashbrookgc.com",
+      "owner_id": "U07",
+      "company_id": "C112",
+      "contact_email": "theo@emberhub.ai",
+      "status": "awaiting_reply",
+      "next_action": {
+        "action": "follow_up",
+        "due_date": "2026-12-14",
+        "reason": "Our message of 3 December is unanswered; follow up 7 working days later (touch 2 of 3)."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2mRaPAlml6CPRc9c1g9VlHnSvT-PHGtKJvt_xod8thHopNtkb71rjYSdW=",
+      "mailbox": "priya.raman@ashbrookgc.com",
+      "owner_id": "U05",
+      "company_id": "C259",
+      "contact_email": "bruno.osei@umbrexcover.tech",
+      "status": "meeting_booked",
+      "next_action": {
+        "action": "update_crm_stage",
+        "due_date": "2026-12-13",
+        "reason": "Call agreed for Monday 16 November; set CRM stage to Meeting."
+      },
+      "extracted": {
+        "meeting": "2026-11-16T11:00"
+      }
+    },
+    {
+      "thread_id": "AAQkAGI2oe7vJnMI4mv4CqtBZt1SkLlNQT_JBMiqIabPMoxCbMc2Dhqqoir9i9Dz=",
+      "mailbox": "hannah.wu@ashbrookgc.com",
+      "owner_id": "U09",
+      "company_id": "C135",
+      "contact_email": "elena.kovacs@brynisearth.com",
+      "status": "meeting_booked",
+      "next_action": {
+        "action": "update_crm_stage",
+        "due_date": "2026-12-13",
+        "reason": "Call agreed for Tuesday 8 December; set CRM stage to Meeting."
+      },
+      "extracted": {
+        "meeting": "2026-12-08T14:00"
+      }
+    },
+    {
+      "thread_id": "AAQkAGI2pM_Y3x2M-4CRTS2K5-dq6ZwtkpX6vJ6pX5uj_MY5pLLpR9nrO5jXGpr4=",
+      "mailbox": "eleanor.whitcombe@ashbrookgc.com",
+      "owner_id": "U01",
+      "company_id": "C185",
+      "contact_email": "sara.brennan@iskexsettle.tech",
+      "status": "awaiting_reply",
+      "next_action": {
+        "action": "follow_up",
+        "due_date": "2026-12-10",
+        "reason": "Our message of 1 December is unanswered; follow up 7 working days later (touch 2 of 3)."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2q1KvNsSkq2oTfwWZ1svyYsUqc0RuwLzLSfy8_9_LjE8veI2Xz9jdsUrA=",
+      "mailbox": "priya.raman@ashbrookgc.com",
+      "owner_id": "U05",
+      "company_id": "C011",
+      "contact_email": "r.vasquez@bircharassure.io",
+      "status": "awaiting_reply",
+      "next_action": {
+        "action": "follow_up",
+        "due_date": "2026-12-07",
+        "reason": "Our message of 26 November is unanswered; follow up 7 working days later (touch 3 of 3)."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2rlPlRX__3pg_OchnmSrGDEkuXp2hFopUnrkcmlSzfwMVOJpU-v_p9D5y=",
+      "mailbox": "lukas.brenner@ashbrookgc.com",
+      "owner_id": "U06",
+      "company_id": "C095",
+      "contact_email": "ibecker@wylumquantum.com",
+      "status": "awaiting_reply",
+      "next_action": {
+        "action": "close_or_try_other_contact",
+        "due_date": "2026-12-13",
+        "reason": "Three touches since 16 November with no reply; stop chasing this contact."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2tFZqCtgPH0rJl70gU_7LhHlZUufKwOd8abJQBos83qGH4siUCQnyznf_=",
+      "mailbox": "tom.harrington@ashbrookgc.com",
+      "owner_id": "U04",
+      "company_id": "C227",
+      "contact_email": "julien.holm@brinlycloud.io",
+      "status": "not_now",
+      "next_action": {
+        "action": "park_until",
+        "due_date": "2027-02-01",
+        "reason": "Julien deferred with no date; default revisit in 90 days, or earlier on a funding signal."
+      },
+      "extracted": {
+        "revisit_date": null
+      }
+    },
+    {
+      "thread_id": "AAQkAGI2x2lIE9A2BaM9BTzT9Py85gqxztgtkMYvsH31AA7KNa76EfwFFBpokdSC=",
+      "mailbox": "sofia.lindqvist@ashbrookgc.com",
+      "owner_id": "U03",
+      "company_id": "C229",
+      "contact_email": "pieter.strand@astervolt.co",
+      "status": "bounced_ooo",
+      "next_action": {
+        "action": "fix_address",
+        "due_date": "2026-12-13",
+        "reason": "Delivery to pieter.strand@astervolt.co failed; find the right address or another contact."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2yzvJm_VVbr0zYZtoyGvVbZlKaSrGnKWsWrMzuferBPb7AwnCa-RN3fQj=",
+      "mailbox": "daniel.okafor@ashbrookgc.com",
+      "owner_id": "U08",
+      "company_id": "C007",
+      "contact_email": "viktor.romano@ferriamed.tech",
+      "status": "bounced_ooo",
+      "next_action": {
+        "action": "fix_address",
+        "due_date": "2026-12-13",
+        "reason": "Delivery to viktor.romano@ferriamed.tech failed; find the right address or another contact."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2zH9p-uQ0KdQmotmeLNuyrmtKN8nveT9Rh5iZ8nVrt3gf8btcR9GtfbVq=",
+      "mailbox": "hannah.wu@ashbrookgc.com",
+      "owner_id": "U09",
+      "company_id": "C016",
+      "contact_email": "apetrov@junenlabs.ai",
+      "status": "awaiting_reply",
+      "next_action": {
+        "action": "follow_up",
+        "due_date": "2026-12-18",
+        "reason": "Our message of 9 December is unanswered; follow up 7 working days later (touch 3 of 3)."
+      },
+      "extracted": {}
+    },
+    {
+      "thread_id": "AAQkAGI2zK-SfNGMpVlbJtyb3Xnl-EGWOpAsarOdOG_5rKKM-SBdsXdQ2R4KHGDC=",
+      "mailbox": "marcus.adeyemi@ashbrookgc.com",
+      "owner_id": "U02",
+      "company_id": "C167",
+      "contact_email": "elnea@tamra.ai",
+      "status": "bounced_ooo",
+      "next_action": {
+        "action": "fix_address",
+        "due_date": "2026-12-13",
+        "reason": "Delivery to elnea@tamra.ai failed; find the right address or another contact."
+      },
+      "extracted": {}
+    }
+  ]
+}

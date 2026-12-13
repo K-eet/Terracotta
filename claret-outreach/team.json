@@ -1,0 +1,731 @@
+{
+  "lender": {
+    "name": "Ashbrook Growth Capital",
+    "domain": "ashbrookgc.com",
+    "today": "2026-12-13"
+  },
+  "users": [
+    {
+      "user_id": "U01",
+      "name": "Eleanor Whitcombe",
+      "email": "eleanor.whitcombe@ashbrookgc.com",
+      "title": "Partner",
+      "office": "London",
+      "phone": "+44 20 7946 0170",
+      "sectors": [
+        "fintech",
+        "enterprise_software"
+      ],
+      "knows_vc_partners": [
+        {
+          "vc_id": "V08",
+          "partner_name": "Kofi Szabo",
+          "strength": "medium"
+        },
+        {
+          "vc_id": "V10",
+          "partner_name": "Zofia Nyberg",
+          "strength": "strong"
+        },
+        {
+          "vc_id": "V16",
+          "partner_name": "Aleksander Becker",
+          "strength": "strong"
+        }
+      ],
+      "signature": "Eleanor Whitcombe\nPartner, Ashbrook Growth Capital\n+44 20 7946 0170\n22 Haverstock Yard, London EC2A 4PJ"
+    },
+    {
+      "user_id": "U02",
+      "name": "Marcus Adeyemi",
+      "email": "marcus.adeyemi@ashbrookgc.com",
+      "title": "Partner",
+      "office": "London",
+      "phone": "+44 20 7946 0177",
+      "sectors": [
+        "healthtech",
+        "biotech"
+      ],
+      "knows_vc_partners": [
+        {
+          "vc_id": "V09",
+          "partner_name": "Leila Ahmed",
+          "strength": "medium"
+        },
+        {
+          "vc_id": "V05",
+          "partner_name": "Ivan Okonkwo",
+          "strength": "medium"
+        },
+        {
+          "vc_id": "V12",
+          "partner_name": "Daan Haddad",
+          "strength": "medium"
+        }
+      ],
+      "signature": "Marcus Adeyemi\nPartner, Ashbrook Growth Capital\n+44 20 7946 0177\n22 Haverstock Yard, London EC2A 4PJ"
+    },
+    {
+      "user_id": "U03",
+      "name": "Sofia Lindqvist",
+      "email": "sofia.lindqvist@ashbrookgc.com",
+      "title": "Director",
+      "office": "Stockholm",
+      "phone": "+46 8 555 0184",
+      "sectors": [
+        "climate",
+        "energy"
+      ],
+      "knows_vc_partners": [
+        {
+          "vc_id": "V03",
+          "partner_name": "Diego Duarte",
+          "strength": "strong"
+        },
+        {
+          "vc_id": "V09",
+          "partner_name": "Leila Ahmed",
+          "strength": "medium"
+        },
+        {
+          "vc_id": "V10",
+          "partner_name": "Theo Nielsen",
+          "strength": "strong"
+        }
+      ],
+      "signature": "Sofia Lindqvist\nDirector, Ashbrook Growth Capital\n+46 8 555 0184\nRiddargatan 41, 114 57 Stockholm"
+    },
+    {
+      "user_id": "U04",
+      "name": "Tom Harrington",
+      "email": "tom.harrington@ashbrookgc.com",
+      "title": "Director",
+      "office": "London",
+      "phone": "+44 20 7946 0191",
+      "sectors": [
+        "enterprise_software",
+        "cybersecurity"
+      ],
+      "knows_vc_partners": [
+        {
+          "vc_id": "V11",
+          "partner_name": "Harriet Okonkwo",
+          "strength": "light"
+        },
+        {
+          "vc_id": "V08",
+          "partner_name": "Clara Bianchi",
+          "strength": "strong"
+        },
+        {
+          "vc_id": "V03",
+          "partner_name": "Omar Achterberg",
+          "strength": "light"
+        }
+      ],
+      "signature": "Tom Harrington\nDirector, Ashbrook Growth Capital\n+44 20 7946 0191\n22 Haverstock Yard, London EC2A 4PJ"
+    },
+    {
+      "user_id": "U05",
+      "name": "Priya Raman",
+      "email": "priya.raman@ashbrookgc.com",
+      "title": "Director",
+      "office": "London",
+      "phone": "+44 20 7946 0198",
+      "sectors": [
+        "fintech",
+        "insurtech"
+      ],
+      "knows_vc_partners": [
+        {
+          "vc_id": "V01",
+          "partner_name": "Aleksander Kaur",
+          "strength": "strong"
+        },
+        {
+          "vc_id": "V10",
+          "partner_name": "Zofia Nyberg",
+          "strength": "light"
+        },
+        {
+          "vc_id": "V15",
+          "partner_name": "Paula Novak",
+          "strength": "light"
+        },
+        {
+          "vc_id": "V11",
+          "partner_name": "Nikolai Kaur",
+          "strength": "light"
+        }
+      ],
+      "signature": "Priya Raman\nDirector, Ashbrook Growth Capital\n+44 20 7946 0198\n22 Haverstock Yard, London EC2A 4PJ"
+    },
+    {
+      "user_id": "U06",
+      "name": "Lukas Brenner",
+      "email": "lukas.brenner@ashbrookgc.com",
+      "title": "Associate",
+      "office": "Munich",
+      "phone": "+49 89 5550 205",
+      "sectors": [
+        "deeptech",
+        "robotics"
+      ],
+      "knows_vc_partners": [
+        {
+          "vc_id": "V08",
+          "partner_name": "Clara Bianchi",
+          "strength": "strong"
+        },
+        {
+          "vc_id": "V03",
+          "partner_name": "Diego Duarte",
+          "strength": "strong"
+        },
+        {
+          "vc_id": "V14",
+          "partner_name": "Simone Kowalski",
+          "strength": "light"
+        }
+      ],
+      "signature": "Lukas Brenner\nAssociate, Ashbrook Growth Capital\n+49 89 5550 205\nPrannerstraße 9, 80333 München"
+    },
+    {
+      "user_id": "U07",
+      "name": "Chloe Martin",
+      "email": "chloe.martin@ashbrookgc.com",
+      "title": "Associate",
+      "office": "Paris",
+      "phone": "+33 1 55 50 212",
+      "sectors": [
+        "consumer",
+        "marketplaces"
+      ],
+      "knows_vc_partners": [
+        {
+          "vc_id": "V10",
+          "partner_name": "Zofia Nyberg",
+          "strength": "strong"
+        },
+        {
+          "vc_id": "V11",
+          "partner_name": "Camille Okonkwo",
+          "strength": "light"
+        },
+        {
+          "vc_id": "V07",
+          "partner_name": "Matteo Marchetti",
+          "strength": "light"
+        }
+      ],
+      "signature": "Chloe Martin\nAssociate, Ashbrook Growth Capital\n+33 1 55 50 212\n31 rue de Mondovi, 75001 Paris"
+    },
+    {
+      "user_id": "U08",
+      "name": "Daniel Okafor",
+      "email": "daniel.okafor@ashbrookgc.com",
+      "title": "Associate",
+      "office": "London",
+      "phone": "+44 20 7946 0219",
+      "sectors": [
+        "healthtech",
+        "enterprise_software"
+      ],
+      "knows_vc_partners": [
+        {
+          "vc_id": "V01",
+          "partner_name": "Harriet Nielsen",
+          "strength": "strong"
+        },
+        {
+          "vc_id": "V09",
+          "partner_name": "Leila Ahmed",
+          "strength": "light"
+        },
+        {
+          "vc_id": "V11",
+          "partner_name": "Camille Okonkwo",
+          "strength": "strong"
+        },
+        {
+          "vc_id": "V06",
+          "partner_name": "Sara Becker",
+          "strength": "light"
+        }
+      ],
+      "signature": "Daniel Okafor\nAssociate, Ashbrook Growth Capital\n+44 20 7946 0219\n22 Haverstock Yard, London EC2A 4PJ"
+    },
+    {
+      "user_id": "U09",
+      "name": "Hannah Wu",
+      "email": "hannah.wu@ashbrookgc.com",
+      "title": "Analyst",
+      "office": "London",
+      "phone": "+44 20 7946 0226",
+      "sectors": [
+        "climate",
+        "deeptech"
+      ],
+      "knows_vc_partners": [
+        {
+          "vc_id": "V09",
+          "partner_name": "Zofia Barros",
+          "strength": "light"
+        },
+        {
+          "vc_id": "V04",
+          "partner_name": "Harriet Sorensen",
+          "strength": "strong"
+        },
+        {
+          "vc_id": "V05",
+          "partner_name": "Ivan Okonkwo",
+          "strength": "medium"
+        }
+      ],
+      "signature": "Hannah Wu\nAnalyst, Ashbrook Growth Capital\n+44 20 7946 0226\n22 Haverstock Yard, London EC2A 4PJ"
+    },
+    {
+      "user_id": "U10",
+      "name": "James Fairley",
+      "email": "james.fairley@ashbrookgc.com",
+      "title": "Analyst",
+      "office": "London",
+      "phone": "+44 20 7946 0233",
+      "sectors": [
+        "fintech",
+        "consumer"
+      ],
+      "knows_vc_partners": [
+        {
+          "vc_id": "V10",
+          "partner_name": "Zofia Nyberg",
+          "strength": "strong"
+        },
+        {
+          "vc_id": "V07",
+          "partner_name": "Theo Duarte",
+          "strength": "strong"
+        },
+        {
+          "vc_id": "V04",
+          "partner_name": "Henrik Romano",
+          "strength": "medium"
+        }
+      ],
+      "signature": "James Fairley\nAnalyst, Ashbrook Growth Capital\n+44 20 7946 0233\n22 Haverstock Yard, London EC2A 4PJ"
+    }
+  ],
+  "vc_firms": [
+    {
+      "vc_id": "V01",
+      "name": "Northbeam Ventures",
+      "domain": "northbeam.vc",
+      "hq": "London",
+      "focus_sectors": [
+        "fintech",
+        "enterprise_software"
+      ],
+      "partners": [
+        {
+          "name": "Harriet Nielsen",
+          "email": "harriet@northbeam.vc",
+          "title": "Managing Partner"
+        },
+        {
+          "name": "Kofi Hoffmann",
+          "email": "kofi@northbeam.vc",
+          "title": "Partner"
+        },
+        {
+          "name": "Aleksander Kaur",
+          "email": "aleksander@northbeam.vc",
+          "title": "Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V02",
+      "name": "Halyard Capital",
+      "domain": "halyardcap.com",
+      "hq": "London",
+      "focus_sectors": [
+        "enterprise_software",
+        "cybersecurity"
+      ],
+      "partners": [
+        {
+          "name": "Matteo Sorensen",
+          "email": "matteo@halyardcap.com",
+          "title": "General Partner"
+        },
+        {
+          "name": "Beatriz Vogel",
+          "email": "beatriz@halyardcap.com",
+          "title": "Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V03",
+      "name": "Kestrel Point Partners",
+      "domain": "kestrelpoint.com",
+      "hq": "Berlin",
+      "focus_sectors": [
+        "deeptech",
+        "robotics",
+        "climate"
+      ],
+      "partners": [
+        {
+          "name": "Diego Duarte",
+          "email": "diego@kestrelpoint.com",
+          "title": "Partner"
+        },
+        {
+          "name": "Omar Achterberg",
+          "email": "omar@kestrelpoint.com",
+          "title": "Managing Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V04",
+      "name": "Sablewood Ventures",
+      "domain": "sablewood.vc",
+      "hq": "Stockholm",
+      "focus_sectors": [
+        "climate",
+        "energy"
+      ],
+      "partners": [
+        {
+          "name": "Harriet Sorensen",
+          "email": "harriet@sablewood.vc",
+          "title": "Principal"
+        },
+        {
+          "name": "Henrik Romano",
+          "email": "henrik@sablewood.vc",
+          "title": "Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V05",
+      "name": "Fenwick Row Ventures",
+      "domain": "fenwickrow.com",
+      "hq": "London",
+      "focus_sectors": [
+        "healthtech",
+        "biotech"
+      ],
+      "partners": [
+        {
+          "name": "Ivan Okonkwo",
+          "email": "ivan@fenwickrow.com",
+          "title": "Managing Partner"
+        },
+        {
+          "name": "Jakob Becker",
+          "email": "jakob@fenwickrow.com",
+          "title": "Managing Partner"
+        },
+        {
+          "name": "Oskar Larsen",
+          "email": "oskar@fenwickrow.com",
+          "title": "General Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V06",
+      "name": "Tallis Bridge Capital",
+      "domain": "tallisbridge.com",
+      "hq": "Amsterdam",
+      "focus_sectors": [
+        "fintech",
+        "insurtech"
+      ],
+      "partners": [
+        {
+          "name": "Felix Bianchi",
+          "email": "felix@tallisbridge.com",
+          "title": "Managing Partner"
+        },
+        {
+          "name": "Callum Nielsen",
+          "email": "callum@tallisbridge.com",
+          "title": "Managing Partner"
+        },
+        {
+          "name": "Sara Becker",
+          "email": "sara@tallisbridge.com",
+          "title": "General Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V07",
+      "name": "Oxbow Lane Ventures",
+      "domain": "oxbowlane.vc",
+      "hq": "Paris",
+      "focus_sectors": [
+        "consumer",
+        "marketplaces"
+      ],
+      "partners": [
+        {
+          "name": "Matteo Marchetti",
+          "email": "matteo@oxbowlane.vc",
+          "title": "Managing Partner"
+        },
+        {
+          "name": "Margot Lindgren",
+          "email": "margot@oxbowlane.vc",
+          "title": "Principal"
+        },
+        {
+          "name": "Theo Duarte",
+          "email": "theo@oxbowlane.vc",
+          "title": "Managing Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V08",
+      "name": "Corvane Partners",
+      "domain": "corvane.com",
+      "hq": "Munich",
+      "focus_sectors": [
+        "deeptech",
+        "enterprise_software"
+      ],
+      "partners": [
+        {
+          "name": "Kofi Szabo",
+          "email": "kofi@corvane.com",
+          "title": "Managing Partner"
+        },
+        {
+          "name": "Clara Bianchi",
+          "email": "clara@corvane.com",
+          "title": "Principal"
+        }
+      ]
+    },
+    {
+      "vc_id": "V09",
+      "name": "Lumen Ridge Ventures",
+      "domain": "lumenridge.vc",
+      "hq": "Copenhagen",
+      "focus_sectors": [
+        "climate",
+        "healthtech"
+      ],
+      "partners": [
+        {
+          "name": "Zofia Barros",
+          "email": "zofia@lumenridge.vc",
+          "title": "General Partner"
+        },
+        {
+          "name": "Marek Pereira",
+          "email": "marek@lumenridge.vc",
+          "title": "Partner"
+        },
+        {
+          "name": "Leila Ahmed",
+          "email": "leila@lumenridge.vc",
+          "title": "Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V10",
+      "name": "Ironleaf Capital",
+      "domain": "ironleafcap.com",
+      "hq": "London",
+      "focus_sectors": [
+        "fintech",
+        "consumer"
+      ],
+      "partners": [
+        {
+          "name": "Theo Nielsen",
+          "email": "theo@ironleafcap.com",
+          "title": "General Partner"
+        },
+        {
+          "name": "Zofia Nyberg",
+          "email": "zofia@ironleafcap.com",
+          "title": "Principal"
+        }
+      ]
+    },
+    {
+      "vc_id": "V11",
+      "name": "Saltmarsh Ventures",
+      "domain": "saltmarsh.vc",
+      "hq": "Dublin",
+      "focus_sectors": [
+        "enterprise_software",
+        "marketplaces"
+      ],
+      "partners": [
+        {
+          "name": "Nikolai Kaur",
+          "email": "nikolai@saltmarsh.vc",
+          "title": "General Partner"
+        },
+        {
+          "name": "Harriet Okonkwo",
+          "email": "harriet@saltmarsh.vc",
+          "title": "Partner"
+        },
+        {
+          "name": "Camille Okonkwo",
+          "email": "camille@saltmarsh.vc",
+          "title": "Managing Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V12",
+      "name": "Quarry Hill Partners",
+      "domain": "quarryhill.partners",
+      "hq": "London",
+      "focus_sectors": [
+        "biotech",
+        "healthtech"
+      ],
+      "partners": [
+        {
+          "name": "Daan Haddad",
+          "email": "daan@quarryhill.partners",
+          "title": "Partner"
+        },
+        {
+          "name": "Leila Nowak",
+          "email": "leila@quarryhill.partners",
+          "title": "Partner"
+        },
+        {
+          "name": "Beatriz Kovacs",
+          "email": "beatriz@quarryhill.partners",
+          "title": "Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V13",
+      "name": "Brightfold Capital",
+      "domain": "brightfold.com",
+      "hq": "Paris",
+      "focus_sectors": [
+        "consumer",
+        "fintech"
+      ],
+      "partners": [
+        {
+          "name": "Fiona Vasquez",
+          "email": "fiona@brightfold.com",
+          "title": "Principal"
+        },
+        {
+          "name": "Nikolai Keller",
+          "email": "nikolai@brightfold.com",
+          "title": "Partner"
+        },
+        {
+          "name": "Noor Rossi",
+          "email": "noor@brightfold.com",
+          "title": "General Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V14",
+      "name": "Ostrava Peak Ventures",
+      "domain": "ostravapeak.vc",
+      "hq": "Prague",
+      "focus_sectors": [
+        "robotics",
+        "deeptech"
+      ],
+      "partners": [
+        {
+          "name": "Viktor Gallagher",
+          "email": "viktor@ostravapeak.vc",
+          "title": "General Partner"
+        },
+        {
+          "name": "Simone Kowalski",
+          "email": "simone@ostravapeak.vc",
+          "title": "Principal"
+        },
+        {
+          "name": "Clara Kaur",
+          "email": "clara@ostravapeak.vc",
+          "title": "Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V15",
+      "name": "Greyfriars Growth",
+      "domain": "greyfriarsgrowth.com",
+      "hq": "Edinburgh",
+      "focus_sectors": [
+        "energy",
+        "climate",
+        "insurtech"
+      ],
+      "partners": [
+        {
+          "name": "Arjun Nielsen",
+          "email": "arjun@greyfriarsgrowth.com",
+          "title": "Partner"
+        },
+        {
+          "name": "Leila Janssen",
+          "email": "leila@greyfriarsgrowth.com",
+          "title": "Managing Partner"
+        },
+        {
+          "name": "Paula Novak",
+          "email": "paula@greyfriarsgrowth.com",
+          "title": "Managing Partner"
+        }
+      ]
+    },
+    {
+      "vc_id": "V16",
+      "name": "Wildmere Ventures",
+      "domain": "wildmere.vc",
+      "hq": "Barcelona",
+      "focus_sectors": [
+        "marketplaces",
+        "cybersecurity",
+        "consumer"
+      ],
+      "partners": [
+        {
+          "name": "Wim Mancini",
+          "email": "wim@wildmere.vc",
+          "title": "Partner"
+        },
+        {
+          "name": "Adrien Marchetti",
+          "email": "adrien@wildmere.vc",
+          "title": "Partner"
+        },
+        {
+          "name": "Aleksander Becker",
+          "email": "aleksander@wildmere.vc",
+          "title": "Partner"
+        }
+      ]
+    }
+  ]
+}
