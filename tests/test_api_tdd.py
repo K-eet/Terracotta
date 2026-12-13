@@ -25,18 +25,7 @@ from terracotta.contracts import (
 from terracotta.dataset import Dataset, TeamMember
 
 
-class ApiStub(NotImplementedError):
-    pass
-
-
-pytestmark = pytest.mark.xfail(strict=True, reason="TDD: backend API", raises=ApiStub)
-
-
 def assert_status(response: Response, expected: int) -> None:
-    if response.status_code == 501 and response.json() == {
-        "detail": "TDD: backend API"
-    }:
-        raise ApiStub(f"{response.request.method} {response.request.url.path}")
     assert response.status_code == expected, response.text
 
 
@@ -209,3 +198,74 @@ def test_only_owner_can_review_without_sending(
     assert_status(persisted, 200)
     assert persisted.json() == reviewed.json()
     assert_status(client.post("/api/threads/today/send"), 404)
+
+
+def test_draft_creation_is_owner_scoped(client: TestClient, dataset: Dataset) -> None:
+    owner, other = dataset.team.users[:2]
+    path = "/api/threads/today/draft"
+    assert client.post(path, params={"owner_id": other.user_id}).status_code == 403
+    assert (
+        client.post(
+            "/api/threads/missing/draft", params={"owner_id": owner.user_id}
+        ).status_code
+        == 404
+    )
+
+
+def test_pending_edits_persist_until_approval(
+    client: TestClient, dataset: Dataset
+) -> None:
+    owner = dataset.team.users[0]
+    path = "/api/threads/today/draft"
+    review = {"owner_id": owner.user_id, "state": "pending", "body": "Edited"}
+    assert client.patch(path, json=review).status_code == 404
+    assert client.post(path, params={"owner_id": owner.user_id}).status_code == 200
+    edited = client.patch(path, json=review)
+    assert edited.status_code == 200
+    assert edited.json()["body"] == "Edited"
+    approved = client.patch(path, json={"owner_id": owner.user_id, "state": "approved"})
+    assert approved.status_code == 200
+    assert approved.json()["body"] == "Edited"
+    assert approved.json()["subject"] == "Re: Earlier outreach"
+
+
+def test_get_draft_validates_ids(client: TestClient, dataset: Dataset) -> None:
+    owner = dataset.team.users[0]
+    path = "/api/threads/today/draft"
+    params = {"owner_id": owner.user_id}
+    assert_status(client.get(path, params={"owner_id": "unknown"}), 404)
+    assert_status(client.get("/api/threads/missing/draft", params=params), 404)
+    assert_status(client.get(path), 422)
+
+
+def test_draft_context_uses_original_subject_and_strips_quoted_history(
+    dataset: Dataset,
+) -> None:
+    mailbox = dataset.mailbox.mailboxes[0]
+    invite = next(
+        msg for msg in mailbox.value if msg.subject.endswith("Kindra: intro call")
+    )
+    thread = ThreadAssessment(
+        thread_id=invite.conversationId,
+        owner_id=mailbox.user_id,
+        contact_email="lmancini@kindra.co",
+        status="meeting_booked",
+        next_action=NextAction(
+            action="update_crm_stage",
+            due_date=dataset.team.lender.today,
+            reason="Booked",
+        ),
+    )
+    context = get_thread_context_source()(thread)
+
+    assert context.subject == "Ashbrook Growth Capital <> Kindra"
+    assert context.contact_name == "Luca Mancini"
+    assert [message.sent_at for message in context.messages] == sorted(
+        message.sent_at for message in context.messages
+    )
+    reply = next(
+        message for message in context.messages if message.direction == "inbound"
+    )
+    assert reply.body.startswith("Yes, happy to chat.")
+    assert "From:" not in reply.body
+    assert "<p>" not in reply.body
