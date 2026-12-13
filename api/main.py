@@ -1,5 +1,6 @@
 from collections import defaultdict
 from collections.abc import Callable
+from datetime import UTC, datetime, time
 from functools import lru_cache
 from html.parser import HTMLParser
 from os import environ
@@ -9,7 +10,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 
-from api.repository import Repository, SQLiteRepository
+from api.repository import DraftAlreadySent, Repository, SQLiteRepository
 from terracotta.agent import assess
 from terracotta.contracts import (
     Conflict,
@@ -18,6 +19,7 @@ from terracotta.contracts import (
     DraftReview,
     Owner,
     Rules,
+    SimulatedSend,
     Status,
     ThreadAssessment,
     ThreadContext,
@@ -47,17 +49,27 @@ def get_dataset() -> Dataset:
 
 
 @lru_cache(maxsize=8)
-def cached_assessments(rules_json: str) -> tuple[ThreadAssessment, ...]:
+def cached_assessments(
+    rules_json: str, send_payloads: tuple[str, ...]
+) -> tuple[ThreadAssessment, ...]:
     data = get_dataset()
     rules = Rules.model_validate_json(rules_json)
-    return tuple(assess(data, as_of=data.team.lender.today, rules=rules))
+    as_of = data.team.lender.today
+    sends = tuple(
+        SimulatedSend.model_validate_json(payload) for payload in send_payloads
+    )
+    return tuple(assess(data, as_of=as_of, rules=rules, simulated_sends=sends))
 
 
-def run_assessments(rules: Rules) -> list[ThreadAssessment]:
-    return list(cached_assessments(rules.model_dump_json()))
+def get_assessment_source(repository: RepositoryDep) -> AssessmentSource:
+    def run_assessments(rules: Rules) -> list[ThreadAssessment]:
+        sends = repository.list_simulated_sends()
+        return list(
+            cached_assessments(
+                rules.model_dump_json(), tuple(send.model_dump_json() for send in sends)
+            )
+        )
 
-
-def get_assessment_source() -> AssessmentSource:
     return run_assessments
 
 
@@ -313,7 +325,27 @@ def create_draft(
 ) -> Draft:
     thread = _find_thread(thread_id, repository, assessments)
     owner = _require_owner(thread, owner_id)
-    pending = draft_source(thread, context_source(thread), owner)
+    context = context_source(thread)
+    touches = tuple(
+        ThreadMessage(
+            message_id=f"simulated:{thread_id}:{index}",
+            direction="outbound",
+            sent_at=send.sent_at,
+            body=send.body,
+        )
+        for index, send in enumerate(repository.list_simulated_sends())
+        if (send.thread_id, send.owner_id) == (thread_id, owner_id)
+    )
+    context = context.model_copy(
+        update={
+            "messages": tuple(
+                sorted(
+                    (*context.messages, *touches), key=lambda message: message.sent_at
+                )
+            )
+        }
+    )
+    pending = draft_source(thread, context, owner)
     repository.save_draft(pending)
     return pending
 
@@ -327,14 +359,17 @@ def review_draft(
 ) -> Draft:
     thread = _find_thread(thread_id, repository, assessments)
     _require_owner(thread, review.owner_id)
-    saved = repository.get_draft(thread_id, review.owner_id)
-    if saved is None:
-        raise HTTPException(status_code=404, detail="Draft not found")
-    reviewed = saved.model_copy(
-        update={
-            "state": review.state,
-            "body": saved.body if review.body is None else review.body,
-        }
+    today = get_dataset().team.lender.today
+    now = datetime.now(UTC)
+    sent_at = (
+        datetime.combine(today, time.max, tzinfo=UTC)
+        if now.date() > today
+        else datetime.combine(today, now.timetz())
     )
-    repository.save_draft(reviewed)
+    try:
+        reviewed = repository.save_review(thread_id, review, sent_at)
+    except DraftAlreadySent:
+        raise HTTPException(status_code=409, detail="Draft already sent") from None
+    if reviewed is None:
+        raise HTTPException(status_code=404, detail="Draft not found")
     return reviewed

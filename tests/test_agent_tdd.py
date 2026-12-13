@@ -1,10 +1,10 @@
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
 from terracotta.agent import add_working_days, assess
 from terracotta.agent.messages import read_intent
-from terracotta.contracts import Rules
+from terracotta.contracts import Rules, SimulatedSend
 from terracotta.dataset import Dataset
 from tests.conftest import Label
 
@@ -138,6 +138,123 @@ def test_ineligible_signals_do_not_reactivate(
 
 def test_england_and_wales_working_days() -> None:
     assert add_working_days(date(2026, 12, 24), 4, rules=Rules()) == date(2027, 1, 4)
+
+
+@pytest.mark.parametrize(
+    ("status", "action"),
+    [
+        ("awaiting_reply", "follow_up"),
+        ("live", "reply"),
+        ("not_now", "park_until"),
+        ("referred", "add_contact_and_start_thread"),
+        ("bounced_ooo", "retry_after_return"),
+        ("bounced_ooo", "fix_address"),
+        ("meeting_booked", "update_crm_stage"),
+        ("declined", "close_and_suppress"),
+    ],
+)
+def test_simulated_send_transitions_and_terminal_statuses(
+    dataset: Dataset, dev_labels: list[Label], status: str, action: str
+) -> None:
+    label = next(label for label in dev_labels if label.next_action.action == action)
+    sent_at = datetime(2026, 12, 24, 12, tzinfo=UTC)
+    rules = Rules(follow_up_working_days=4, max_unanswered_touches=8)
+    send = SimulatedSend(
+        thread_id=label.thread_id,
+        owner_id=label.owner_id,
+        subject="Follow-up",
+        body="Checking in.",
+        sent_at=sent_at,
+    )
+    as_of = sent_at.date()
+    before = next(
+        thread
+        for thread in assess(dataset, as_of=as_of, rules=rules)
+        if thread.thread_id == label.thread_id
+    )
+    after = next(
+        thread
+        for thread in assess(dataset, as_of=as_of, rules=rules, simulated_sends=(send,))
+        if thread.thread_id == label.thread_id
+    )
+    touch = after.evidence[-1]
+    assert (touch.kind, touch.source_id, touch.excerpt) == (
+        "message",
+        f"simulated:{label.thread_id}:0",
+        "Checking in.",
+    )
+    if status in {"meeting_booked", "declined"} or action == "fix_address":
+        assert after.status == before.status == status
+        assert after.next_action == before.next_action
+        assert after.extracted == before.extracted
+    else:
+        assert after.status == "awaiting_reply"
+        assert after.next_action.action == "follow_up"
+        assert after.next_action.due_date == date(2027, 1, 4)
+
+
+def test_simulated_sends_count_in_chronological_order(
+    dataset: Dataset, dev_labels: list[Label]
+) -> None:
+    label = next(label for label in dev_labels if label.status == "live")
+    send = SimulatedSend(
+        thread_id=label.thread_id,
+        owner_id=label.owner_id,
+        subject="Follow-up",
+        body="Checking in.",
+        sent_at=datetime(2026, 12, 12, 12, tzinfo=UTC),
+    )
+    second = send.model_copy(update={"sent_at": send.sent_at + timedelta(hours=1)})
+    third = send.model_copy(update={"sent_at": send.sent_at + timedelta(hours=2)})
+    rules = Rules()
+    as_of = dataset.team.lender.today
+    two = next(
+        thread
+        for thread in assess(
+            dataset, as_of=as_of, rules=rules, simulated_sends=(second, send)
+        )
+        if thread.thread_id == label.thread_id
+    )
+    assert two.next_action.action == "follow_up"
+    assert two.next_action.due_date == date(2026, 12, 22)
+    assert [item.source_id for item in two.evidence[-2:]] == [
+        f"simulated:{label.thread_id}:1",
+        f"simulated:{label.thread_id}:0",
+    ]
+    three = next(
+        thread
+        for thread in assess(
+            dataset, as_of=as_of, rules=rules, simulated_sends=(second, third, send)
+        )
+        if thread.thread_id == label.thread_id
+    )
+    assert three.status == "awaiting_reply"
+    assert three.next_action.action == "close_or_try_other_contact"
+    assert three.next_action.due_date == as_of
+
+
+def test_simulated_sends_ignore_unknown_threads_other_owners_and_future_dates(
+    dataset: Dataset, dev_labels: list[Label]
+) -> None:
+    label = dev_labels[0]
+    as_of = dataset.team.lender.today
+    send = SimulatedSend(
+        thread_id=label.thread_id,
+        owner_id=label.owner_id,
+        subject="Follow-up",
+        body="Checking in.",
+        sent_at=datetime(2026, 12, 13, 12, tzinfo=UTC),
+    )
+    assert assess(
+        dataset,
+        as_of=as_of,
+        rules=Rules(),
+        simulated_sends=(
+            send.model_copy(update={"thread_id": "missing"}),
+            send.model_copy(update={"owner_id": "wrong-owner"}),
+            send.model_copy(update={"sent_at": send.sent_at + timedelta(days=1)}),
+        ),
+    ) == assess(dataset, as_of=as_of, rules=Rules())
 
 
 def test_saved_interval_changes_the_due_date(

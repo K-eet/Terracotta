@@ -1,12 +1,14 @@
-from collections.abc import Iterator
-from datetime import date
+from collections.abc import Iterator, Sequence
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
 
+from api import main
 from api.main import (
+    DraftSource,
     app,
     get_assessment_source,
     get_draft_source,
@@ -19,6 +21,7 @@ from terracotta.contracts import (
     Evidence,
     NextAction,
     Rules,
+    SimulatedSend,
     ThreadAssessment,
     ThreadContext,
 )
@@ -236,6 +239,211 @@ def test_get_draft_validates_ids(client: TestClient, dataset: Dataset) -> None:
     assert_status(client.get(path, params={"owner_id": "unknown"}), 404)
     assert_status(client.get("/api/threads/missing/draft", params=params), 404)
     assert_status(client.get(path), 422)
+
+
+def test_approved_drafts_allow_only_identical_approval_retries(
+    client: TestClient, dataset: Dataset, tmp_path: Path
+) -> None:
+    params = {"owner_id": dataset.team.users[0].user_id}
+    path = "/api/threads/today/draft"
+    assert_status(client.post(path, params=params), 200)
+    approval = {**params, "state": "approved", "body": "Sent body"}
+    approved = client.patch(path, json=approval)
+    assert_status(approved, 200)
+    repo = SQLiteRepository(tmp_path / "test.sqlite3")
+    (sent,) = repo.list_simulated_sends()
+    assert sent.body == "Sent body"
+
+    for retry in (approval, {**params, "state": "approved"}):
+        response = client.patch(path, json=retry)
+        assert_status(response, 200)
+        assert response.json() == approved.json()
+
+    for edit in (
+        {**approval, "body": "Not sent"},
+        {**params, "state": "pending"},
+        {**params, "state": "dismissed"},
+    ):
+        response = client.patch(path, json=edit)
+        assert_status(response, 409)
+        assert response.json() == {"detail": "Draft already sent"}
+
+    assert client.get(path, params=params).json() == approved.json()
+    assert repo.list_simulated_sends() == (sent,)
+
+
+@pytest.mark.parametrize("status", ["live", "meeting_booked", "declined"])
+def test_simulated_approval_with_real_assessor(
+    status: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(tmp_path / "demo.sqlite3"))
+    with TestClient(app) as client:
+        threads = client.get("/api/threads", params={"status": status})
+        assert_status(threads, 200)
+        baseline = next(
+            thread
+            for thread in threads.json()
+            if status != "live" or thread["next_action"]["due_date"] <= "2026-12-13"
+        )
+        path = f"/api/threads/{baseline['thread_id']}"
+        params = {"owner_id": baseline["owner_id"]}
+        queue = f"/api/queue/{baseline['owner_id']}"
+        if status == "live":
+            assert baseline["thread_id"] in {
+                thread["thread_id"] for thread in client.get(queue).json()
+            }
+        assert_status(client.post(f"{path}/draft", params=params), 200)
+        reviewed = client.patch(
+            f"{path}/draft",
+            json={**params, "state": "approved", "body": "Approved offline follow-up."},
+        )
+        assert_status(reviewed, 200)
+        assert reviewed.json()["state"] == "approved"
+        response = client.get(path)
+        assert_status(response, 200)
+        updated = response.json()
+        assert updated["evidence"][-1]["source_id"].startswith("simulated:")
+        if status == "live":
+            assert updated["status"] == "awaiting_reply"
+            assert updated["next_action"]["action"] == "follow_up"
+            assert updated["next_action"]["due_date"] == "2026-12-22"
+            assert baseline["thread_id"] not in {
+                thread["thread_id"] for thread in client.get(queue).json()
+            }
+            rules = Rules(follow_up_working_days=10)
+            assert_status(
+                client.put("/api/rules", json=rules.model_dump(mode="json")), 200
+            )
+            assert client.get(path).json()["next_action"]["due_date"] == "2026-12-29"
+        else:
+            assert updated["status"] == baseline["status"]
+            assert updated["next_action"] == baseline["next_action"]
+
+
+def test_approval_simulates_send_and_reassesses_with_current_rules(
+    client: TestClient,
+    dataset: Dataset,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owner, other = dataset.team.users[:2]
+    today = dataset.team.lender.today
+    path = "/api/threads/today"
+    draft_path = f"{path}/draft"
+    queue = f"/api/queue/{owner.user_id}"
+    assessment = ThreadAssessment(
+        thread_id="today",
+        owner_id=owner.user_id,
+        company_name="Acme",
+        company_domain="acme.test",
+        status="live",
+        next_action=NextAction(action="reply", due_date=today, reason="Replied"),
+    )
+
+    def fake_assess(
+        data: Dataset,
+        *,
+        as_of: date,
+        rules: Rules,
+        simulated_sends: Sequence[SimulatedSend] = (),
+    ) -> list[ThreadAssessment]:
+        assert data.team.lender.today == today
+        assert as_of == today
+        updated = assessment
+        if simulated_sends:
+            (send,) = simulated_sends
+            assert (send.thread_id, send.owner_id) == ("today", owner.user_id)
+            assert send.body == "Approved copy"
+            due_dates = {7: date(2026, 12, 22), 10: date(2026, 12, 29)}
+            updated = assessment.model_copy(
+                update={
+                    "status": "awaiting_reply",
+                    "next_action": NextAction(
+                        action="follow_up",
+                        due_date=due_dates[rules.follow_up_working_days],
+                        reason="Simulated outbound",
+                    ),
+                }
+            )
+        return [
+            updated,
+            assessment.model_copy(
+                update={
+                    "thread_id": "other",
+                    "owner_id": other.user_id,
+                }
+            ),
+        ]
+
+    assessment_override = app.dependency_overrides.pop(get_assessment_source)
+    monkeypatch.setattr(main, "assess", fake_assess)
+    main.cached_assessments.cache_clear()
+    try:
+        params = {"owner_id": owner.user_id}
+        assert client.get(queue).json()[0]["thread_id"] == "today"
+        assert client.get(path).json()["status"] == "live"
+        conflicts = client.get("/api/conflicts").json()
+        assert conflicts[0]["company_domain"] == "acme.test"
+        assert_status(client.post(draft_path, params=params), 200)
+        assert_status(
+            client.patch(draft_path, json={**params, "state": "dismissed"}), 200
+        )
+        assert client.get(path).json()["status"] == "live"
+        approved = client.patch(
+            draft_path,
+            json={**params, "state": "approved", "body": "Approved copy"},
+        )
+        assert_status(approved, 200)
+        assert approved.json()["state"] == "approved"
+        assert approved.json()["body"] == "Approved copy"
+        assert_status(
+            client.patch(draft_path, json={**params, "state": "approved"}), 200
+        )
+        thread = client.get(path).json()
+        assert thread["status"] == "awaiting_reply"
+        assert thread["next_action"]["action"] == "follow_up"
+        assert thread["next_action"]["due_date"] == "2026-12-22"
+        assert client.get(queue).json() == []
+        assert client.get(
+            "/api/threads", params={**params, "status": "awaiting_reply"}
+        ).json() == [thread]
+        assert client.get("/api/conflicts").json() == conflicts
+
+        repo = SQLiteRepository(tmp_path / "test.sqlite3")
+        (send,) = repo.list_simulated_sends()
+        assert (send.thread_id, send.owner_id) == ("today", owner.user_id)
+        assert send.subject == "Re: Earlier outreach"
+        assert send.body == "Approved copy"
+        assert send.sent_at.date() == today
+        assert send.sent_at.utcoffset() == timedelta()
+
+        app.dependency_overrides[get_repository] = lambda: SQLiteRepository(
+            tmp_path / "test.sqlite3"
+        )
+        main.cached_assessments.cache_clear()
+        assert client.get(path).json() == thread
+        rules = Rules(follow_up_working_days=10)
+        assert_status(client.put("/api/rules", json=rules.model_dump(mode="json")), 200)
+        assert client.get(path).json()["next_action"]["due_date"] == "2026-12-29"
+
+        contexts: list[ThreadContext] = []
+        draft_source: DraftSource = app.dependency_overrides[get_draft_source]()
+
+        def record_context(
+            thread: ThreadAssessment, context: ThreadContext, user: TeamMember
+        ) -> Draft:
+            contexts.append(context)
+            return draft_source(thread, context, user)
+
+        app.dependency_overrides[get_draft_source] = lambda: record_context
+        assert_status(client.post(draft_path, params=params), 200)
+        (message,) = contexts[0].messages
+        assert message.direction == "outbound"
+        assert message.body == "Approved copy"
+        assert message.sent_at.date() == today
+    finally:
+        main.cached_assessments.cache_clear()
+        app.dependency_overrides[get_assessment_source] = assessment_override
 
 
 def test_draft_context_uses_original_subject_and_strips_quoted_history(

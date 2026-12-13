@@ -3,7 +3,8 @@
 The bundled Graph, CRM, team and signal exports feed a deterministic Python agent.
 The FastAPI review layer serves the assessment, rules and draft state. Next.js
 renders the owner queue, team pipeline, overlaps and evidence/draft review.
-Approval records a decision; there is no email send or CRM write-back endpoint.
+Approval records a simulated outbound touch for reassessment. It does not send
+email or write back to the CRM.
 
 ## Run locally
 
@@ -48,7 +49,7 @@ strict xfail/`it.fails` markers for the behavior you implement.
 | GET, PUT `/api/rules` | Load or replace the rule set |
 | GET `/api/threads/{thread_id}/draft?owner_id=…` | Saved draft or `null` for the thread owner; 403 for another owner and 404 for unknown thread |
 | POST `/api/threads/{thread_id}/draft?owner_id=…` | Generate and save a pending draft; 403 for another owner |
-| PATCH `/api/threads/{thread_id}/draft` | `DraftReview` payload to edit, approve or dismiss; 403 for another owner |
+| PATCH `/api/threads/{thread_id}/draft` | `DraftReview` payload to edit, approve or dismiss; approval stores a simulated send and returns the updated draft; 403 for another owner |
 
 The local owner ID is for synthetic demo scoping, not authentication. Before
 connecting a real mailbox or deploying with real data, bind owner IDs to
