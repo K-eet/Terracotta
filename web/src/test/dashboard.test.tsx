@@ -1,12 +1,21 @@
-import { screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import QueuePage from "../app/page";
 import TeamPage from "../app/team/page";
 import ConflictsPage from "../app/conflicts/page";
 import type { Conflict, Owner } from "../contracts.generated";
 import { makeThread } from "./fixtures";
-import { expectPageSpec } from "./tdd";
+const navigation = vi.hoisted(() => ({ owner: "", replace: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () =>
+    new URLSearchParams(navigation.owner ? { owner_id: navigation.owner } : {}),
+  useRouter: () => ({ replace: navigation.replace }),
+}));
+afterEach(() => {
+  navigation.owner = "";
+  navigation.replace.mockClear();
+});
 
 const owners: Owner[] = [
   {
@@ -16,7 +25,17 @@ const owners: Owner[] = [
   },
   { user_id: "owner-2", name: "James Fairley", email: "james@example.test" },
 ];
-const thread = makeThread({ company_name: "Acme" });
+const thread = makeThread({
+  thread_id: "thread-1",
+  owner_id: "owner-1",
+  company_name: "Acme",
+  status: "awaiting_reply",
+  next_action: {
+    action: "follow_up",
+    due_date: "2026-12-10",
+    reason: "No reply yet",
+  },
+});
 const excluded = makeThread({
   thread_id: "thread-2",
   company_name: "Beacon",
@@ -41,108 +60,81 @@ function mockApi(responses: Record<string, unknown>) {
 }
 
 describe("owner queue", () => {
-  it.fails(
-    "shows the owner's overdue work with a reason and an evidence link",
-    async (context) => {
-      mockApi({ "/api/owners": owners, "/api/queue/owner-1": [thread] });
-      await expectPageSpec(
-        context,
-        <QueuePage />,
-        "Owner queue is not implemented yet.",
-        async () => {
-          expect(await screen.findByText("No reply yet")).toBeVisible();
-          expect(screen.getByText(/overdue/i)).toBeVisible();
-          expect(screen.getByRole("link", { name: /Acme/i })).toHaveAttribute(
-            "href",
-            "/threads/thread-1",
-          );
-        },
-      );
-    },
-  );
+  it("reopens the reviewed owner's queue from the URL and updates its selection URL", async () => {
+    navigation.owner = "owner-2";
+    mockApi({
+      "/api/owners": owners,
+      "/api/queue/owner-2": [
+        makeThread({ owner_id: "owner-2", company_name: "Beacon" }),
+      ],
+    });
+    render(<QueuePage />);
+    expect(await screen.findByText("Beacon")).toBeVisible();
+    expect(screen.getByLabelText("Owner")).toHaveValue("owner-2");
+    await userEvent
+      .setup()
+      .selectOptions(screen.getByLabelText("Owner"), "owner-1");
+    expect(navigation.replace).toHaveBeenCalledWith("/?owner_id=owner-1", {
+      scroll: false,
+    });
+  });
+  it("shows the owner's overdue work with a reason and an evidence link", async () => {
+    mockApi({ "/api/owners": owners, "/api/queue/owner-1": [thread] });
+    render(<QueuePage />);
+    expect(await screen.findByText("No reply yet")).toBeVisible();
+    expect(screen.getByText(/overdue/i)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Acme" })).toHaveAttribute(
+      "href",
+      "/threads/thread-1",
+    );
+  });
 
-  it.fails(
-    "shows an empty state instead of an error when nothing is due",
-    async (context) => {
-      mockApi({ "/api/owners": owners, "/api/queue/owner-1": [] });
-      await expectPageSpec(
-        context,
-        <QueuePage />,
-        "Owner queue is not implemented yet.",
-        async () => {
-          expect(await screen.findByText(/no actions due/i)).toBeVisible();
-          expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-        },
-      );
-    },
-  );
+  it("shows an empty state instead of an error when nothing is due", async () => {
+    mockApi({ "/api/owners": owners, "/api/queue/owner-1": [] });
+    render(<QueuePage />);
+    expect(await screen.findByText(/no actions due/i)).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 
-  it.fails(
-    "shows an accessible error when the queue fails to load",
-    async (context) => {
-      mockApi({ "/api/owners": owners });
-      await expectPageSpec(
-        context,
-        <QueuePage />,
-        "Owner queue is not implemented yet.",
-        async () => {
-          expect(await screen.findByRole("alert")).toHaveTextContent(
-            /could not load/i,
-          );
-        },
-      );
-    },
-  );
+  it("shows an accessible error when the queue fails to load", async () => {
+    mockApi({ "/api/owners": owners });
+    render(<QueuePage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /could not load/i,
+    );
+  });
 });
 
 describe("team views", () => {
-  it.fails("filters the pipeline by owner and status", async (context) => {
+  it("filters the pipeline by owner and status", async () => {
     mockApi({
       "/api/owners": owners,
       "/api/threads": [excluded],
       "/api/threads?owner_id=owner-1": [excluded],
       "/api/threads?owner_id=owner-1&status=awaiting_reply": [thread],
     });
-    await expectPageSpec(
-      context,
-      <TeamPage />,
-      "Team pipeline is not implemented yet.",
-      async () => {
-        const user = userEvent.setup();
-        expect(await screen.findByText("Beacon")).toBeVisible();
-        await user.selectOptions(
-          await screen.findByLabelText(/owner/i),
-          "owner-1",
-        );
-        await user.selectOptions(
-          screen.getByLabelText(/status/i),
-          "awaiting_reply",
-        );
-        expect(await screen.findByText("Acme")).toBeVisible();
-        await waitFor(() =>
-          expect(screen.queryByText("Beacon")).not.toBeInTheDocument(),
-        );
-        expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toContain(
-          "/api/threads?owner_id=owner-1&status=awaiting_reply",
-        );
-      },
+    render(<TeamPage />);
+    const user = userEvent.setup();
+    expect(await screen.findByText("Beacon")).toBeVisible();
+    await user.selectOptions(await screen.findByLabelText(/owner/i), "owner-1");
+    await user.selectOptions(
+      screen.getByLabelText(/status/i),
+      "awaiting_reply",
+    );
+    expect(await screen.findByText("Acme")).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByText("Beacon")).not.toBeInTheDocument(),
+    );
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toContain(
+      "/api/threads?owner_id=owner-1&status=awaiting_reply",
     );
   });
 
-  it.fails(
-    "shows the same company and both teammate names in the conflicts view",
-    async (context) => {
-      mockApi({ "/api/owners": owners, "/api/conflicts": [conflict] });
-      await expectPageSpec(
-        context,
-        <ConflictsPage />,
-        "Conflict view is not implemented yet.",
-        async () => {
-          expect(await screen.findByText("Acme")).toBeVisible();
-          expect(screen.getByText("Eleanor Whitcombe")).toBeVisible();
-          expect(screen.getByText("James Fairley")).toBeVisible();
-        },
-      );
-    },
-  );
+  it("shows the same company and both teammate names in the conflicts view", async () => {
+    mockApi({ "/api/owners": owners, "/api/conflicts": [conflict] });
+    render(<ConflictsPage />);
+    expect(await screen.findByText("Acme")).toBeVisible();
+    expect(screen.getByText("Eleanor Whitcombe")).toBeVisible();
+    expect(screen.getByText("James Fairley")).toBeVisible();
+  });
 });

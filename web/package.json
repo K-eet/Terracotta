@@ -14,6 +14,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@devin/ds-kit": "file:vendor/devin-ds-kit.tgz",
     "next": "^16.2.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
