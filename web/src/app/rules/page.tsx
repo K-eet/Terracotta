@@ -72,15 +72,6 @@ function RuleEditor({ initial }: { initial: Rules }) {
         }
       }}
     >
-      <div className="panel-heading">
-        <div>
-          <h2>Give every conversation room.</h2>
-          <p>
-            Set the cadence for your team. Recommendations remain yours to
-            review.
-          </p>
-        </div>
-      </div>
       <div className="rules-grid">
         {fields.map(([key, label, hint, min]) => (
           <div className="rule-field" key={key}>
@@ -137,9 +128,7 @@ export default function RulesPage() {
   const resource = useResource<Rules>("/api/rules");
   return (
     <>
-      <PageTitle eyebrow="TEAM PREFERENCES" title="A thoughtful cadence.">
-        Consistent timing, without losing the human touch.
-      </PageTitle>
+      <PageTitle title="Timing Rules" />
       {resource.error ? (
         <ErrorState error={resource.error} retry={resource.retry} />
       ) : resource.data ? (

@@ -16,21 +16,7 @@ export default function ConflictsPage() {
   const owners = useResource<Owner[]>("/api/owners");
   return (
     <>
-      <PageTitle
-        eyebrow="COORDINATE BEFORE YOU CONNECT"
-        title="Outreach overlaps"
-      >
-        One company, more than one teammate. A little context prevents a crossed
-        wire.
-      </PageTitle>
-      <div className="notice">
-        <span aria-hidden="true">↔</span>
-        <p>
-          <strong>Better together, not twice.</strong> Review the conversations
-          below and agree an owner before your next outreach. Nothing is
-          reassigned automatically.
-        </p>
-      </div>
+      <PageTitle title="Outreach Overlaps" />
       {conflicts.error || owners.error ? (
         <ErrorState
           error={conflicts.error || owners.error || ""}
