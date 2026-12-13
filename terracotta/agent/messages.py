@@ -224,6 +224,9 @@ _BOOKING = re.compile(
 _LIVE = re.compile(
     r"\?|\b(?:happy to (?:chat|talk)|let's talk|come back to you)\b", re.IGNORECASE
 )
+_RESCHEDULE = re.compile(
+    r"\b(?:reschedul(?:e[ds]?|ing)|mov(?:e[ds]?|ing))\b", re.IGNORECASE
+)
 _BARE_CONFIRMATION = {"confirmed.", "that works."}
 _BARE_MEETING_SLOT = re.compile(
     rf"(?:(?:{_WEEKDAY_PATTERN})\s+)?{_DATE.pattern}{_TIME.pattern}[.!]?",
@@ -265,6 +268,7 @@ class Intent:
     extracted: Extracted = field(default_factory=Extracted)
     confident: bool = True
     meeting_date_conflict: bool = False
+    reschedules_meeting: bool = False
 
 
 def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
@@ -273,7 +277,12 @@ def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
         return None
     meeting, weekday_matches = slot
     if not weekday_matches:
-        return Intent("live", confident=False, meeting_date_conflict=True)
+        return Intent(
+            "live",
+            confident=False,
+            meeting_date_conflict=True,
+            reschedules_meeting=bool(_RESCHEDULE.search(text)),
+        )
     return Intent("booked", Extracted(meeting=meeting))
 
 

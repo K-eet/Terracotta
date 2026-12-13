@@ -139,7 +139,11 @@ class _ThreadState:
             self.intent = Intent("live")
             self.unanswered += 1
         else:
-            if self.calendar_booking and intent.meeting_date_conflict:
+            if (
+                self.calendar_booking
+                and intent.meeting_date_conflict
+                and (item.outbound or not intent.reschedules_meeting)
+            ):
                 return
             if intent.kind in {"bounce", "ooo"} and self.intent.kind in {
                 "booked",

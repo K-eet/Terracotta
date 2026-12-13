@@ -445,8 +445,32 @@ def test_mismatched_weekday_needs_owner_confirmation(
 
 
 @pytest.mark.parametrize("event_type", ["meetingRequest", "meetingAccepted"])
+@pytest.mark.parametrize(
+    "body, calendar_last, expected",
+    [
+        (
+            "Confirmed for Tuesday 18 December at 10:00.",
+            False,
+            ("meeting_booked", "high"),
+        ),
+        (
+            "Confirmed, I've rescheduled to Tuesday 18 December at 10:00.",
+            False,
+            ("live", "low"),
+        ),
+        (
+            "Confirmed, I've rescheduled to Tuesday 18 December at 10:00.",
+            True,
+            ("meeting_booked", "high"),
+        ),
+    ],
+)
 def test_calendar_booking_outweighs_a_mismatched_weekday_in_text(
-    dataset: Dataset, event_type: str
+    dataset: Dataset,
+    event_type: str,
+    body: str,
+    calendar_last: bool,
+    expected: tuple[str, str],
 ) -> None:
     alternate = dataset.model_copy(deep=True)
     box, event = next(
@@ -468,7 +492,9 @@ def test_calendar_booking_outweighs_a_mismatched_weekday_in_text(
         },
         deep=True,
     )
-    recap.body.content = "Confirmed for Tuesday 18 December at 10:00."
+    recap.body.content = body
+    if calendar_last:
+        event.sentDateTime = datetime.fromisoformat("2026-12-13T21:00:00+00:00")
     box.value.append(recap)
     thread = next(
         t
@@ -476,6 +502,10 @@ def test_calendar_booking_outweighs_a_mismatched_weekday_in_text(
         if t.thread_id == event.conversationId
     )
     assert event.startDateTime is not None
-    assert (thread.status, thread.confidence) == ("meeting_booked", "high")
-    assert thread.extracted.meeting == event.startDateTime.dateTime
-    assert event.id in {evidence.source_id for evidence in thread.evidence}
+    assert (thread.status, thread.confidence) == expected
+    if expected[0] == "meeting_booked":
+        assert thread.extracted.meeting == event.startDateTime.dateTime
+        assert event.id in {evidence.source_id for evidence in thread.evidence}
+    else:
+        assert thread.extracted.meeting is None
+        assert recap.id in {evidence.source_id for evidence in thread.evidence}
