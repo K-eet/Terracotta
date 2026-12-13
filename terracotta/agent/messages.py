@@ -195,6 +195,15 @@ _LIVE = re.compile(
 )
 
 
+def _confirmed_meeting_time(text: str, sent: date) -> datetime | None:
+    statements = " ".join(
+        sentence
+        for sentence in re.split(r"(?<=[.!?])\s+", text)
+        if not sentence.endswith("?")
+    )
+    return _meeting_time(statements, sent) if _BOOKING.search(statements) else None
+
+
 @dataclass
 class Intent:
     kind: Literal["bounce", "ooo", "referred", "declined", "deferred", "booked", "live"]
@@ -210,11 +219,7 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
     if message.meetingMessageType:
         return None
     if outbound:
-        meeting = (
-            _meeting_time(text, sent)
-            if _BOOKING.search(text) and "?" not in text
-            else None
-        )
+        meeting = _confirmed_meeting_time(text, sent)
         return Intent("booked", Extracted(meeting=meeting)) if meeting else None
     if _BOUNCE.search(message.subject) or _BOUNCE.search(text):
         return Intent("bounce")
@@ -239,7 +244,7 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
         return Intent("declined")
     if _DEFERRAL.search(text):
         return Intent("deferred", Extracted(revisit_date=_revisit_date(text, sent)))
-    meeting = _meeting_time(text, sent)
-    if meeting and (not text.count("?")) and _BOOKING.search(text):
+    meeting = _confirmed_meeting_time(text, sent)
+    if meeting:
         return Intent("booked", Extracted(meeting=meeting))
     return Intent("live", confident=bool(_LIVE.search(text)))
