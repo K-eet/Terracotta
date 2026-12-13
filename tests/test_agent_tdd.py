@@ -383,6 +383,8 @@ def test_referral_email_belongs_to_named_contact(
         ("Confirmed. 18 December at 10:00?", "live"),
         ("Thursday 10am works for us; is that available?", "live"),
         ("Friday 18 December at 10:00 works for us; is that available?", "live"),
+        ("Friday 18 December at 10:00 works for me; are you free then?", "live"),
+        ("Friday 18 December at 10:00 works for me; does that work for you?", "live"),
         ("Would 18 December at 10:00 work for me to send an invite?", "live"),
         ("Confirmed receipt of the deck. Are you free Tuesday 3pm?", "live"),
         (

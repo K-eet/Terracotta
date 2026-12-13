@@ -231,6 +231,7 @@ _BARE_MEETING_SLOT = re.compile(
 )
 _SLOT_QUESTION = re.compile(
     r"^(?:is (?:that|this|the slot) (?:available|free|possible)|"
+    r"are you (?:available|free)(?: then| at that time)|"
     r"(?:does|would) (?:that|this|the slot) work)\b",
     re.IGNORECASE,
 )
