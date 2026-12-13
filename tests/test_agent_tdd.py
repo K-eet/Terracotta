@@ -444,6 +444,18 @@ def test_mismatched_weekday_needs_owner_confirmation(
     assert intent.extracted.meeting is None
 
 
+def test_next_weekday_slot_is_in_the_following_week(dataset: Dataset) -> None:
+    message = dataset.mailbox.mailboxes[0].value[0].model_copy(
+        update={
+            "meetingMessageType": None,
+            "sentDateTime": datetime.fromisoformat("2026-12-11T08:00:00+00:00"),
+        }
+    )
+    intent = read_intent(message, "See you next Friday at 10am.", outbound=True)
+    assert intent is not None and intent.kind == "booked"
+    assert intent.extracted.meeting == datetime(2026, 12, 18, 10)
+
+
 @pytest.mark.parametrize("event_type", ["meetingRequest", "meetingAccepted"])
 @pytest.mark.parametrize(
     "body, calendar_last, expected",

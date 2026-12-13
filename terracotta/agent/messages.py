@@ -78,7 +78,8 @@ _TIME = re.compile(
     re.IGNORECASE,
 )
 _WEEKDAY_SLOT = re.compile(
-    rf"\b(?P<weekday>{_WEEKDAY_PATTERN}){_TIME.pattern}", re.IGNORECASE
+    rf"\b(?:(?P<next_week>next)\s+)?(?P<weekday>{_WEEKDAY_PATTERN}){_TIME.pattern}",
+    re.IGNORECASE,
 )
 
 
@@ -142,7 +143,10 @@ def _meeting_time(text: str, reference: date) -> tuple[datetime, bool] | None:
     for match in _WEEKDAY_SLOT.finditer(text):
         if (start := _parse_clock(match)) is not None:
             weekday_index = _WEEKDAYS[match["weekday"].casefold()]
-            day = reference + timedelta(days=(weekday_index - reference.weekday()) % 7)
+            offset = weekday_index - reference.weekday()
+            day = reference + timedelta(
+                days=offset + 7 if match["next_week"] else offset % 7
+            )
             return datetime.combine(day, start), True
     return None
 
