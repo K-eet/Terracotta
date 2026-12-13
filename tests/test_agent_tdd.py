@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 
@@ -6,10 +6,6 @@ from terracotta.agent import add_working_days, assess
 from terracotta.contracts import Rules
 from terracotta.dataset import Dataset
 from tests.conftest import Label
-
-pytestmark = pytest.mark.xfail(
-    strict=True, reason="TDD: agent", raises=NotImplementedError
-)
 
 
 @pytest.mark.parametrize(
@@ -165,3 +161,142 @@ def test_saved_interval_changes_the_due_date(
             break
     assert action.action == "follow_up"
     assert action.due_date == prior_workday
+
+
+@pytest.mark.parametrize(
+    ("subject", "body", "status", "action", "confidence"),
+    [
+        (
+            "Re: Introduction",
+            "<p>Could you send&nbsp;a term sheet?</p>"
+            "<blockquote>We're not interested. Please remove me.</blockquote>",
+            "live",
+            "reply",
+            "high",
+        ),
+        (
+            "Re: Introduction",
+            "<p>Noted.</p><div>From: Example<br>Sent: yesterday<br>"
+            "To: Test<br>Subject: Introduction</div><p>Please remove me.</p>",
+            "live",
+            "reply",
+            "low",
+        ),
+        (
+            "Re: Introduction",
+            "Your message couldn't be delivered. The mailbox does not exist.",
+            "bounced_ooo",
+            "fix_address",
+            "high",
+        ),
+        (
+            "Re: Introduction",
+            "I am out of the office until 4 January. Please speak to my CFO.",
+            "bounced_ooo",
+            "retry_after_return",
+            "high",
+        ),
+        (
+            "Re: Introduction",
+            "We've parked all financing conversations until Q1. Please ping me then.",
+            "not_now",
+            "park_until",
+            "high",
+        ),
+        (
+            "Re: Introduction",
+            "Best to talk to Jane Doe, who joined recently as CFO. Her email is jane@example.com.",
+            "referred",
+            "add_contact_and_start_thread",
+            "high",
+        ),
+    ],
+)
+def test_reply_intent_uses_current_content(
+    dataset: Dataset,
+    dev_labels: list[Label],
+    subject: str,
+    body: str,
+    status: str,
+    action: str,
+    confidence: str,
+) -> None:
+    label = next(label for label in dev_labels if label.status == "live")
+    alternate = dataset.model_copy(deep=True)
+    for box in alternate.mailbox.mailboxes:
+        inbox = next(
+            folder.id for folder in box.mailFolders if folder.wellKnownName == "inbox"
+        )
+        box.value = [msg for msg in box.value if msg.conversationId == label.thread_id]
+        for message in box.value:
+            if message.parentFolderId == inbox:
+                message.subject = subject
+                message.body.content = body
+    (thread,) = assess(alternate, as_of=alternate.team.lender.today, rules=Rules())
+    assert (thread.status, thread.next_action.action, thread.confidence) == (
+        status,
+        action,
+        confidence,
+    )
+    assert all(
+        "Please remove me" not in evidence.excerpt for evidence in thread.evidence
+    )
+
+
+def test_future_signal_cannot_reactivate_until_its_date(
+    dataset: Dataset, dev_labels: list[Label]
+) -> None:
+    label = next(
+        label for label in dev_labels if label.next_action.action == "re_engage"
+    )
+    alternate = dataset.model_copy(deep=True)
+    signal = next(
+        s
+        for s in alternate.signals.signals
+        if s.signal_id == label.extracted.reactivation_signal
+    )
+    signal.date = date(2027, 1, 10)
+    alternate.signals.signals = [signal]
+    for as_of, expected in [
+        (date(2027, 1, 9), "park_until"),
+        (date(2027, 1, 10), "re_engage"),
+    ]:
+        result = next(
+            t
+            for t in assess(alternate, as_of=as_of, rules=Rules())
+            if t.thread_id == label.thread_id
+        )
+        assert result.next_action.action == expected
+
+
+def test_future_calendar_invite_is_not_evidence_yet(
+    dataset: Dataset, dev_labels: list[Label]
+) -> None:
+    label = next(label for label in dev_labels if label.status == "live")
+    alternate = dataset.model_copy(deep=True)
+    box = next(b for b in alternate.mailbox.mailboxes if b.user_id == label.owner_id)
+    invite = next(
+        m
+        for b in alternate.mailbox.mailboxes
+        for m in b.value
+        if m.meetingMessageType == "meetingRequest"
+    ).model_copy(
+        update={
+            "conversationId": label.thread_id,
+            "sentDateTime": datetime.fromisoformat("2026-12-14T10:00:00+00:00"),
+        }
+    )
+    box.value.append(invite)
+    for as_of, expected in [
+        (invite.sentDateTime.date() - timedelta(days=1), "live"),
+        (invite.sentDateTime.date(), "meeting_booked"),
+    ]:
+        result = next(
+            t
+            for t in assess(alternate, as_of=as_of, rules=Rules())
+            if t.thread_id == label.thread_id
+        )
+        assert result.status == expected
+        assert (invite.id in {e.source_id for e in result.evidence}) == (
+            expected == "meeting_booked"
+        )

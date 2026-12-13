@@ -1,7 +1,5 @@
 from datetime import UTC, datetime
 
-import pytest
-
 from terracotta.contracts import (
     Evidence,
     ThreadAssessment,
@@ -11,10 +9,6 @@ from terracotta.contracts import (
 from terracotta.dataset import Dataset
 from terracotta.drafting import draft
 from tests.conftest import Label
-
-pytestmark = pytest.mark.xfail(
-    strict=True, reason="TDD: drafting", raises=NotImplementedError
-)
 
 
 class RecordingProvider:
@@ -71,6 +65,7 @@ def test_draft_passes_grounded_context_and_owner_signature(
     assert result.subject == f"Re: {context.subject}"
     assert result.state == "pending"
     assert "Thanks for getting back to me." in result.body
+    assert result.body.endswith(owner.signature)
     offline = draft(thread, context, owner)
     other = next(user for user in dataset.team.users if user.user_id != owner.user_id)
     alternate = draft(
