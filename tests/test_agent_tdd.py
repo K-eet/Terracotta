@@ -408,3 +408,30 @@ def test_confirmed_meeting_can_include_an_unrelated_question(
     assert intent is not None and intent.kind == expected
     if expected == "booked":
         assert intent.extracted.meeting == datetime(2026, 12, 18, 10)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Confirmed. Tuesday 18 December at 10:00.",
+        "Confirmed for Tuesday 18 December at 10:00. Could you send the agenda?",
+    ],
+)
+def test_mismatched_weekday_needs_owner_confirmation(
+    dataset: Dataset, body: str
+) -> None:
+    message = (
+        dataset.mailbox.mailboxes[0]
+        .value[0]
+        .model_copy(
+            update={
+                "subject": "Re: Introduction",
+                "meetingMessageType": None,
+                "sentDateTime": datetime.fromisoformat("2026-12-13T10:00:00+00:00"),
+            }
+        )
+    )
+    intent = read_intent(message, body, outbound=False)
+    assert intent is not None
+    assert intent.kind == "live" and not intent.confident
+    assert intent.extracted.meeting is None

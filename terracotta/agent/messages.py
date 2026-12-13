@@ -55,6 +55,9 @@ def message_text(message: GraphMessage) -> str:
 
 _MONTHS = {name.lower(): index for index, name in enumerate(month_name) if name}
 _MONTH_PATTERN = "|".join(_MONTHS)
+_WEEKDAYS = {name.casefold(): index for index, name in enumerate(day_name)}
+_WEEKDAY_PATTERN = "|".join(_WEEKDAYS)
+_DATE_WEEKDAY = re.compile(rf"\b({_WEEKDAY_PATTERN})\s+$", re.IGNORECASE)
 _DATE = re.compile(
     rf"\b(?:(?P<iso>\d{{4}}-\d{{2}}-\d{{2}})"
     rf"|(?P<uk>\d{{1,2}}/\d{{1,2}}/\d{{4}})"
@@ -108,14 +111,18 @@ def _revisit_date(text: str, reference: date) -> date | None:
     return _forward_date(reference, month, 1, match["year"])
 
 
-def _meeting_time(text: str, reference: date) -> datetime | None:
+def _meeting_time(text: str, reference: date) -> tuple[datetime, bool] | None:
     for match in _DATE.finditer(text):
         clock = _TIME.match(text, match.end())
         day = _parse_date(match, reference)
         if day and clock:
             hour, minute = map(int, clock.groups())
             if hour < 24 and minute < 60:
-                return datetime.combine(day, time(hour, minute))
+                weekday = _DATE_WEEKDAY.search(text, 0, match.start())
+                consistent = (
+                    weekday is None or _WEEKDAYS[weekday[1].casefold()] == day.weekday()
+                )
+                return datetime.combine(day, time(hour, minute)), consistent
     return None
 
 
@@ -197,12 +204,12 @@ _LIVE = re.compile(
 )
 _BARE_CONFIRMATION = {"confirmed.", "that works."}
 _BARE_MEETING_SLOT = re.compile(
-    rf"(?:(?:{'|'.join(day_name)})\s+)?{_DATE.pattern}{_TIME.pattern}[.!;]?",
+    rf"(?:(?:{_WEEKDAY_PATTERN})\s+)?{_DATE.pattern}{_TIME.pattern}[.!;]?",
     re.IGNORECASE,
 )
 
 
-def _confirmed_meeting_time(text: str, sent: date) -> datetime | None:
+def _confirmed_meeting_time(text: str, sent: date) -> tuple[datetime, bool] | None:
     previous_was_bare_confirmation = False
     statements = (
         clause.strip()
@@ -230,6 +237,16 @@ class Intent:
     confident: bool = True
 
 
+def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
+    slot = _confirmed_meeting_time(text, sent)
+    if slot is None:
+        return None
+    meeting, weekday_matches = slot
+    if not weekday_matches:
+        return Intent("live", confident=False)
+    return Intent("booked", Extracted(meeting=meeting))
+
+
 def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent | None:
     sent = message.sentDateTime.date()
     if message.meetingMessageType in {"meetingRequest", "meetingAccepted"}:
@@ -238,8 +255,7 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
     if message.meetingMessageType:
         return None
     if outbound:
-        meeting = _confirmed_meeting_time(text, sent)
-        return Intent("booked", Extracted(meeting=meeting)) if meeting else None
+        return _confirmed_meeting_intent(text, sent)
     if _BOUNCE.search(message.subject) or _BOUNCE.search(text):
         return Intent("bounce")
     if _OOO.search(message.subject) or _OOO.search(text):
@@ -263,7 +279,6 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
         return Intent("declined")
     if _DEFERRAL.search(text):
         return Intent("deferred", Extracted(revisit_date=_revisit_date(text, sent)))
-    meeting = _confirmed_meeting_time(text, sent)
-    if meeting:
-        return Intent("booked", Extracted(meeting=meeting))
-    return Intent("live", confident=bool(_LIVE.search(text)))
+    return _confirmed_meeting_intent(text, sent) or Intent(
+        "live", confident=bool(_LIVE.search(text))
+    )
