@@ -1,15 +1,12 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 
 from terracotta.agent import add_working_days, assess
+from terracotta.agent.messages import read_intent
 from terracotta.contracts import Rules
 from terracotta.dataset import Dataset
 from tests.conftest import Label
-
-pytestmark = pytest.mark.xfail(
-    strict=True, reason="TDD: agent", raises=NotImplementedError
-)
 
 
 @pytest.mark.parametrize(
@@ -165,3 +162,394 @@ def test_saved_interval_changes_the_due_date(
             break
     assert action.action == "follow_up"
     assert action.due_date == prior_workday
+
+
+@pytest.mark.parametrize(
+    ("subject", "body", "status", "action", "confidence"),
+    [
+        (
+            "Re: Introduction",
+            "<p>Could you send&nbsp;a term sheet?</p>"
+            "<blockquote>We're not interested. Please remove me.</blockquote>",
+            "live",
+            "reply",
+            "high",
+        ),
+        (
+            "Re: Introduction",
+            "<p>Noted.</p><div>From: Example<br>Sent: yesterday<br>"
+            "To: Test<br>Subject: Introduction</div><p>Please remove me.</p>",
+            "live",
+            "reply",
+            "low",
+        ),
+        (
+            "Re: Introduction",
+            "Your message couldn't be delivered. The mailbox does not exist.",
+            "bounced_ooo",
+            "fix_address",
+            "high",
+        ),
+        (
+            "Re: Introduction",
+            "I am out of the office until 4 January. Please speak to my CFO.",
+            "bounced_ooo",
+            "retry_after_return",
+            "high",
+        ),
+        (
+            "Re: Introduction",
+            "We've parked all financing conversations until Q1. Please ping me then.",
+            "not_now",
+            "park_until",
+            "high",
+        ),
+        (
+            "Re: Introduction",
+            "Best to talk to Jane Doe, who joined recently as CFO. Her email is jane@example.com.",
+            "referred",
+            "add_contact_and_start_thread",
+            "high",
+        ),
+    ],
+)
+def test_reply_intent_uses_current_content(
+    dataset: Dataset,
+    dev_labels: list[Label],
+    subject: str,
+    body: str,
+    status: str,
+    action: str,
+    confidence: str,
+) -> None:
+    label = next(label for label in dev_labels if label.status == "live")
+    alternate = dataset.model_copy(deep=True)
+    for box in alternate.mailbox.mailboxes:
+        inbox = next(
+            folder.id for folder in box.mailFolders if folder.wellKnownName == "inbox"
+        )
+        box.value = [msg for msg in box.value if msg.conversationId == label.thread_id]
+        for message in box.value:
+            if message.parentFolderId == inbox:
+                message.subject = subject
+                message.body.content = body
+    (thread,) = assess(alternate, as_of=alternate.team.lender.today, rules=Rules())
+    assert (thread.status, thread.next_action.action, thread.confidence) == (
+        status,
+        action,
+        confidence,
+    )
+    assert all(
+        "Please remove me" not in evidence.excerpt for evidence in thread.evidence
+    )
+
+
+def test_future_signal_cannot_reactivate_until_its_date(
+    dataset: Dataset, dev_labels: list[Label]
+) -> None:
+    label = next(
+        label for label in dev_labels if label.next_action.action == "re_engage"
+    )
+    alternate = dataset.model_copy(deep=True)
+    signal = next(
+        s
+        for s in alternate.signals.signals
+        if s.signal_id == label.extracted.reactivation_signal
+    )
+    signal.date = date(2027, 1, 10)
+    alternate.signals.signals = [signal]
+    for as_of, expected in [
+        (date(2027, 1, 9), "park_until"),
+        (date(2027, 1, 10), "re_engage"),
+    ]:
+        result = next(
+            t
+            for t in assess(alternate, as_of=as_of, rules=Rules())
+            if t.thread_id == label.thread_id
+        )
+        assert result.next_action.action == expected
+
+
+def test_future_calendar_invite_is_not_evidence_yet(
+    dataset: Dataset, dev_labels: list[Label]
+) -> None:
+    label = next(label for label in dev_labels if label.status == "live")
+    alternate = dataset.model_copy(deep=True)
+    box = next(b for b in alternate.mailbox.mailboxes if b.user_id == label.owner_id)
+    invite = next(
+        m
+        for b in alternate.mailbox.mailboxes
+        for m in b.value
+        if m.meetingMessageType == "meetingRequest"
+    ).model_copy(
+        update={
+            "conversationId": label.thread_id,
+            "sentDateTime": datetime.fromisoformat("2026-12-14T10:00:00+00:00"),
+        }
+    )
+    box.value.append(invite)
+    for as_of, expected in [
+        (invite.sentDateTime.date() - timedelta(days=1), "live"),
+        (invite.sentDateTime.date(), "meeting_booked"),
+    ]:
+        result = next(
+            t
+            for t in assess(alternate, as_of=as_of, rules=Rules())
+            if t.thread_id == label.thread_id
+        )
+        assert result.status == expected
+        assert (invite.id in {e.source_id for e in result.evidence}) == (
+            expected == "meeting_booked"
+        )
+
+
+def test_ooo_does_not_reset_unanswered_outreach(dataset: Dataset) -> None:
+    thread = next(
+        thread
+        for thread in assess(dataset, as_of=dataset.team.lender.today, rules=Rules())
+        if thread.contact_email == "ben.rossi@jaspon.co"
+    )
+    assert thread.next_action.action == "close_or_try_other_contact"
+
+
+@pytest.mark.parametrize(
+    "sent_on", [date(2026, 12, 13), date(2026, 12, 23), date(2027, 1, 2)]
+)
+def test_ooo_range_retries_after_the_end_of_the_absence(
+    dataset: Dataset, dev_labels: list[Label], sent_on: date
+) -> None:
+    label = next(
+        label
+        for label in dev_labels
+        if label.next_action.action == "retry_after_return"
+    )
+    alternate = dataset.model_copy(deep=True)
+    message = next(
+        m
+        for b in alternate.mailbox.mailboxes
+        for m in b.value
+        if m.conversationId == label.thread_id
+        and m.subject.startswith("Automatic reply:")
+    )
+    message.body.content = "I am out of the office from 21 December through 4 January."
+    message.sentDateTime = message.sentDateTime.replace(
+        year=sent_on.year, month=sent_on.month, day=sent_on.day
+    )
+    thread = next(
+        t
+        for t in assess(alternate, as_of=sent_on, rules=Rules())
+        if t.thread_id == label.thread_id
+    )
+    assert thread.extracted.return_date == date(2027, 1, 4)
+    assert thread.next_action.due_date == date(2027, 1, 5)
+
+
+@pytest.mark.parametrize(
+    ("body", "email"),
+    [
+        ("Please speak to Jane Doe (CFO). Best, Alex Smith alex@example.com", None),
+        ("Contact Jane Doe at jane@example.com.", "jane@example.com"),
+        ("Contact Jane Doe on jane@example.com.", "jane@example.com"),
+        ("Contact Jane Doe via jane@example.com.", "jane@example.com"),
+        ("Contact Jane Doe: jane@example.com.", "jane@example.com"),
+    ],
+)
+def test_referral_email_belongs_to_named_contact(
+    dataset: Dataset, body: str, email: str | None
+) -> None:
+    message = (
+        dataset.mailbox.mailboxes[0]
+        .value[0]
+        .model_copy(update={"subject": "Re: Introduction", "meetingMessageType": None})
+    )
+    intent = read_intent(message, body, outbound=False)
+    assert intent is not None and intent.extracted.referred_contact is not None
+    assert intent.extracted.referred_contact.name == "Jane Doe"
+    assert intent.extracted.referred_contact.email == email
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("Confirmed for 18 December at 10:00. Could you send the agenda?", "booked"),
+        ("Friday 10am is confirmed; could you send an agenda?", "booked"),
+        (
+            "Friday 18 December at 10:00 is confirmed; could you send an agenda?",
+            "booked",
+        ),
+        ("Confirmed. 18 December at 10:00.", "booked"),
+        ("Confirmed. Friday at 10am.", "booked"),
+        ("Confirmed. Friday at 10am?", "live"),
+        ("That works. Friday 18 December at 10:00.", "booked"),
+        ("Confirmed. Is 18 December at 10:00 possible?", "live"),
+        ("Confirmed. 18 December at 10:00?", "live"),
+        ("Thursday 10am works for us; is that available?", "live"),
+        ("Friday 18 December at 10:00 works for us; is that available?", "live"),
+        ("Friday 18 December at 10:00 works for me; are you free then?", "live"),
+        ("Friday 18 December at 10:00 works for me; does that work for you?", "live"),
+        ("Would 18 December at 10:00 work for me to send an invite?", "live"),
+        ("Confirmed receipt of the deck. Are you free Tuesday 3pm?", "live"),
+        (
+            "Confirmed receipt of the deck. I am free 18 December at 10:00. Does that work?",
+            "live",
+        ),
+        (
+            "Confirmed receipt of the deck; I am free 18 December at 10:00.",
+            "live",
+        ),
+    ],
+)
+def test_confirmed_meeting_can_include_an_unrelated_question(
+    dataset: Dataset, body: str, expected: str
+) -> None:
+    message = (
+        dataset.mailbox.mailboxes[0]
+        .value[0]
+        .model_copy(
+            update={
+                "subject": "Re: Introduction",
+                "meetingMessageType": None,
+                "sentDateTime": datetime.fromisoformat("2026-12-13T10:00:00+00:00"),
+            }
+        )
+    )
+    intent = read_intent(message, body, outbound=False)
+    assert intent is not None and intent.kind == expected
+    if expected == "booked":
+        assert intent.extracted.meeting == datetime(2026, 12, 18, 10)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Confirmed. Tuesday 18 December at 10:00.",
+        "Confirmed for Tuesday 18 December at 10:00. Could you send the agenda?",
+    ],
+)
+def test_mismatched_weekday_needs_owner_confirmation(
+    dataset: Dataset, body: str
+) -> None:
+    message = (
+        dataset.mailbox.mailboxes[0]
+        .value[0]
+        .model_copy(
+            update={
+                "subject": "Re: Introduction",
+                "meetingMessageType": None,
+                "sentDateTime": datetime.fromisoformat("2026-12-13T10:00:00+00:00"),
+            }
+        )
+    )
+    intent = read_intent(message, body, outbound=False)
+    assert intent is not None
+    assert intent.kind == "live" and not intent.confident
+    assert intent.extracted.meeting is None
+
+
+def test_next_weekday_slot_is_in_the_following_week(dataset: Dataset) -> None:
+    message = (
+        dataset.mailbox.mailboxes[0]
+        .value[0]
+        .model_copy(
+            update={
+                "meetingMessageType": None,
+                "sentDateTime": datetime.fromisoformat("2026-12-11T08:00:00+00:00"),
+            }
+        )
+    )
+    intent = read_intent(message, "See you next Friday at 10am.", outbound=True)
+    assert intent is not None and intent.kind == "booked"
+    assert intent.extracted.meeting == datetime(2026, 12, 18, 10)
+
+
+@pytest.mark.parametrize(
+    "body, hour, minute",
+    [
+        ("See you Friday at 3:30 p.m.", 15, 30),
+        ("See you Friday at 3:30 P.M. Does that work?", 15, 30),
+        ("See you Friday at 10 A.M.; could you send an agenda?", 10, 0),
+    ],
+)
+def test_meeting_slot_with_dotted_meridiem(
+    dataset: Dataset, body: str, hour: int, minute: int
+) -> None:
+    message = (
+        dataset.mailbox.mailboxes[0]
+        .value[0]
+        .model_copy(
+            update={
+                "meetingMessageType": None,
+                "sentDateTime": datetime.fromisoformat("2026-12-13T08:00:00+00:00"),
+            }
+        )
+    )
+    intent = read_intent(message, body, outbound=True)
+    assert intent is not None and intent.kind == "booked"
+    assert intent.extracted.meeting == datetime(2026, 12, 18, hour, minute)
+
+
+@pytest.mark.parametrize("event_type", ["meetingRequest", "meetingAccepted"])
+@pytest.mark.parametrize(
+    "body, calendar_last, expected",
+    [
+        (
+            "Confirmed for Tuesday 18 December at 10:00.",
+            False,
+            ("meeting_booked", "high"),
+        ),
+        (
+            "Confirmed, I've rescheduled to Tuesday 18 December at 10:00.",
+            False,
+            ("live", "low"),
+        ),
+        (
+            "Confirmed, I've rescheduled to Tuesday 18 December at 10:00.",
+            True,
+            ("meeting_booked", "high"),
+        ),
+    ],
+)
+def test_calendar_booking_outweighs_a_mismatched_weekday_in_text(
+    dataset: Dataset,
+    event_type: str,
+    body: str,
+    calendar_last: bool,
+    expected: tuple[str, str],
+) -> None:
+    alternate = dataset.model_copy(deep=True)
+    box, event = next(
+        (box, message)
+        for box in alternate.mailbox.mailboxes
+        for message in box.value
+        if message.meetingMessageType == event_type
+    )
+    inbox = next(
+        folder.id for folder in box.mailFolders if folder.wellKnownName == "inbox"
+    )
+    recap = event.model_copy(
+        update={
+            "id": "mismatched-recap",
+            "subject": "Re: Introduction",
+            "meetingMessageType": None,
+            "parentFolderId": inbox,
+            "sentDateTime": datetime.fromisoformat("2026-12-13T20:00:00+00:00"),
+        },
+        deep=True,
+    )
+    recap.body.content = body
+    if calendar_last:
+        event.sentDateTime = datetime.fromisoformat("2026-12-13T21:00:00+00:00")
+    box.value.append(recap)
+    thread = next(
+        t
+        for t in assess(alternate, as_of=alternate.team.lender.today, rules=Rules())
+        if t.thread_id == event.conversationId
+    )
+    assert event.startDateTime is not None
+    assert (thread.status, thread.confidence) == expected
+    if expected[0] == "meeting_booked":
+        assert thread.extracted.meeting == event.startDateTime.dateTime
+        assert event.id in {evidence.source_id for evidence in thread.evidence}
+    else:
+        assert thread.extracted.meeting is None
+        assert recap.id in {evidence.source_id for evidence in thread.evidence}
