@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -35,12 +35,14 @@ def test_real_label(
         for label in dev_labels
         if label.status == status and label.next_action.action == action
     )
-    actual = {
-        t.thread_id: t
-        for t in assess(dataset, as_of=dataset.team.lender.today, rules=Rules())
-    }
+    results = assess(dataset, as_of=dataset.team.lender.today, rules=Rules())
+    assert len(results) == len(dataset.thread_ids) == 250
+    assert {thread.thread_id for thread in results} == dataset.thread_ids
+    actual = {thread.thread_id: thread for thread in results}
     thread = actual[label.thread_id]
     assert (thread.status, thread.owner_id) == (status, label.owner_id)
+    assert thread.company_id == label.company_id
+    assert thread.contact_email == label.contact_email
     assert thread.next_action.action == action
     assert thread.next_action.due_date == label.next_action.due_date
     assert thread.next_action.reason and thread.evidence
@@ -139,3 +141,27 @@ def test_ineligible_signals_do_not_reactivate(
 
 def test_england_and_wales_working_days() -> None:
     assert add_working_days(date(2026, 12, 24), 4, rules=Rules()) == date(2027, 1, 4)
+
+
+def test_saved_interval_changes_the_due_date(
+    dataset: Dataset, dev_labels: list[Label]
+) -> None:
+    label = next(
+        label for label in dev_labels if label.next_action.action == "follow_up"
+    )
+    as_of = dataset.team.lender.today
+    tighter_rules = Rules(follow_up_working_days=6)
+    threads = assess(dataset, as_of=as_of, rules=tighter_rules)
+    action = next(
+        thread.next_action for thread in threads if thread.thread_id == label.thread_id
+    )
+    prior_workday = label.next_action.due_date
+    while True:
+        prior_workday -= timedelta(days=1)
+        if (
+            prior_workday.weekday() < 5
+            and prior_workday not in tighter_rules.bank_holidays
+        ):
+            break
+    assert action.action == "follow_up"
+    assert action.due_date == prior_workday

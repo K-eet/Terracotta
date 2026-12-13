@@ -1,6 +1,13 @@
+from datetime import UTC, datetime
+
 import pytest
 
-from terracotta.contracts import Evidence, ThreadAssessment
+from terracotta.contracts import (
+    Evidence,
+    ThreadAssessment,
+    ThreadContext,
+    ThreadMessage,
+)
 from terracotta.dataset import Dataset
 from terracotta.drafting import draft
 from tests.conftest import Label
@@ -42,10 +49,34 @@ def test_draft_passes_grounded_context_and_owner_signature(
         ],
     )
     provider = RecordingProvider()
-    result = draft(thread, owner, provider=provider)
+    earlier_message = "Could we revisit once our European expansion is funded?"
+    context = ThreadContext(
+        subject="Funding for European expansion",
+        contact_name="Taylor",
+        messages=(
+            ThreadMessage(
+                message_id="msg-1",
+                direction="inbound",
+                sent_at=datetime(2026, 11, 1, tzinfo=UTC),
+                body=earlier_message,
+            ),
+        ),
+    )
+    result = draft(thread, context, owner, provider=provider)
     assert signal.headline in provider.prompt
     assert owner.signature in provider.prompt
+    assert earlier_message in provider.prompt
+    assert context.contact_name is not None and context.contact_name in provider.prompt
     assert result.owner_id == owner.user_id and result.thread_id == thread.thread_id
+    assert result.subject == f"Re: {context.subject}"
     assert result.state == "pending"
     assert "Thanks for getting back to me." in result.body
-    assert draft(thread, owner) == draft(thread, owner)
+    offline = draft(thread, context, owner)
+    other = next(user for user in dataset.team.users if user.user_id != owner.user_id)
+    alternate = draft(
+        thread.model_copy(update={"owner_id": other.user_id}), context, other
+    )
+    assert offline == draft(thread, context, owner)
+    assert owner.signature in offline.body
+    assert other.signature in alternate.body
+    assert offline.body != alternate.body

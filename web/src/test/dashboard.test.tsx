@@ -1,10 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import QueuePage from "../app/page";
 import TeamPage from "../app/team/page";
 import ConflictsPage from "../app/conflicts/page";
-import type { Conflict, Owner, ThreadAssessment } from "../contracts.generated";
+import type { Conflict, Owner } from "../contracts.generated";
+import { makeThread } from "./fixtures";
+import { expectPageSpec } from "./tdd";
 
 const owners: Owner[] = [
   {
@@ -14,17 +16,12 @@ const owners: Owner[] = [
   },
   { user_id: "owner-2", name: "James Fairley", email: "james@example.test" },
 ];
-const thread: ThreadAssessment = {
-  thread_id: "thread-1",
-  owner_id: "owner-1",
-  company_name: "Acme",
-  status: "awaiting_reply",
-  next_action: {
-    action: "follow_up",
-    due_date: "2026-12-10",
-    reason: "No reply yet",
-  },
-};
+const thread = makeThread({ company_name: "Acme" });
+const excluded = makeThread({
+  thread_id: "thread-2",
+  company_name: "Beacon",
+  status: "declined",
+});
 const conflict: Conflict = {
   company_name: "Acme",
   company_domain: "acme.test",
@@ -46,69 +43,106 @@ function mockApi(responses: Record<string, unknown>) {
 describe("owner queue", () => {
   it.fails(
     "shows the owner's overdue work with a reason and an evidence link",
-    async () => {
+    async (context) => {
       mockApi({ "/api/owners": owners, "/api/queue/owner-1": [thread] });
-      render(<QueuePage />);
-      expect(await screen.findByText("No reply yet")).toBeVisible();
-      expect(screen.getByText(/overdue/i)).toBeVisible();
-      expect(screen.getByRole("link", { name: /Acme/i })).toHaveAttribute(
-        "href",
-        "/threads/thread-1",
+      await expectPageSpec(
+        context,
+        <QueuePage />,
+        "Owner queue is not implemented yet.",
+        async () => {
+          expect(await screen.findByText("No reply yet")).toBeVisible();
+          expect(screen.getByText(/overdue/i)).toBeVisible();
+          expect(screen.getByRole("link", { name: /Acme/i })).toHaveAttribute(
+            "href",
+            "/threads/thread-1",
+          );
+        },
       );
     },
   );
 
   it.fails(
     "shows an empty state instead of an error when nothing is due",
-    async () => {
+    async (context) => {
       mockApi({ "/api/owners": owners, "/api/queue/owner-1": [] });
-      render(<QueuePage />);
-      expect(await screen.findByText(/no actions due/i)).toBeVisible();
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      await expectPageSpec(
+        context,
+        <QueuePage />,
+        "Owner queue is not implemented yet.",
+        async () => {
+          expect(await screen.findByText(/no actions due/i)).toBeVisible();
+          expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        },
+      );
     },
   );
 
   it.fails(
     "shows an accessible error when the queue fails to load",
-    async () => {
+    async (context) => {
       mockApi({ "/api/owners": owners });
-      render(<QueuePage />);
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        /could not load/i,
+      await expectPageSpec(
+        context,
+        <QueuePage />,
+        "Owner queue is not implemented yet.",
+        async () => {
+          expect(await screen.findByRole("alert")).toHaveTextContent(
+            /could not load/i,
+          );
+        },
       );
     },
   );
 });
 
 describe("team views", () => {
-  it.fails("filters the pipeline by owner and status", async () => {
+  it.fails("filters the pipeline by owner and status", async (context) => {
     mockApi({
       "/api/owners": owners,
-      "/api/threads": [thread],
-      "/api/threads?owner_id=owner-1": [thread],
+      "/api/threads": [excluded],
+      "/api/threads?owner_id=owner-1": [excluded],
       "/api/threads?owner_id=owner-1&status=awaiting_reply": [thread],
     });
-    render(<TeamPage />);
-    const user = userEvent.setup();
-    await user.selectOptions(await screen.findByLabelText(/owner/i), "owner-1");
-    await user.selectOptions(
-      screen.getByLabelText(/status/i),
-      "awaiting_reply",
-    );
-    expect(await screen.findByText("Acme")).toBeVisible();
-    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toContain(
-      "/api/threads?owner_id=owner-1&status=awaiting_reply",
+    await expectPageSpec(
+      context,
+      <TeamPage />,
+      "Team pipeline is not implemented yet.",
+      async () => {
+        const user = userEvent.setup();
+        expect(await screen.findByText("Beacon")).toBeVisible();
+        await user.selectOptions(
+          await screen.findByLabelText(/owner/i),
+          "owner-1",
+        );
+        await user.selectOptions(
+          screen.getByLabelText(/status/i),
+          "awaiting_reply",
+        );
+        expect(await screen.findByText("Acme")).toBeVisible();
+        await waitFor(() =>
+          expect(screen.queryByText("Beacon")).not.toBeInTheDocument(),
+        );
+        expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toContain(
+          "/api/threads?owner_id=owner-1&status=awaiting_reply",
+        );
+      },
     );
   });
 
   it.fails(
     "shows the same company and both teammate names in the conflicts view",
-    async () => {
+    async (context) => {
       mockApi({ "/api/owners": owners, "/api/conflicts": [conflict] });
-      render(<ConflictsPage />);
-      expect(await screen.findByText("Acme")).toBeVisible();
-      expect(screen.getByText("Eleanor Whitcombe")).toBeVisible();
-      expect(screen.getByText("James Fairley")).toBeVisible();
+      await expectPageSpec(
+        context,
+        <ConflictsPage />,
+        "Conflict view is not implemented yet.",
+        async () => {
+          expect(await screen.findByText("Acme")).toBeVisible();
+          expect(screen.getByText("Eleanor Whitcombe")).toBeVisible();
+          expect(screen.getByText("James Fairley")).toBeVisible();
+        },
+      );
     },
   );
 });

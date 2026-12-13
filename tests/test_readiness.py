@@ -1,0 +1,70 @@
+import json
+import socket
+from collections.abc import Iterator
+from pathlib import Path
+from shutil import copyfile
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api import main
+from scripts import dev
+from terracotta.dataset import DATA_DIR, Dataset, load_dataset
+
+
+@pytest.fixture
+def exports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    for filename in ("mailbox.json", "crm_export.json", "signals.json", "team.json"):
+        copyfile(DATA_DIR / filename, tmp_path / filename)
+
+    def load() -> Dataset:
+        return load_dataset(tmp_path)
+
+    monkeypatch.setattr(main, "load_dataset", load)
+    main.get_dataset.cache_clear()
+    yield tmp_path
+    main.get_dataset.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "broken_field", ["from", "subject", "receivedDateTime", "conversationId"]
+)
+def test_invalid_message_produces_sanitized_readiness_failure(
+    exports: Path, broken_field: str
+) -> None:
+    mailbox = exports / "mailbox.json"
+    payload = json.loads(mailbox.read_text())
+    message = payload["mailboxes"][0]["value"][0]
+    if broken_field == "conversationId":
+        message[broken_field] = "  "
+    else:
+        del message[broken_field]
+    mailbox.write_text(json.dumps(payload))
+
+    with TestClient(main.app) as client:
+        for route in ("/api/health", "/api/demo"):
+            response = client.get(route)
+            assert response.status_code == 503
+            assert response.json() == {
+                "detail": "Invalid data in required export mailbox.json"
+            }
+
+
+def test_readiness_requires_signals_even_for_demo_summary(exports: Path) -> None:
+    (exports / "signals.json").unlink()
+    with TestClient(main.app) as client:
+        for route in ("/api/health", "/api/demo"):
+            response = client.get(route)
+            assert response.status_code == 503
+            assert response.json() == {
+                "detail": "Cannot read required export signals.json"
+            }
+
+
+def test_dev_refuses_an_occupied_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    with socket.socket() as listener:
+        listener.bind((dev.API_HOST, 0))
+        listener.listen()
+        monkeypatch.setattr(dev, "API_PORT", listener.getsockname()[1])
+        with pytest.raises(RuntimeError, match="Cannot bind API"):
+            dev.run()

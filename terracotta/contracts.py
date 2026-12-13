@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 Status = Literal[
     "awaiting_reply",
@@ -27,7 +27,11 @@ Action = Literal[
 DraftState = Literal["pending", "approved", "dismissed"]
 
 
-class Rules(BaseModel):
+class ResponseModel(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
+class Rules(ResponseModel):
     follow_up_working_days: int = Field(default=7, ge=1)
     max_unanswered_touches: int = Field(default=3, ge=1)
     reply_working_days: int = Field(default=2, ge=1)
@@ -53,13 +57,13 @@ class Evidence(BaseModel):
     excerpt: str
 
 
-class ReferredContact(BaseModel):
+class ReferredContact(ResponseModel):
     name: str
     email: str | None = None
     title: str | None = None
 
 
-class Extracted(BaseModel):
+class Extracted(ResponseModel):
     meeting: datetime | None = None
     revisit_date: date | None = None
     return_date: date | None = None
@@ -67,7 +71,7 @@ class Extracted(BaseModel):
     reactivation_signal: str | None = None
 
 
-class ThreadAssessment(BaseModel):
+class ThreadAssessment(ResponseModel):
     thread_id: str
     owner_id: str
     company_id: str | None = None
@@ -100,7 +104,7 @@ class DemoSummary(BaseModel):
     owner_count: int
 
 
-class Draft(BaseModel):
+class Draft(ResponseModel):
     thread_id: str
     owner_id: str
     subject: str
@@ -112,3 +116,16 @@ class DraftReview(BaseModel):
     owner_id: str
     state: DraftState
     body: str | None = None
+
+
+class ThreadMessage(BaseModel):
+    message_id: str
+    direction: Literal["inbound", "outbound"]
+    sent_at: datetime
+    body: str
+
+
+class ThreadContext(BaseModel):
+    subject: str
+    contact_name: str | None = None
+    messages: tuple[ThreadMessage, ...]

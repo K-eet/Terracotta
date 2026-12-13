@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
-from pydantic.json_schema import models_json_schema
+from pydantic.json_schema import JsonSchemaMode, models_json_schema
 
 from terracotta.contracts import (
     Conflict,
@@ -21,7 +21,6 @@ MODELS: tuple[type[BaseModel], ...] = (
     Conflict,
     DemoSummary,
     Draft,
-    DraftReview,
     Owner,
     Rules,
     ThreadAssessment,
@@ -57,7 +56,11 @@ def ts_type(schema: dict[str, Any]) -> str:
 
 
 def render_types() -> str:
-    _, schema = models_json_schema([(model, "validation") for model in MODELS])
+    models: list[tuple[type[BaseModel], JsonSchemaMode]] = [
+        (model, "serialization") for model in MODELS
+    ]
+    models.append((DraftReview, "validation"))
+    _, schema = models_json_schema(models)
     definitions = [
         f"export type {name} = {ts_type(value)};"
         for name, value in sorted(schema["$defs"].items())

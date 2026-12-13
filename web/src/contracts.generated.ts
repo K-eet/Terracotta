@@ -18,7 +18,7 @@ export type Draft = {
   "owner_id": string;
   "subject": string;
   "body": string;
-  "state"?: "pending" | "approved" | "dismissed";
+  "state": "pending" | "approved" | "dismissed";
 };
 
 export type DraftReview = {
@@ -34,11 +34,11 @@ export type Evidence = {
 };
 
 export type Extracted = {
-  "meeting"?: string | null;
-  "revisit_date"?: string | null;
-  "return_date"?: string | null;
-  "referred_contact"?: ReferredContact | null;
-  "reactivation_signal"?: string | null;
+  "meeting": string | null;
+  "revisit_date": string | null;
+  "return_date": string | null;
+  "referred_contact": ReferredContact | null;
+  "reactivation_signal": string | null;
 };
 
 export type NextAction = {
@@ -55,30 +55,30 @@ export type Owner = {
 
 export type ReferredContact = {
   "name": string;
-  "email"?: string | null;
-  "title"?: string | null;
+  "email": string | null;
+  "title": string | null;
 };
 
 export type Rules = {
-  "follow_up_working_days"?: number;
-  "max_unanswered_touches"?: number;
-  "reply_working_days"?: number;
-  "park_days"?: number;
-  "suppress_months"?: number;
-  "ooo_retry_working_days"?: number;
-  "bank_holidays"?: Array<string>;
+  "follow_up_working_days": number;
+  "max_unanswered_touches": number;
+  "reply_working_days": number;
+  "park_days": number;
+  "suppress_months": number;
+  "ooo_retry_working_days": number;
+  "bank_holidays": Array<string>;
 };
 
 export type ThreadAssessment = {
   "thread_id": string;
   "owner_id": string;
-  "company_id"?: string | null;
-  "company_name"?: string | null;
-  "company_domain"?: string | null;
-  "contact_email"?: string | null;
+  "company_id": string | null;
+  "company_name": string | null;
+  "company_domain": string | null;
+  "contact_email": string | null;
   "status": "awaiting_reply" | "live" | "meeting_booked" | "not_now" | "referred" | "declined" | "bounced_ooo";
   "next_action": NextAction;
-  "evidence"?: Array<Evidence>;
-  "extracted"?: Extracted;
-  "confidence"?: "high" | "low";
+  "evidence": Array<Evidence>;
+  "extracted": Extracted;
+  "confidence": "high" | "low";
 };

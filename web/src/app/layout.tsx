@@ -19,6 +19,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
               <li>
                 <Link href="/conflicts">Conflicts</Link>
               </li>
+              <li>
+                <Link href="/rules">Timing rules</Link>
+              </li>
             </ul>
           </nav>
         </header>

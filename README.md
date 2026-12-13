@@ -3,7 +3,7 @@ AI follow-up agent for outreach teams. Reads outreach email, tracks the status o
 
 ## Quickstart
 
-With Python 3.11+, uv and Node.js 22+, run `make install` once, then `make dev`.
+With Python 3.11+, uv and Node.js 22.12+ (LTS), run `make install` once, then `make dev`.
 Open [the local demo](http://127.0.0.1:3000) or
 [the OpenAPI schema](http://127.0.0.1:8000/openapi.json). The app reads the bundled synthetic
 dataset with no credentials. The demo shell shows live dataset counts; the

@@ -1,8 +1,8 @@
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints, ValidationError
 
 from terracotta.contracts import Owner
 
@@ -31,7 +31,7 @@ class GraphTime(BaseModel):
 class GraphMessage(BaseModel):
     id: str
     odata_type: str = Field(alias="@odata.type")
-    conversationId: str
+    conversationId: Annotated[str, StringConstraints(pattern=r"\S")]
     parentFolderId: str
     subject: str
     body: MessageBody
@@ -189,14 +189,26 @@ class Dataset(BaseModel):
         }
 
 
+class DatasetLoadError(Exception):
+    pass
+
+
+Export = TypeVar("Export", bound=BaseModel)
+
+
+def read_export(directory: Path, filename: str, model: type[Export]) -> Export:
+    try:
+        return model.model_validate_json((directory / filename).read_bytes())
+    except OSError:
+        raise DatasetLoadError(f"Cannot read required export {filename}") from None
+    except ValidationError:
+        raise DatasetLoadError(f"Invalid data in required export {filename}") from None
+
+
 def load_dataset(directory: Path = DATA_DIR) -> Dataset:
     return Dataset(
-        mailbox=MailboxExport.model_validate_json(
-            (directory / "mailbox.json").read_bytes()
-        ),
-        crm=CRMExport.model_validate_json((directory / "crm_export.json").read_bytes()),
-        signals=SignalExport.model_validate_json(
-            (directory / "signals.json").read_bytes()
-        ),
-        team=Team.model_validate_json((directory / "team.json").read_bytes()),
+        mailbox=read_export(directory, "mailbox.json", MailboxExport),
+        crm=read_export(directory, "crm_export.json", CRMExport),
+        signals=read_export(directory, "signals.json", SignalExport),
+        team=read_export(directory, "team.json", Team),
     )

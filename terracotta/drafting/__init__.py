@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from terracotta.contracts import Draft, ThreadAssessment
+from terracotta.contracts import Draft, ThreadAssessment, ThreadContext
 from terracotta.dataset import TeamMember
 
 
@@ -15,8 +15,9 @@ class FakeDraftProvider:
 
 def draft(
     thread: ThreadAssessment,
+    context: ThreadContext,
     owner: TeamMember,
     *,
-    provider: DraftProvider = FakeDraftProvider(),
+    provider: DraftProvider | None = None,
 ) -> Draft:
     raise NotImplementedError("TDD: drafting")

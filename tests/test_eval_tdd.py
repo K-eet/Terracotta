@@ -47,9 +47,22 @@ def test_both_exports_cover_every_thread_and_score(
     with csv_path.open(newline="") as handle:
         rows = list(csv.DictReader(handle))
     assert len(rows) == 250 and {row["thread_id"] for row in rows} == dataset.thread_ids
-    for item in assessments:
-        assert predictions[item.thread_id]["action"] == item.next_action.action
-    assert all(row["action"] == predictions[row["thread_id"]]["action"] for row in rows)
+    fields = ("status", "due_date", "action")
+    expected = {
+        item.thread_id: (
+            item.status,
+            item.next_action.due_date.isoformat(),
+            item.next_action.action,
+        )
+        for item in assessments
+    }
+    assert {
+        key: tuple(value[field] for field in fields)
+        for key, value in predictions.items()
+    } == expected
+    assert {
+        row["thread_id"]: tuple(row[field] for field in fields) for row in rows
+    } == expected
     for output in (json_path, csv_path):
         run = subprocess.run(
             [sys.executable, str(DATA_DIR / "score.py"), str(output)],

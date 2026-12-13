@@ -20,10 +20,7 @@ test:
 	npm --prefix web test
 
 dev:
-	@uv run --locked uvicorn api.main:app --port 8000 & api_pid=$$!; \
-	  trap 'kill "$$api_pid" 2>/dev/null || true' EXIT; \
-	  trap 'exit 130' INT; trap 'exit 143' TERM; \
-	  NEXT_TELEMETRY_DISABLED=1 npm --prefix web run dev -- --hostname 127.0.0.1
+	uv run --locked python -m scripts.dev
 
 eval:
 	uv run --locked python -m scripts.export_predictions
