@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { TooltipProvider } from "@devin/ds-kit";
@@ -12,8 +12,39 @@ const links = [
   { href: "/conflicts", label: "Outreach overlaps", icon: "⇄" },
   { href: "/rules", label: "Timing rules", icon: "◷" },
 ];
+const presentationEvent = "terracotta-presentation-change";
+function subscribePresentation(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(presentationEvent, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(presentationEvent, callback);
+  };
+}
+function readPresentation() {
+  return localStorage.getItem("terracotta-presentation") === "1";
+}
 export default function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const presentation = useSyncExternalStore(
+    subscribePresentation,
+    readPresentation,
+    () => false,
+  );
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("present") === "1") {
+      localStorage.setItem("terracotta-presentation", "1");
+      window.dispatchEvent(new Event(presentationEvent));
+    }
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.presentation = String(presentation);
+  }, [presentation]);
+  function togglePresentation() {
+    const enabled = !presentation;
+    localStorage.setItem("terracotta-presentation", enabled ? "1" : "0");
+    window.dispatchEvent(new Event(presentationEvent));
+  }
   return (
     <TooltipProvider>
       <a className="skip-link" href="#main-content">
@@ -69,10 +100,20 @@ export default function Shell({ children }: { children: ReactNode }) {
                 "Conversation review"}
             </strong>
           </div>
-          <span className="demo-indicator">
-            <span />
-            Synthetic data · No email sending
-          </span>
+          <div className="topbar-actions">
+            <span className="demo-indicator">
+              <span />
+              Synthetic data · No email sending
+            </span>
+            <button
+              type="button"
+              className="presentation-toggle"
+              aria-pressed={presentation}
+              onClick={togglePresentation}
+            >
+              TV mode {presentation ? "on" : "off"}
+            </button>
+          </div>
         </header>
         <div className="dataset-bar">
           <DemoSummary />

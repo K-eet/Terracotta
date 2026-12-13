@@ -15,6 +15,9 @@ No real email is sent and no CRM is modified.
 
 ### Standalone interactive sample
 
+Use **TV mode** in the top bar for larger, higher-contrast presentation text.
+It persists across navigation; append `?present=1` to enable it from a link.
+
 For a frontend-only walkthrough without the API, run:
 
 ```sh
