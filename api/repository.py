@@ -68,9 +68,10 @@ class SQLiteRepository:
             if stored.state == "approved":
                 if review.state != "approved" or body != stored.body:
                     raise DraftAlreadySent()
-                return stored
-            draft = stored.model_copy(update={"body": body, "state": review.state})
-            self._write_draft(db, draft)
+                draft = stored
+            else:
+                draft = stored.model_copy(update={"body": body, "state": review.state})
+                self._write_draft(db, draft)
             if draft.state == "approved":
                 send = SimulatedSend(
                     thread_id=thread_id,

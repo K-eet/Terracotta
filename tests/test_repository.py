@@ -47,3 +47,31 @@ def test_sqlite_keeps_one_simulated_send_per_generated_draft(tmp_path: Path) -> 
         update={"body": another_send.body}
     )
     assert reopened.list_simulated_sends() == (send, another_send)
+
+
+def test_reapproval_records_a_missing_simulated_send_for_legacy_draft(
+    tmp_path: Path,
+) -> None:
+    repo = SQLiteRepository(tmp_path / "terracotta.sqlite3")
+    draft = Draft(
+        thread_id="thread",
+        owner_id="owner",
+        subject="Hello",
+        body="Body",
+        state="approved",
+    )
+    repo.save_draft(draft)
+    assert repo.list_simulated_sends() == ()
+    review = DraftReview(owner_id=draft.owner_id, state="approved")
+    sent_at = datetime(2026, 12, 13, tzinfo=UTC)
+    assert repo.save_review(draft.thread_id, review, sent_at) == draft
+    assert repo.save_review(draft.thread_id, review, sent_at) == draft
+    assert repo.list_simulated_sends() == (
+        SimulatedSend(
+            thread_id=draft.thread_id,
+            owner_id=draft.owner_id,
+            subject=draft.subject,
+            body=draft.body,
+            sent_at=sent_at,
+        ),
+    )
