@@ -143,10 +143,11 @@ class _ThreadState:
             if intent.kind == "booked" and self.intent.kind == "booked":
                 if intent.extracted.meeting is None:
                     intent.extracted.meeting = self.intent.extracted.meeting
-            else:
+            elif intent.kind != "ooo":
                 self.evidence.clear()
             self.intent = intent
-            self.unanswered = 0
+            if intent.kind != "ooo":
+                self.unanswered = 0
         self.changed_on = message.sentDateTime.date()
         self.evidence.append(
             Evidence(
@@ -212,7 +213,7 @@ def _next_action(
 ) -> tuple[Status, NextAction]:
     intent = state.intent
     changed = state.changed_on
-    if state.unanswered:
+    if intent.kind == "live" and state.unanswered:
         if state.unanswered >= rules.max_unanswered_touches:
             return "awaiting_reply", NextAction(
                 action="close_or_try_other_contact",

@@ -300,3 +300,12 @@ def test_future_calendar_invite_is_not_evidence_yet(
         assert (invite.id in {e.source_id for e in result.evidence}) == (
             expected == "meeting_booked"
         )
+
+
+def test_ooo_does_not_reset_unanswered_outreach(dataset: Dataset) -> None:
+    thread = next(
+        thread
+        for thread in assess(dataset, as_of=dataset.team.lender.today, rules=Rules())
+        if thread.contact_email == "ben.rossi@jaspon.co"
+    )
+    assert thread.next_action.action == "close_or_try_other_contact"
