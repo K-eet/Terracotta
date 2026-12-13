@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta
 import pytest
 
 from terracotta.agent import add_working_days, assess
+from terracotta.agent.messages import read_intent
 from terracotta.contracts import Rules
 from terracotta.dataset import Dataset
 from tests.conftest import Label
@@ -335,3 +336,19 @@ def test_ooo_range_retries_after_the_end_of_the_absence(
     )
     assert thread.extracted.return_date == date(2027, 1, 4)
     assert thread.next_action.due_date == date(2027, 1, 5)
+
+
+def test_referral_does_not_use_the_senders_signature_email(dataset: Dataset) -> None:
+    message = (
+        dataset.mailbox.mailboxes[0]
+        .value[0]
+        .model_copy(update={"subject": "Re: Introduction", "meetingMessageType": None})
+    )
+    intent = read_intent(
+        message,
+        "Please speak to Jane Doe (CFO). Best, Alex Smith alex@example.com",
+        outbound=False,
+    )
+    assert intent is not None and intent.extracted.referred_contact is not None
+    assert intent.extracted.referred_contact.name == "Jane Doe"
+    assert intent.extracted.referred_contact.email is None

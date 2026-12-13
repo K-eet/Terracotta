@@ -163,7 +163,15 @@ _REFERRALS = (
         rf"(?i:who joined recently as) (?P<title>[^.]+)"
     ),
 )
-_EMAIL = re.compile(r"[\w.+%-]+@[\w.-]+\.[a-z]{2,}\b", re.IGNORECASE)
+_EMAIL = r"(?P<email>[\w.+%-]+@[\w.-]+\.[a-z]{2,})\b"
+_ADJACENT_REFERRAL_EMAIL = re.compile(
+    rf"\s*(?:this\s*)?[,:(<]?\s*{_EMAIL}", re.IGNORECASE
+)
+_EXPLICIT_REFERRAL_EMAIL = re.compile(
+    rf"\b(?:(?:their|her|his) email(?: is|:)|"
+    rf"(?:reach|email) (?:them|her|him) at|copying (?:them|her|him) here:)\s*{_EMAIL}",
+    re.IGNORECASE,
+)
 _DECLINE = re.compile(
     r"\b(?:remove me|unsubscribe|not interested|we'll pass|not for us|"
     r"decided against it|signed a debt facility|stay equity-only)\b",
@@ -218,11 +226,13 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
     for pattern in _REFERRALS:
         referral = pattern.search(text)
         if referral:
-            email = _EMAIL.search(text, referral.end())
+            email = _ADJACENT_REFERRAL_EMAIL.match(
+                text, referral.end()
+            ) or _EXPLICIT_REFERRAL_EMAIL.search(text, referral.end())
             contact = ReferredContact(
                 name=referral["name"],
                 title=referral["title"],
-                email=email[0] if email else None,
+                email=email["email"] if email else None,
             )
             return Intent("referred", Extracted(referred_contact=contact))
     if _DECLINE.search(text):
