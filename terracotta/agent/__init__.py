@@ -4,7 +4,12 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from terracotta.agent.messages import Intent, message_text, read_intent
+from terracotta.agent.messages import (
+    BOOKING_EVENT_TYPES,
+    Intent,
+    message_text,
+    read_intent,
+)
 from terracotta.contracts import Evidence, NextAction, Rules, Status, ThreadAssessment
 from terracotta.dataset import Company, Dataset, GraphMessage, Signal
 
@@ -116,6 +121,7 @@ class _ThreadState:
     changed_on: date = date.min
     unanswered: int = 0
     evidence: list[Evidence] = field(default_factory=list)
+    calendar_booking: bool = False
 
     def consume(self, item: _Message, text: str) -> None:
         message = item.message
@@ -133,6 +139,8 @@ class _ThreadState:
             self.intent = Intent("live")
             self.unanswered += 1
         else:
+            if self.calendar_booking and intent.meeting_date_conflict:
+                return
             if intent.kind in {"bounce", "ooo"} and self.intent.kind in {
                 "booked",
                 "deferred",
@@ -140,6 +148,10 @@ class _ThreadState:
                 "declined",
             }:
                 return
+            if intent.kind != "booked":
+                self.calendar_booking = False
+            elif message.meetingMessageType in BOOKING_EVENT_TYPES:
+                self.calendar_booking = True
             if intent.kind == "booked" and self.intent.kind == "booked":
                 if intent.extracted.meeting is None:
                     intent.extracted.meeting = self.intent.extracted.meeting

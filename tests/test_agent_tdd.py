@@ -440,3 +440,40 @@ def test_mismatched_weekday_needs_owner_confirmation(
     assert intent is not None
     assert intent.kind == "live" and not intent.confident
     assert intent.extracted.meeting is None
+
+
+@pytest.mark.parametrize("event_type", ["meetingRequest", "meetingAccepted"])
+def test_calendar_booking_outweighs_a_mismatched_weekday_in_text(
+    dataset: Dataset, event_type: str
+) -> None:
+    alternate = dataset.model_copy(deep=True)
+    box, event = next(
+        (box, message)
+        for box in alternate.mailbox.mailboxes
+        for message in box.value
+        if message.meetingMessageType == event_type
+    )
+    inbox = next(
+        folder.id for folder in box.mailFolders if folder.wellKnownName == "inbox"
+    )
+    recap = event.model_copy(
+        update={
+            "id": "mismatched-recap",
+            "subject": "Re: Introduction",
+            "meetingMessageType": None,
+            "parentFolderId": inbox,
+            "sentDateTime": datetime.fromisoformat("2026-12-13T20:00:00+00:00"),
+        },
+        deep=True,
+    )
+    recap.body.content = "Confirmed for Tuesday 18 December at 10:00."
+    box.value.append(recap)
+    thread = next(
+        t
+        for t in assess(alternate, as_of=alternate.team.lender.today, rules=Rules())
+        if t.thread_id == event.conversationId
+    )
+    assert event.startDateTime is not None
+    assert (thread.status, thread.confidence) == ("meeting_booked", "high")
+    assert thread.extracted.meeting == event.startDateTime.dateTime
+    assert event.id in {evidence.source_id for evidence in thread.evidence}

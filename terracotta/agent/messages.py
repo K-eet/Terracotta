@@ -152,6 +152,7 @@ _BOUNCE = re.compile(
     r"could(?: not|n't) be delivered|recipient address rejected",
     re.IGNORECASE,
 )
+BOOKING_EVENT_TYPES = {"meetingRequest", "meetingAccepted"}
 _OOO = re.compile(
     r"^automatic reply:|\bout of (?:the )?office\b|\bon annual leave\b|"
     r"\bi(?:'m| am) away\b",
@@ -262,6 +263,7 @@ class Intent:
     kind: Literal["bounce", "ooo", "referred", "declined", "deferred", "booked", "live"]
     extracted: Extracted = field(default_factory=Extracted)
     confident: bool = True
+    meeting_date_conflict: bool = False
 
 
 def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
@@ -270,13 +272,13 @@ def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
         return None
     meeting, weekday_matches = slot
     if not weekday_matches:
-        return Intent("live", confident=False)
+        return Intent("live", confident=False, meeting_date_conflict=True)
     return Intent("booked", Extracted(meeting=meeting))
 
 
 def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent | None:
     sent = message.sentDateTime.date()
-    if message.meetingMessageType in {"meetingRequest", "meetingAccepted"}:
+    if message.meetingMessageType in BOOKING_EVENT_TYPES:
         start = message.startDateTime
         return Intent("booked", Extracted(meeting=start.dateTime if start else None))
     if message.meetingMessageType:
