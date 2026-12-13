@@ -11,7 +11,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException
 
 from api.repository import DraftAlreadySent, Repository, SQLiteRepository
-from api.simulated import SimulatedSend
+from api.simulated import SimulatedSend, apply_simulated_sends
 from terracotta.agent import assess
 from terracotta.contracts import (
     Conflict,
@@ -54,19 +54,12 @@ def cached_assessments(
 ) -> tuple[ThreadAssessment, ...]:
     data = get_dataset()
     rules = Rules.model_validate_json(rules_json)
-    if send_payloads:
-        return tuple(
-            assess(  # type: ignore[call-arg]
-                data,
-                as_of=data.team.lender.today,
-                rules=rules,
-                simulated_sends=tuple(
-                    SimulatedSend.model_validate_json(payload)
-                    for payload in send_payloads
-                ),
-            )
-        )
-    return tuple(assess(data, as_of=data.team.lender.today, rules=rules))
+    as_of = data.team.lender.today
+    assessments = assess(data, as_of=as_of, rules=rules)
+    sends = tuple(
+        SimulatedSend.model_validate_json(payload) for payload in send_payloads
+    )
+    return apply_simulated_sends(assessments, sends, as_of=as_of, rules=rules)
 
 
 def get_assessment_source(repository: RepositoryDep) -> AssessmentSource:
