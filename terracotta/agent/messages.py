@@ -142,12 +142,14 @@ def _ooo_return_date(text: str, sent: date) -> date | None:
     first = _DATE.search(text)
     if not first:
         return None
-    start = _parse_date(first, sent)
     if separator := _RANGE_SEPARATOR.match(text, first.end()):
         end = _DATE.search(text, separator.end())
         if end:
-            return _parse_date(end, start or sent)
-    return start
+            if first["iso"] or first["uk"] or first["year"]:
+                start = _parse_date(first, sent)
+                return _parse_date(end, start or sent)
+            return _parse_date(end, sent)
+    return _parse_date(first, sent)
 
 
 _NAME = r"[A-Z][\w’'-]+(?: (?:[A-Z][\w’'-]+|van|von|de|del|da|di))+"

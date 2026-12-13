@@ -312,8 +312,11 @@ def test_ooo_does_not_reset_unanswered_outreach(dataset: Dataset) -> None:
     assert thread.next_action.action == "close_or_try_other_contact"
 
 
+@pytest.mark.parametrize(
+    "sent_on", [date(2026, 12, 13), date(2026, 12, 23), date(2027, 1, 2)]
+)
 def test_ooo_range_retries_after_the_end_of_the_absence(
-    dataset: Dataset, dev_labels: list[Label]
+    dataset: Dataset, dev_labels: list[Label], sent_on: date
 ) -> None:
     label = next(
         label
@@ -329,9 +332,12 @@ def test_ooo_range_retries_after_the_end_of_the_absence(
         and m.subject.startswith("Automatic reply:")
     )
     message.body.content = "I am out of the office from 21 December through 4 January."
+    message.sentDateTime = message.sentDateTime.replace(
+        year=sent_on.year, month=sent_on.month, day=sent_on.day
+    )
     thread = next(
         t
-        for t in assess(alternate, as_of=alternate.team.lender.today, rules=Rules())
+        for t in assess(alternate, as_of=sent_on, rules=Rules())
         if t.thread_id == label.thread_id
     )
     assert thread.extracted.return_date == date(2027, 1, 4)
