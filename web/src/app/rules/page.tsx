@@ -10,42 +10,36 @@ const fields = [
     "Follow-up interval",
     "Working days before following up on an unanswered message.",
     1,
-    30,
   ],
   [
     "max_unanswered_touches",
     "Unanswered touch limit",
     "After this many touches, review another contact or close.",
     1,
-    10,
   ],
   [
     "reply_working_days",
     "Reply window",
     "Working days to respond to a live conversation.",
     1,
-    10,
   ],
   [
     "park_days",
     "Default revisit window",
     "Calendar days to park a prospect who says not now.",
     1,
-    365,
   ],
   [
     "suppress_months",
     "Decline suppression",
     "Months to suppress outreach after a clear decline.",
     1,
-    60,
   ],
   [
     "ooo_retry_working_days",
     "Out-of-office buffer",
     "Working days after their return before trying again.",
     1,
-    10,
   ],
 ] as const;
 
@@ -88,7 +82,7 @@ function RuleEditor({ initial }: { initial: Rules }) {
         </div>
       </div>
       <div className="rules-grid">
-        {fields.map(([key, label, hint, min, max]) => (
+        {fields.map(([key, label, hint, min]) => (
           <div className="rule-field" key={key}>
             <label htmlFor={key}>{label}</label>
             <p id={key + "-hint"}>{hint}</p>
@@ -97,7 +91,6 @@ function RuleEditor({ initial }: { initial: Rules }) {
               aria-describedby={key + "-hint"}
               type="number"
               min={min}
-              max={max}
               step="1"
               required
               disabled={busy}

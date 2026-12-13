@@ -24,7 +24,7 @@ it("saves timing edits with the existing holiday calendar", async () => {
   const user = userEvent.setup();
   const field = await screen.findByLabelText("Follow-up interval");
   await user.clear(field);
-  await user.type(field, "5");
+  await user.type(field, "40");
   await user.click(screen.getByRole("button", { name: "Save timing rules" }));
   expect(await screen.findByRole("status")).toHaveTextContent(
     "Timing rules saved",
@@ -32,7 +32,7 @@ it("saves timing edits with the existing holiday calendar", async () => {
   const saved = api.mock.calls.find(([, init]) => init?.method === "PUT");
   expect(JSON.parse(String(saved?.[1]?.body))).toEqual({
     ...rules,
-    follow_up_working_days: 5,
+    follow_up_working_days: 40,
   });
 });
 it("keeps entered rules and reports a failed save", async () => {
