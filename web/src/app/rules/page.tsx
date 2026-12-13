@@ -44,7 +44,7 @@ const fields = [
     "ooo_retry_working_days",
     "Out-of-office buffer",
     "Working days after their return before trying again.",
-    0,
+    1,
     10,
   ],
 ] as const;
@@ -56,7 +56,7 @@ function RuleEditor({ initial }: { initial: Rules }) {
   const [error, setError] = useState("");
   return (
     <form
-      className="card rules-form"
+      className="panel rules-form"
       onSubmit={async (event) => {
         event.preventDefault();
         setBusy(true);
@@ -78,7 +78,7 @@ function RuleEditor({ initial }: { initial: Rules }) {
         }
       }}
     >
-      <div className="section-head">
+      <div className="panel-heading">
         <div>
           <h2>Give every conversation room.</h2>
           <p>

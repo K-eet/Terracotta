@@ -112,30 +112,28 @@ const threads: ThreadAssessment[] = scenarios.map(
   ) => ({
     thread_id: "sample-" + (i + 1),
     owner_id: i < 4 ? "U01" : i === 4 ? "U02" : "U03",
-    company_id: "sample-company-" + i,
+    company_id: "sample-company-" + company_domain,
     company_name,
     company_domain,
     contact_email,
     status,
     next_action: { action, due_date, reason },
     confidence: i === 3 ? "low" : "high",
-    extracted:
-      i === 0
-        ? {
-            reactivation_signal:
-              "Illustrative funding signal · new equity round",
-          }
-        : i === 3
+    extracted: {
+      meeting: i === 4 ? "2026-12-15T10:00:00Z" : null,
+      revisit_date: i === 5 ? "2027-02-15" : null,
+      return_date: null,
+      referred_contact:
+        i === 3
           ? {
-              referred_contact: {
-                name: "Alex Morgan",
-                email: "alex@rooken.tech",
-                title: "Finance lead",
-              },
+              name: "Alex Morgan",
+              email: "alex@rooken.tech",
+              title: "Finance lead",
             }
-          : i === 4
-            ? { meeting: "2026-12-15T10:00:00Z" }
-            : {},
+          : null,
+      reactivation_signal:
+        i === 0 ? "Illustrative funding signal · new equity round" : null,
+    },
     evidence: [
       {
         kind: "message",

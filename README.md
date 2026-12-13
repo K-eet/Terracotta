@@ -6,8 +6,22 @@ AI follow-up agent for outreach teams. Reads outreach email, tracks the status o
 With Python 3.11+, uv and Node.js 22.12+ (LTS), run `make install` once, then `make dev`.
 Open [the local demo](http://127.0.0.1:3000) or
 [the OpenAPI schema](http://127.0.0.1:8000/openapi.json). The app reads the bundled synthetic
-dataset with no credentials. The demo shell shows live dataset counts; the
-review and pipeline features are currently TDD stubs.
+dataset with no credentials. The workspace includes an owner queue, a searchable team
+pipeline, outreach overlaps, evidence-led draft approval, and editable timing rules.
+Draft approval records a decision only: no email is sent and no CRM is modified.
+
+### Standalone interactive sample
+
+For a frontend-only walkthrough without the API, run:
+
+```sh
+NEXT_PUBLIC_TERRACOTTA_DEMO=1 npm --prefix web run dev
+```
+
+Open http://localhost:3000. The sample banner identifies six illustrative scenarios,
+not classifier output. Draft edits, approval decisions, and timing rules persist in
+this browser only; **Reset demo** clears them. Unset the flag and restart to use the
+live API. For a production build the flag must be set at build time.
 
 Run `make test` for the contract tests and workstream specs. See
 [Architecture](ARCHITECTURE.md) for API contracts and parallel ownership.

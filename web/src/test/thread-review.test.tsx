@@ -79,12 +79,23 @@ it.each(["approve", "dismiss"] as const)(
 );
 
 it("loads the owner's saved draft on thread open", async () => {
-  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    if (url === "/api/owners") return Response.json([]);
-    return Response.json(url.includes("/draft?") ? { ...draft, body: "Previously edited", state: "approved" } : thread);
-  }));
-  render(<ThreadPage params={Promise.resolve({ threadId: thread.thread_id })} />);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/api/owners") return Response.json([]);
+      return Response.json(
+        url.includes("/draft?")
+          ? { ...draft, body: "Previously edited", state: "approved" }
+          : thread,
+      );
+    }),
+  );
+  render(
+    <ThreadPage params={Promise.resolve({ threadId: thread.thread_id })} />,
+  );
   expect(await screen.findByDisplayValue("Previously edited")).toBeVisible();
   expect(screen.getByText("Approved")).toBeVisible();
-  expect(screen.queryByRole("button", { name: /generate draft/i })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: /generate draft/i }),
+  ).not.toBeInTheDocument();
 });

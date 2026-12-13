@@ -26,7 +26,11 @@ const thread = makeThread({
     reason: "No reply yet",
   },
 });
-const excluded = makeThread({ thread_id: "thread-2", company_name: "Beacon", status: "declined" });
+const excluded = makeThread({
+  thread_id: "thread-2",
+  company_name: "Beacon",
+  status: "declined",
+});
 const conflict: Conflict = {
   company_name: "Acme",
   company_domain: "acme.test",
@@ -90,7 +94,9 @@ describe("team views", () => {
       "awaiting_reply",
     );
     expect(await screen.findByText("Acme")).toBeVisible();
-    await waitFor(() => expect(screen.queryByText("Beacon")).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByText("Beacon")).not.toBeInTheDocument(),
+    );
     expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toContain(
       "/api/threads?owner_id=owner-1&status=awaiting_reply",
     );
