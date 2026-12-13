@@ -5,7 +5,7 @@ import subprocess
 import sys
 from time import monotonic, sleep
 from urllib.error import HTTPError, URLError
-from urllib.request import urlopen
+from urllib.request import ProxyHandler, build_opener
 
 API_HOST = "127.0.0.1"
 API_PORT = 8000
@@ -14,12 +14,13 @@ OS_NAME = os.name
 
 
 def wait_for_api(api: subprocess.Popen[bytes]) -> None:
+    opener = build_opener(ProxyHandler({}))
     deadline = monotonic() + 15
     while monotonic() < deadline:
         if api.poll() is not None:
             raise RuntimeError("API exited before it was ready")
         try:
-            with urlopen(f"{API_URL}/api/health", timeout=0.25) as response:
+            with opener.open(f"{API_URL}/api/health", timeout=0.25) as response:
                 if json.load(response) == {"status": "ok"} and api.poll() is None:
                     return
         except HTTPError as error:

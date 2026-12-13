@@ -2,8 +2,10 @@ import json
 import socket
 import sys
 from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from shutil import copyfile
+from threading import Thread
 from unittest.mock import Mock
 
 import pytest
@@ -77,7 +79,7 @@ def test_dev_windows_launch_does_not_pass_posix_file_descriptors(
 ) -> None:
     popen = Mock()
     monkeypatch.setattr(dev, "OS_NAME", "nt")
-    monkeypatch.setattr(dev.subprocess, "Popen", popen)
+    monkeypatch.setattr("scripts.dev.subprocess.Popen", popen)
     with socket.socket() as listener:
         assert dev.start_api(listener) is popen.return_value
         assert listener.fileno() == -1
@@ -93,3 +95,30 @@ def test_dev_windows_launch_does_not_pass_posix_file_descriptors(
             str(dev.API_PORT),
         ]
     )
+
+
+def test_health_probe_ignores_configured_proxies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class HealthHandler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            assert self.path == "/api/health"
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b'{"status":"ok"}')
+
+    with HTTPServer((dev.API_HOST, 0), HealthHandler) as server:
+        monkeypatch.setattr(
+            dev, "API_URL", f"http://{dev.API_HOST}:{server.server_port}"
+        )
+        monkeypatch.setenv("http_proxy", "http://127.0.0.1:1")
+        monkeypatch.setenv("no_proxy", "")
+        api = Mock()
+        api.poll.return_value = None
+        listener = Thread(target=server.serve_forever)
+        listener.start()
+        try:
+            dev.wait_for_api(api)
+        finally:
+            server.shutdown()
+            listener.join()
