@@ -7,14 +7,11 @@ from pathlib import Path
 
 import pytest
 
+from scripts import export_predictions as export_cli
 from scripts.export_predictions import export_predictions
-from terracotta.contracts import NextAction, ThreadAssessment
+from terracotta.contracts import NextAction, Rules, ThreadAssessment
 from terracotta.dataset import DATA_DIR, Dataset
 from tests.conftest import Label
-
-pytestmark = pytest.mark.xfail(
-    strict=True, reason="TDD: eval", raises=NotImplementedError
-)
 
 
 def test_both_exports_cover_every_thread_and_score(
@@ -73,3 +70,98 @@ def test_both_exports_cover_every_thread_and_score(
         assert "Predictions matched: 40/40" in run.stdout
         assert "STATUS ACCURACY: 40/40 = 100.0%" in run.stdout
         assert "Due dates matching the default rules: 40/40" in run.stdout
+
+
+def _assessment(thread_id: str) -> ThreadAssessment:
+    return ThreadAssessment(
+        thread_id=thread_id,
+        owner_id="owner",
+        status="awaiting_reply",
+        next_action=NextAction(
+            action="follow_up", due_date=date(2026, 12, 13), reason="Export fixture"
+        ),
+    )
+
+
+def test_export_rejects_duplicate_thread_ids(tmp_path: Path) -> None:
+    json_path, csv_path = tmp_path / "predictions.json", tmp_path / "predictions.csv"
+    with pytest.raises(ValueError, match="duplicate"):
+        export_predictions(
+            [_assessment("one"), _assessment("one")],
+            json_path=json_path,
+            csv_path=csv_path,
+        )
+    assert not json_path.exists() and not csv_path.exists()
+
+
+def test_export_sorts_output_and_creates_parent_directories(tmp_path: Path) -> None:
+    json_path = tmp_path / "json" / "nested" / "predictions.json"
+    csv_path = tmp_path / "csv" / "nested" / "predictions.csv"
+    assessments = [_assessment("b"), _assessment("a")]
+    export_predictions(assessments, json_path=json_path, csv_path=csv_path)
+    json_output, csv_output = json_path.read_bytes(), csv_path.read_bytes()
+    assert list(json.loads(json_output)) == ["a", "b"]
+    with csv_path.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        assert reader.fieldnames == ["thread_id", "status", "due_date", "action"]
+        assert [row["thread_id"] for row in reader] == ["a", "b"]
+    export_predictions(assessments[::-1], json_path=json_path, csv_path=csv_path)
+    assert (json_path.read_bytes(), csv_path.read_bytes()) == (json_output, csv_output)
+
+
+def test_export_empty_assessments(tmp_path: Path) -> None:
+    json_path, csv_path = tmp_path / "predictions.json", tmp_path / "predictions.csv"
+    export_predictions([], json_path=json_path, csv_path=csv_path)
+    assert json_path.read_text(encoding="utf-8") == "{}\n"
+    assert csv_path.read_text(encoding="utf-8") == "thread_id,status,due_date,action\n"
+
+
+@pytest.mark.parametrize("mismatch", [None, "missing", "unexpected"])
+def test_main_exports_only_with_complete_thread_coverage(
+    dataset: Dataset,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mismatch: str | None,
+) -> None:
+    json_path, csv_path = tmp_path / "predictions.json", tmp_path / "predictions.csv"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "export_predictions",
+            "--data",
+            str(DATA_DIR),
+            "--json",
+            str(json_path),
+            "--csv",
+            str(csv_path),
+        ],
+    )
+
+    def fake_assess(
+        data: Dataset, *, as_of: date, rules: Rules
+    ) -> list[ThreadAssessment]:
+        assert data == dataset
+        assert as_of == dataset.team.lender.today
+        assert rules == Rules()
+        thread_ids = sorted(data.thread_ids)
+        if mismatch == "missing":
+            thread_ids.pop()
+        elif mismatch == "unexpected":
+            thread_ids.append("unexpected-thread")
+        return [_assessment(thread_id) for thread_id in thread_ids]
+
+    monkeypatch.setattr(export_cli, "assess", fake_assess)
+    if mismatch:
+        with pytest.raises(ValueError, match=mismatch):
+            export_cli.main()
+        assert not json_path.exists() and not csv_path.exists()
+    else:
+        export_cli.main()
+        assert (
+            set(json.loads(json_path.read_text(encoding="utf-8"))) == dataset.thread_ids
+        )
+        with csv_path.open(encoding="utf-8", newline="") as handle:
+            assert {
+                row["thread_id"] for row in csv.DictReader(handle)
+            } == dataset.thread_ids
