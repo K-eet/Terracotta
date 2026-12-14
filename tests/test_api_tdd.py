@@ -299,6 +299,39 @@ def test_api_uses_alternate_date_and_holiday_calendar(
         main.cached_assessments.cache_clear()
 
 
+def test_draft_context_excludes_simulated_sends_after_demo_date(
+    client: TestClient, dataset: Dataset, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner_id = dataset.team.users[0].user_id
+    monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-01")
+    repository = app.dependency_overrides[get_repository]()
+    for day, body in [(1, "Visible send"), (2, "Future send")]:
+        repository.save_draft(
+            Draft(thread_id="today", owner_id=owner_id, subject="Outreach", body=body)
+        )
+        repository.save_review(
+            "today",
+            DraftReview(owner_id=owner_id, state="approved"),
+            datetime(2027, 2, day, 12, tzinfo=UTC),
+        )
+
+    contexts: list[ThreadContext] = []
+    draft_source = app.dependency_overrides[get_draft_source]()
+
+    def capture(
+        thread: ThreadAssessment, context: ThreadContext, owner: TeamMember
+    ) -> Draft:
+        contexts.append(context)
+        return draft_source(thread, context, owner)
+
+    monkeypatch.setitem(app.dependency_overrides, get_draft_source, lambda: capture)
+    assert_status(
+        client.post("/api/threads/today/draft", params={"owner_id": owner_id}), 200
+    )
+    (context,) = contexts
+    assert [message.body for message in context.messages] == ["Visible send"]
+
+
 def test_timing_updates_only_change_calendar_if_set(
     dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
