@@ -2,10 +2,8 @@ from collections import defaultdict
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time
 from functools import lru_cache, partial
-from html.parser import HTMLParser
 from os import environ
 from pathlib import Path
-from re import split
 from sqlite3 import Error as SQLiteError
 from typing import Annotated, Literal
 
@@ -36,6 +34,7 @@ from terracotta.contracts import (
 )
 from terracotta.dataset import Dataset, DatasetLoadError, TeamMember, load_dataset
 from terracotta.drafting import draft, draft_target
+from terracotta.message_text import message_text
 
 app = FastAPI(title="Terracotta")
 DEFAULT_DB = Path(__file__).resolve().parents[1] / ".data" / "terracotta.sqlite3"
@@ -141,32 +140,6 @@ def get_draft_source() -> DraftSource:
 DraftDep = Annotated[DraftSource, Depends(get_draft_source)]
 
 
-class _BodyParser(HTMLParser):
-    def __init__(self) -> None:
-        super().__init__()
-        self.parts: list[str] = []
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "br":
-            self.parts.append("\n")
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in {"div", "p"}:
-            self.parts.append("\n")
-
-    def handle_data(self, data: str) -> None:
-        self.parts.append(data)
-
-
-def _message_text(content: str, content_type: str) -> str:
-    if content_type.lower() == "html":
-        parser = _BodyParser()
-        parser.feed(content)
-        parser.close()
-        content = "".join(parser.parts)
-    return split(r"(?im)^\s*_{5,}\s*\n\s*From:", content, maxsplit=1)[0].strip()
-
-
 def _build_context(thread: ThreadAssessment, *, as_of: date) -> ThreadContext:
     data = get_dataset()
     thread_ids = data.thread_ids_by_mailbox()
@@ -217,7 +190,7 @@ def _build_context(thread: ThreadAssessment, *, as_of: date) -> ThreadContext:
                 if msg.parentFolderId in sent_folders
                 else "inbound",
                 sent_at=msg.sentDateTime,
-                body=_message_text(msg.body.content, msg.body.contentType),
+                body=message_text(msg),
             )
             for msg in messages
         ),

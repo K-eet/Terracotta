@@ -1181,3 +1181,28 @@ def test_draft_context_uses_original_subject_and_strips_quoted_history(
     assert reply.body.startswith("Yes, happy to chat.")
     assert "From:" not in reply.body
     assert "<p>" not in reply.body
+
+
+def test_draft_context_omits_html_blockquotes_but_keeps_line_breaks(
+    dataset: Dataset, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = dataset.model_copy(deep=True)
+    mailbox = data.mailbox.mailboxes[0]
+    message = mailbox.value[0]
+    mailbox.value = [message]
+    message.body.contentType = "html"
+    message.body.content = (
+        "<p>New reply.<br>Can we meet?</p><blockquote>Old decline.</blockquote>"
+    )
+    monkeypatch.setattr(main, "get_dataset", lambda: data)
+    as_of = message.sentDateTime.date()
+    thread = ThreadAssessment(
+        thread_id=data.thread_ids_by_mailbox()[mailbox.user_id, message.conversationId],
+        owner_id=mailbox.user_id,
+        status="live",
+        next_action=NextAction(action="follow_up", due_date=as_of, reason="Reply"),
+    )
+
+    context = get_thread_context_source(as_of)(thread)
+
+    assert [item.body for item in context.messages] == ["New reply.\nCan we meet?"]

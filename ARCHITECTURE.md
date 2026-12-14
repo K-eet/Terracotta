@@ -6,6 +6,10 @@ renders the owner queue, team pipeline, overlaps and evidence/draft review.
 Approval records a simulated outbound touch for reassessment. It does not send
 email or write back to the CRM.
 
+Local drafts use deterministic templates, not mailbox voice matching. The
+classifier and draft context remove quoted history with the same preprocessing;
+the draft context keeps line breaks.
+
 ## Run locally
 
 Use GNU Make, uv, Python (`>=3.11`) and Node.js with npm. For Node, use 22 LTS
