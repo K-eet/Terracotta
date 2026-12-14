@@ -69,6 +69,7 @@ as active. Past, cancelled and undated bookings are not active. A structured
 cancellation applies to the current booking in its thread; when both start
 times are available, they must agree. This does not reconcile a calendar feed
 or infer a cancellation from email prose.
+Time zones in free-text confirmations are not parsed; a same-clock match can pair different instants.
 
 | Method and path | Contract |
 | --- | --- |
