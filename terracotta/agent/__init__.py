@@ -360,6 +360,12 @@ class _ThreadState:
             self.booking_cancelled = True
             self.cancelled_start = cancelled_start or current_start
         else:
+            if (
+                self.booking_cancelled
+                and intent.kind == "live"
+                and not intent.confident
+            ):
+                return
             if message.meetingMessageType == "meetingAccepted":
                 accepted_start = intent.extracted.meeting
                 if self.booking_cancelled and (

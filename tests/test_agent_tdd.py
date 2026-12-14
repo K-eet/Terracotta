@@ -497,6 +497,58 @@ def test_late_acceptance_does_not_replace_a_new_invite(dataset: Dataset) -> None
     assert booked.meeting_disposition == "cancelled"
 
 
+@pytest.mark.parametrize(
+    ("reply", "disposition"),
+    [("Thanks, noted.", "cancelled"), ("Can we try another day?", None)],
+)
+def test_reply_after_cancellation(
+    dataset: Dataset, reply: str, disposition: str | None
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box = data.mailbox.mailboxes[0]
+    data.mailbox.mailboxes = [box]
+    sent = datetime(2026, 12, 10, 10, tzinfo=UTC)
+    invite = box.value[0].model_copy(
+        update={
+            "meetingMessageType": "meetingRequest",
+            "sentDateTime": sent,
+            "startDateTime": GraphTime(
+                dateTime=sent + timedelta(days=1), timeZone="UTC"
+            ),
+        }
+    )
+    cancellation = invite.model_copy(
+        update={
+            "id": "cancellation",
+            "meetingMessageType": "meetingCancelled",
+            "sentDateTime": sent + timedelta(minutes=1),
+        }
+    )
+    inbox = next(f.id for f in box.mailFolders if f.wellKnownName == "inbox")
+    response = invite.model_copy(
+        update={
+            "id": "prospect-reply",
+            "meetingMessageType": None,
+            "parentFolderId": inbox,
+            "subject": reply,
+            "body": invite.body.model_copy(update={"content": reply}),
+            "sentDateTime": sent + timedelta(minutes=2),
+        }
+    )
+    box.value = [invite, cancellation, response]
+
+    (thread,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert thread.meeting_disposition == disposition
+    if disposition == "cancelled":
+        assert thread.next_action.action == "review_cancellation"
+        assert [item.source_id for item in thread.evidence] == [
+            invite.id,
+            cancellation.id,
+        ]
+    else:
+        assert thread.status == "live"
+
+
 def test_dated_acceptance_can_replace_an_undated_booking_after_cancellation(
     dataset: Dataset,
 ) -> None:
