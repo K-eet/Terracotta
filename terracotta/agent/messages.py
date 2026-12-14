@@ -272,7 +272,7 @@ def _confirmed_meeting_time(text: str, sent: date) -> tuple[datetime, bool] | No
 class Intent:
     kind: Literal["bounce", "ooo", "referred", "declined", "deferred", "booked", "live"]
     extracted: Extracted = field(default_factory=Extracted)
-    confident: bool = True
+    confident: bool = False
     meeting_date_conflict: bool = False
     reschedules_meeting: bool = False
 
@@ -285,11 +285,10 @@ def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
     if not weekday_matches:
         return Intent(
             "live",
-            confident=False,
             meeting_date_conflict=True,
             reschedules_meeting=bool(_RESCHEDULE.search(text)),
         )
-    return Intent("booked", Extracted(meeting=meeting))
+    return Intent("booked", Extracted(meeting=meeting), confident=True)
 
 
 def is_delivery_failure(message: GraphMessage, text: str) -> bool:
@@ -300,13 +299,17 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
     sent = message.sentDateTime.date()
     if message.meetingMessageType in BOOKING_EVENT_TYPES:
         start = message.startDateTime
-        return Intent("booked", Extracted(meeting=start.dateTime if start else None))
+        return Intent(
+            "booked",
+            Extracted(meeting=start.dateTime if start else None),
+            confident=start is not None,
+        )
     if message.meetingMessageType:
         return None
     if outbound:
         return _confirmed_meeting_intent(text, sent)
     if is_delivery_failure(message, text):
-        return Intent("bounce")
+        return Intent("bounce", confident=True)
     if _OOO.search(message.subject) or _OOO.search(text):
         returning = _ooo_return_date(text, sent)
         return Intent(
@@ -323,11 +326,17 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
                 title=referral["title"],
                 email=email["email"] if email else None,
             )
-            return Intent("referred", Extracted(referred_contact=contact))
+            return Intent(
+                "referred", Extracted(referred_contact=contact), confident=True
+            )
     if _DECLINE.search(text):
-        return Intent("declined")
+        return Intent("declined", confident=True)
     if _DEFERRAL.search(text):
-        return Intent("deferred", Extracted(revisit_date=_revisit_date(text, sent)))
+        return Intent(
+            "deferred",
+            Extracted(revisit_date=_revisit_date(text, sent)),
+            confident=True,
+        )
     return _confirmed_meeting_intent(text, sent) or Intent(
         "live", confident=bool(_LIVE.search(text))
     )

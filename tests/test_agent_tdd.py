@@ -67,6 +67,32 @@ def test_crm_matching_is_invariant_to_row_order(dataset: Dataset) -> None:
     } == {("U02", "C058"), ("U03", "C292")}
 
 
+@pytest.mark.parametrize("status", ["declined", "awaiting_reply"])
+def test_domain_only_crm_match_lowers_confidence_for_evidenced_status(
+    dataset: Dataset, dev_labels: list[Label], status: str
+) -> None:
+    data = dataset.model_copy(deep=True)
+    label = next(label for label in dev_labels if label.status == status)
+    for box in data.mailbox.mailboxes:
+        box.value = [
+            message
+            for message in box.value
+            if message.conversationId == label.thread_id
+        ]
+    (exact,) = assess(data, as_of=data.team.lender.today, rules=Rules())
+    assert exact.confidence == "high"
+    company = next(
+        company
+        for company in data.crm.companies
+        if company.company_id == exact.company_id
+    )
+    company.contacts.clear()
+    (inferred,) = assess(data, as_of=data.team.lender.today, rules=Rules())
+    assert inferred.status == exact.status == status
+    assert inferred.company_id == company.company_id
+    assert inferred.confidence == "low"
+
+
 def test_contact_matching_uses_crm_evidence_and_reviews_ties(
     dataset: Dataset, dev_labels: list[Label]
 ) -> None:
@@ -229,6 +255,45 @@ def test_calendar_event_is_evidence_for_booked_meeting(
     assert any(
         e.source_id == message.id for e in thread.evidence if e.kind == "message"
     )
+
+
+def test_booked_follow_up_without_time_preserves_meeting_confidence(
+    dataset: Dataset, dev_labels: list[Label]
+) -> None:
+    data = dataset.model_copy(deep=True)
+    meetings = {
+        label.thread_id for label in dev_labels if label.status == "meeting_booked"
+    }
+    box, event = next(
+        (box, message)
+        for box in data.mailbox.mailboxes
+        for message in box.value
+        if message.conversationId in meetings
+        and message.meetingMessageType == "meetingRequest"
+        and message.startDateTime is not None
+    )
+    data.mailbox.mailboxes = [box]
+    box.value = [
+        message
+        for message in box.value
+        if message.conversationId == event.conversationId
+    ]
+    as_of = data.team.lender.today
+    (before,) = assess(data, as_of=as_of, rules=Rules())
+    assert (before.status, before.confidence) == ("meeting_booked", "high")
+    follow_up = event.model_copy(
+        update={
+            "id": "booking-without-time",
+            "sentDateTime": max(message.sentDateTime for message in box.value)
+            + timedelta(seconds=1),
+            "startDateTime": None,
+        }
+    )
+    box.value.append(follow_up)
+    (after,) = assess(data, as_of=as_of, rules=Rules())
+    assert (after.status, after.confidence) == ("meeting_booked", "high")
+    assert after.extracted.meeting == before.extracted.meeting
+    assert follow_up.id in {item.source_id for item in after.evidence}
 
 
 @pytest.mark.parametrize(
