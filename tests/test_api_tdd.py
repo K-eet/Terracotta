@@ -830,6 +830,47 @@ def test_referral_approval_starts_new_thread(
         assert_status(client.post(f"/api/threads/{intro_id}/draft", params=params), 200)
 
 
+def test_regenerated_referral_can_retry_approval_after_recipient_case_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository = SQLiteRepository(tmp_path / "referral-case.sqlite3")
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(repository.path))
+    with TestClient(app) as client:
+        referral = next(
+            ThreadAssessment.model_validate(t)
+            for t in client.get("/api/threads", params={"status": "referred"}).json()
+            if t["extracted"]["referred_contact"]["email"]
+        )
+        path = f"/api/threads/{referral.thread_id}/draft"
+        owner = {"owner_id": referral.owner_id}
+        approval = {**owner, "state": "approved"}
+
+        assert_status(client.post(path, params=owner), 200)
+        assert_status(client.patch(path, json=approval), 200)
+        (send,) = repository.list_simulated_sends()
+
+        contact = referral.extracted.referred_contact
+        assert contact is not None and contact.email is not None
+        updated_email = contact.email.swapcase()
+        contact.email = updated_email
+        monkeypatch.setitem(
+            app.dependency_overrides,
+            get_assessment_source,
+            lambda: lambda _: [referral],
+        )
+        regenerated = client.post(path, params=owner)
+        assert_status(regenerated, 200)
+        assert regenerated.json()["to_email"] == updated_email != send.to_email
+
+        approved = client.patch(path, json=approval)
+        assert_status(approved, 200)
+        retried = client.patch(path, json=approval)
+        assert_status(retried, 200)
+        assert retried.json() == approved.json()
+        assert retried.json()["to_email"] == updated_email
+        assert repository.list_simulated_sends() == (send,)
+
+
 def test_referral_can_be_approved_before_a_later_send_when_rewinding(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

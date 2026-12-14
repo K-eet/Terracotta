@@ -171,9 +171,6 @@ class SQLiteRepository:
                         existing_send.body,
                     ):
                         raise DraftAlreadySent()
-                    draft = draft.model_copy(
-                        update={"to_email": existing_send.to_email}
-                    )
                 else:
                     db.execute(
                         f"DELETE FROM simulated_sends {matching_referral}", target
