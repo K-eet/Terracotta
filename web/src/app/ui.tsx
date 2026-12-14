@@ -8,7 +8,6 @@ import { ApiError } from "./api-error";
 import { demoRequest } from "./demo-api";
 export { ApiError } from "./api-error";
 
-export const DEMO_DATE = "2026-12-13";
 export const statusLabels: Record<ThreadAssessment["status"], string> = {
   awaiting_reply: "Awaiting reply",
   live: "Live conversation",
@@ -207,11 +206,11 @@ export function OwnerSelect({
 export function ThreadTable({
   threads,
   owners,
-  asOf = DEMO_DATE,
+  asOf,
 }: {
   threads: ThreadAssessment[];
   owners: Owner[];
-  asOf?: string;
+  asOf: string | undefined;
 }) {
   return (
     <div className="table-scroll">
@@ -236,7 +235,7 @@ export function ThreadTable({
               t.company_domain ||
               t.contact_email ||
               "Unmatched company";
-            const overdue = t.next_action.due_date < asOf;
+            const overdue = asOf !== undefined && t.next_action.due_date < asOf;
             const href = "/threads/" + encodeURIComponent(t.thread_id);
             return (
               <tr key={t.thread_id}>
