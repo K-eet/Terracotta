@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -148,6 +149,27 @@ def test_retargeted_symlink_cannot_redirect_write(
     assert added == 2
     with closing(sqlite3.connect(checked)) as db:
         assert db.execute("SELECT count(*) FROM accounts").fetchone() == (2,)
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires named pipes")
+def test_import_refuses_fifo_without_blocking(tmp_path: Path) -> None:
+    pipe = tmp_path / "ledger.sqlite3"
+    os.mkfifo(pipe)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "scripts.import_sitesignal",
+            str(FIXTURE),
+            "--db",
+            str(pipe),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert result.returncode == 1
+    assert "destination must be a regular file" in result.stderr
 
 
 def test_import_tracks_fixture_accounts_and_drafts_without_sending(

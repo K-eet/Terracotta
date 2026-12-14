@@ -3,6 +3,7 @@ from contextlib import closing
 from os.path import realpath
 from pathlib import Path
 from sqlite3 import SQLITE_READONLY_ROLLBACK, Connection, OperationalError, connect
+from stat import S_ISREG
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -95,10 +96,13 @@ def has_ledger_schema(db: Connection) -> bool:
 
 def inspect_existing_ledger(database: Path) -> None:
     try:
-        with database.open("rb") as file:
-            header = file.read(20)
+        mode = database.stat().st_mode
     except FileNotFoundError:
         return
+    if not S_ISREG(mode):
+        raise ValueError("destination must be a regular file")
+    with database.open("rb") as file:
+        header = file.read(20)
 
     # A WAL reader can write the shared-memory index even in mode=ro.
     if header.startswith(b"SQLite format 3\x00") and 2 in header[18:20]:
