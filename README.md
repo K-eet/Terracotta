@@ -13,6 +13,15 @@ and its follow-up is due after the configured working-day interval (7 by default
 Confirmed meetings and declined threads retain their status and existing action.
 No real email is sent and no CRM is modified.
 
+The API and evaluator use the demo date and bank holidays from
+`claret-outreach/team.json`. Set `TERRACOTTA_AS_OF=YYYY-MM-DD` to override the
+API date, and use `PUT /api/rules` to save a different bank-holiday calendar.
+After rewinding, a draft created later cannot be approved; use **Regenerate draft**
+while it is still pending to replace it for the current demo date.
+For predictions at a different date or with a different calendar, run
+`uv run python -m scripts.export_predictions --as-of YYYY-MM-DD --bank-holidays YYYY-MM-DD`.
+The calendar argument accepts zero or more dates; omit it to use the dataset calendar.
+
 ### Standalone interactive sample
 
 Use **TV mode** in the top bar for larger, higher-contrast presentation text.

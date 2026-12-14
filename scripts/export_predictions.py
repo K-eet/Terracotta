@@ -1,6 +1,7 @@
 import argparse
 import csv
 import json
+from datetime import date
 from pathlib import Path
 
 from terracotta.agent import assess
@@ -38,12 +39,19 @@ def export_predictions(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", type=Path, default=DATA_DIR)
+    parser.add_argument("--as-of", type=date.fromisoformat)
+    parser.add_argument("--bank-holidays", type=date.fromisoformat, nargs="*")
     parser.add_argument("--json", type=Path, default=Path("predictions.json"))
     parser.add_argument("--csv", type=Path, default=Path("predictions.csv"))
     args = parser.parse_args()
     dataset = load_dataset(args.data)
-    assessments = assess(dataset, as_of=dataset.team.lender.today, rules=Rules())
-    expected_ids = dataset.thread_ids
+    lender = dataset.team.lender
+    as_of = args.as_of or lender.today
+    holidays = (
+        lender.bank_holidays if args.bank_holidays is None else args.bank_holidays
+    )
+    assessments = assess(dataset, as_of=as_of, rules=Rules(bank_holidays=holidays))
+    expected_ids = dataset.thread_ids_at(as_of)
     assessed_ids = {item.thread_id for item in assessments}
     if assessed_ids != expected_ids:
         raise ValueError(

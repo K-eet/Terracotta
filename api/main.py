@@ -1,7 +1,7 @@
 from collections import defaultdict
 from collections.abc import Callable
-from datetime import UTC, datetime, time
-from functools import lru_cache
+from datetime import UTC, date, datetime, time
+from functools import lru_cache, partial
 from html.parser import HTMLParser
 from os import environ
 from pathlib import Path
@@ -12,6 +12,7 @@ from fastapi import Depends, FastAPI, HTTPException
 
 from api.repository import (
     DraftAlreadySent,
+    DraftFromFuture,
     InvalidDraftApproval,
     Repository,
     SQLiteRepository,
@@ -38,7 +39,12 @@ DEFAULT_DB = Path(__file__).resolve().parents[1] / ".data" / "terracotta.sqlite3
 
 
 def get_repository() -> Repository:
-    return SQLiteRepository(Path(environ.get("TERRACOTTA_DB_PATH") or DEFAULT_DB))
+    lender = get_dataset().team.lender
+    return SQLiteRepository(
+        Path(environ.get("TERRACOTTA_DB_PATH") or DEFAULT_DB),
+        default_rules=Rules(bank_holidays=lender.bank_holidays),
+        legacy_draft_as_of=lender.today,
+    )
 
 
 RepositoryDep = Annotated[Repository, Depends(get_repository)]
@@ -53,25 +59,52 @@ def get_dataset() -> Dataset:
         raise HTTPException(status_code=503, detail=str(error)) from None
 
 
+def get_as_of() -> date:
+    override = environ.get("TERRACOTTA_AS_OF")
+    if override is None:
+        return get_dataset().team.lender.today
+    try:
+        return date.fromisoformat(override)
+    except ValueError:
+        raise HTTPException(
+            status_code=503, detail="TERRACOTTA_AS_OF must be an ISO date"
+        ) from None
+
+
+def get_wall_time() -> datetime:
+    return datetime.now(UTC)
+
+
+def _simulated_sent_at(as_of: date, now: datetime) -> datetime:
+    if now.date() > as_of:
+        return datetime.combine(as_of, time.max, tzinfo=UTC)
+    return datetime.combine(as_of, now.timetz())
+
+
+AsOf = Annotated[date, Depends(get_as_of)]
+WallTime = Annotated[datetime, Depends(get_wall_time)]
+
+
 @lru_cache(maxsize=8)
 def cached_assessments(
-    rules_json: str, send_payloads: tuple[str, ...]
+    rules_json: str, send_payloads: tuple[str, ...], as_of: date
 ) -> tuple[ThreadAssessment, ...]:
     data = get_dataset()
     rules = Rules.model_validate_json(rules_json)
-    as_of = data.team.lender.today
     sends = tuple(
         SimulatedSend.model_validate_json(payload) for payload in send_payloads
     )
     return tuple(assess(data, as_of=as_of, rules=rules, simulated_sends=sends))
 
 
-def get_assessment_source(repository: RepositoryDep) -> AssessmentSource:
+def get_assessment_source(repository: RepositoryDep, as_of: AsOf) -> AssessmentSource:
     def run_assessments(rules: Rules) -> list[ThreadAssessment]:
         sends = repository.list_simulated_sends()
         return list(
             cached_assessments(
-                rules.model_dump_json(), tuple(send.model_dump_json() for send in sends)
+                rules.model_dump_json(),
+                tuple(send.model_dump_json() for send in sends),
+                as_of,
             )
         )
 
@@ -115,7 +148,7 @@ def _message_text(content: str, content_type: str) -> str:
     return split(r"(?im)^\s*_{5,}\s*\n\s*From:", content, maxsplit=1)[0].strip()
 
 
-def _build_context(thread: ThreadAssessment) -> ThreadContext:
+def _build_context(thread: ThreadAssessment, *, as_of: date) -> ThreadContext:
     data = get_dataset()
     thread_ids = data.thread_ids_by_mailbox()
     mailbox = next(
@@ -128,6 +161,7 @@ def _build_context(thread: ThreadAssessment) -> ThreadContext:
                 msg
                 for msg in mailbox.value
                 if thread_ids[mailbox.user_id, msg.conversationId] == thread.thread_id
+                and msg.sentDateTime.date() <= as_of
             ),
             key=lambda msg: msg.sentDateTime,
         )
@@ -171,8 +205,10 @@ def _build_context(thread: ThreadAssessment) -> ThreadContext:
     )
 
 
-def get_thread_context_source() -> Callable[[ThreadAssessment], ThreadContext]:
-    return _build_context
+def get_thread_context_source(
+    as_of: AsOf,
+) -> Callable[[ThreadAssessment], ThreadContext]:
+    return partial(_build_context, as_of=as_of)
 
 
 ThreadContextDep = Annotated[
@@ -222,17 +258,17 @@ def _stored_thread_id(thread: ThreadAssessment) -> str:
 
 
 @app.get("/api/health")
-def health() -> dict[str, str]:
+def health(as_of: AsOf) -> dict[str, str]:
     get_dataset()
     return {"status": "ok"}
 
 
 @app.get("/api/demo")
-def demo_summary() -> DemoSummary:
+def demo_summary(as_of: AsOf) -> DemoSummary:
     data = get_dataset()
     return DemoSummary(
-        as_of=data.team.lender.today,
-        thread_count=len(data.thread_ids),
+        as_of=as_of,
+        thread_count=len(data.thread_ids_at(as_of)),
         owner_count=len(data.team.users),
     )
 
@@ -247,15 +283,14 @@ def get_owners() -> list[Owner]:
 
 @app.get("/api/queue/{owner_id}")
 def get_queue(
-    owner_id: str, repository: RepositoryDep, assessments: AssessmentDep
+    owner_id: str, repository: RepositoryDep, assessments: AssessmentDep, as_of: AsOf
 ) -> list[ThreadAssessment]:
     _find_owner(owner_id)
-    today = get_dataset().team.lender.today
     return sorted(
         (
             thread
             for thread in assessments(repository.get_rules())
-            if thread.owner_id == owner_id and thread.next_action.due_date <= today
+            if thread.owner_id == owner_id and thread.next_action.due_date <= as_of
         ),
         key=lambda thread: (thread.next_action.due_date, thread.thread_id),
     )
@@ -325,6 +360,10 @@ def get_rules(repository: RepositoryDep) -> Rules:
 
 @app.put("/api/rules")
 def put_rules(rules: Rules, repository: RepositoryDep) -> Rules:
+    if "bank_holidays" not in rules.model_fields_set:
+        rules = rules.model_copy(
+            update={"bank_holidays": repository.get_rules().bank_holidays}
+        )
     repository.save_rules(rules)
     return rules
 
@@ -352,6 +391,7 @@ def create_draft(
     assessments: AssessmentDep,
     draft_source: DraftDep,
     context_source: ThreadContextDep,
+    as_of: AsOf,
 ) -> Draft:
     thread = _find_thread(thread_id, repository, assessments)
     owner = _require_owner(thread, owner_id)
@@ -361,6 +401,7 @@ def create_draft(
         (index, send)
         for index, send in enumerate(repository.list_simulated_sends())
         if (send.conversation_id, send.owner_id) == (stored_id, owner_id)
+        and send.sent_at.date() <= as_of
     )
     intro = next((send for _, send in sends if send.kind == "new_intro"), None)
     context = (
@@ -387,7 +428,9 @@ def create_draft(
         }
     )
     pending = draft_source(thread, context, owner)
-    repository.save_draft(pending.model_copy(update={"thread_id": stored_id}))
+    repository.save_draft(
+        pending.model_copy(update={"thread_id": stored_id}), as_of=as_of
+    )
     return pending
 
 
@@ -398,18 +441,14 @@ def review_draft(
     review: DraftReview,
     repository: RepositoryDep,
     assessments: AssessmentDep,
+    as_of: AsOf,
+    now: WallTime,
 ) -> Draft:
     thread = _find_thread(thread_id, repository, assessments)
     _require_owner(thread, review.owner_id)
     if review.state == "approved":
         _require_resolved_match(thread)
-    today = get_dataset().team.lender.today
-    now = datetime.now(UTC)
-    sent_at = (
-        datetime.combine(today, time.max, tzinfo=UTC)
-        if now.date() > today
-        else datetime.combine(today, now.timetz())
-    )
+    sent_at = _simulated_sent_at(as_of, now)
     expected_kind, expected_to_email = draft_target(thread)
     try:
         reviewed = repository.save_review(
@@ -421,6 +460,10 @@ def review_draft(
         )
     except DraftAlreadySent:
         raise HTTPException(status_code=409, detail="Draft already sent") from None
+    except DraftFromFuture:
+        raise HTTPException(
+            status_code=409, detail="Draft was created after the current as-of date"
+        ) from None
     except InvalidDraftApproval as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     if reviewed is None:

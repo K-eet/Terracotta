@@ -168,6 +168,7 @@ class Lender(BaseModel):
     name: str
     domain: str
     today: date
+    bank_holidays: tuple[date, ...] = ()
 
 
 class Team(BaseModel):
@@ -190,6 +191,15 @@ class Dataset(BaseModel):
     @property
     def thread_ids(self) -> set[str]:
         return set(self.thread_ids_by_mailbox().values())
+
+    def thread_ids_at(self, as_of: date) -> set[str]:
+        ids = self.thread_ids_by_mailbox()
+        return {
+            ids[box.user_id, message.conversationId]
+            for box in self.mailbox.mailboxes
+            for message in box.value
+            if message.sentDateTime.date() <= as_of
+        }
 
     def thread_ids_by_mailbox(self) -> dict[tuple[str, str], str]:
         """Map (mailbox owner, Graph conversationId) to public IDs.

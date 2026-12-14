@@ -40,11 +40,7 @@ class Rules(ResponseModel):
     park_days: int = Field(default=90, ge=1)
     suppress_months: int = Field(default=12, ge=1)
     ooo_retry_working_days: int = Field(default=1, ge=1)
-    bank_holidays: tuple[date, ...] = (
-        date(2026, 12, 25),
-        date(2026, 12, 28),
-        date(2027, 1, 1),
-    )
+    bank_holidays: tuple[date, ...] = ()
 
 
 class NextAction(BaseModel):
