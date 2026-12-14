@@ -44,6 +44,10 @@ const fields = [
 ] as const;
 
 function RuleEditor({ initial }: { initial: Rules }) {
+  const sampleMode = process.env.NEXT_PUBLIC_TERRACOTTA_DEMO === "1";
+  const editableFields = fields.filter(
+    ([key]) => !sampleMode || key === "follow_up_working_days",
+  );
   const [rules, setRules] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -73,7 +77,7 @@ function RuleEditor({ initial }: { initial: Rules }) {
       }}
     >
       <div className="rules-grid">
-        {fields.map(([key, label, hint, min]) => (
+        {editableFields.map(([key, label, hint, min]) => (
           <div className="rule-field" key={key}>
             <label htmlFor={key}>{label}</label>
             <p id={key + "-hint"}>{hint}</p>
@@ -101,7 +105,9 @@ function RuleEditor({ initial }: { initial: Rules }) {
           {rules.bank_holidays?.join(", ") || "no additional holidays"}.
         </p>
         <small>
-          Changes affect recommendations after the next assessment run.
+          {sampleMode
+            ? "The sample uses this interval for simulated sends only. Preset recommendations do not change."
+            : "Changes affect recommendations after the next assessment run."}
         </small>
       </div>
       {error && (

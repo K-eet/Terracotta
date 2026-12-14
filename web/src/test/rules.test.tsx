@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import RulesPage from "../app/rules/page";
 import type { Rules } from "../contracts.generated";
 
@@ -13,6 +13,21 @@ const rules: Rules = {
   ooo_retry_working_days: 1,
   bank_holidays: ["2026-12-25", "2026-12-28", "2027-01-01"],
 };
+
+afterEach(() => vi.unstubAllEnvs());
+
+it("only offers the follow-up interval in the standalone sample", async () => {
+  vi.stubEnv("NEXT_PUBLIC_TERRACOTTA_DEMO", "1");
+  render(<RulesPage />);
+
+  expect(
+    await screen.findByText(/preset recommendations do not change/i),
+  ).toHaveTextContent(/for simulated sends only/i);
+  expect(screen.getAllByRole("spinbutton")).toEqual([
+    screen.getByLabelText("Follow-up interval"),
+  ]);
+});
+
 it("saves timing edits with the existing holiday calendar", async () => {
   const api = vi.fn(async (_url: string, init?: RequestInit) =>
     Response.json(
