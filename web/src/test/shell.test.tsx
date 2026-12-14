@@ -2,10 +2,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setTheme } from "@devin/ds-kit";
+import type { ReactNode } from "react";
 import Shell from "../app/shell";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
-vi.mock("../app/demo-summary", () => ({ default: () => null }));
+vi.mock("../app/demo-summary", () => ({
+  default: () => null,
+  DemoSummaryProvider: ({ children }: { children: ReactNode }) => children,
+}));
 
 afterEach(() => {
   vi.restoreAllMocks();

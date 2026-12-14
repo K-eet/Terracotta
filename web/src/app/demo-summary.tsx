@@ -1,30 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { DemoSummary as Summary } from "../contracts.generated";
-import { request } from "./ui";
+import { useResource } from "./ui";
+
+const DemoSummaryContext = createContext<{
+  data?: Summary;
+  loading: boolean;
+}>({ loading: true });
+
+export function DemoSummaryProvider({ children }: { children: ReactNode }) {
+  const summary = useResource<Summary>("/api/demo");
+  return (
+    <DemoSummaryContext.Provider value={summary}>
+      {children}
+    </DemoSummaryContext.Provider>
+  );
+}
+
+export function useDemoSummary() {
+  return useContext(DemoSummaryContext);
+}
 
 export default function DemoSummary() {
-  const [summary, setSummary] = useState<Summary | "unavailable" | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
-      try {
-        const data = await request<Summary>("/api/demo", {
-          signal: controller.signal,
-        });
-        setSummary(data);
-      } catch {
-        if (!controller.signal.aborted) setSummary("unavailable");
-      }
-    }
-    void load();
-    return () => controller.abort();
-  }, []);
-
-  if (summary === null) return <p>Loading synthetic demo data…</p>;
-  if (summary === "unavailable") return <p>Synthetic demo data unavailable.</p>;
+  const { data: summary, loading } = useDemoSummary();
+  if (loading) return <p>Loading synthetic demo data…</p>;
+  if (!summary) return <p>Synthetic demo data unavailable.</p>;
   return (
     <p>
       Synthetic mailbox: {summary.thread_count} threads across{" "}

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import DemoSummary from "../app/demo-summary";
+import DemoSummary, { DemoSummaryProvider } from "../app/demo-summary";
 
 it("shows the local dataset overview returned by the API", async () => {
   vi.stubGlobal(
@@ -13,6 +13,10 @@ it("shows the local dataset overview returned by the API", async () => {
       }),
     ),
   );
-  render(<DemoSummary />);
+  render(
+    <DemoSummaryProvider>
+      <DemoSummary />
+    </DemoSummaryProvider>,
+  );
   expect(await screen.findByText(/250 threads across 10 owners/)).toBeVisible();
 });

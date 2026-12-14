@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Input } from "@devin/ds-kit";
 import type { Owner, ThreadAssessment } from "../../contracts.generated";
+import { useDemoSummary } from "../demo-summary";
 import {
   Empty,
   ErrorState,
@@ -15,6 +16,7 @@ import {
 } from "../ui";
 
 export default function TeamPage() {
+  const asOf = useDemoSummary().data?.as_of;
   const owners = useResource<Owner[]>("/api/owners");
   const [owner, setOwner] = useState("");
   const [status, setStatus] = useState("");
@@ -101,7 +103,11 @@ export default function TeamPage() {
         ) : owners.loading || threads.loading ? (
           <Loading />
         ) : filtered.length ? (
-          <ThreadTable threads={filtered} owners={owners.data || []} />
+          <ThreadTable
+            threads={filtered}
+            owners={owners.data || []}
+            asOf={asOf}
+          />
         ) : (
           <Empty title="No matching conversations">
             Try another teammate, status or search.

@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { setTheme, TooltipProvider, useTheme } from "@devin/ds-kit";
-import DemoSummary from "./demo-summary";
+import DemoSummary, { DemoSummaryProvider } from "./demo-summary";
 
 const links = [
   { href: "/", label: "My actions", icon: "↗" },
@@ -31,7 +31,7 @@ function savePresentation(enabled: boolean) {
   }
   window.dispatchEvent(new Event(presentationEvent));
 }
-export default function Shell({ children }: { children: ReactNode }) {
+function Workspace({ children }: { children: ReactNode }) {
   const theme = useTheme();
   useEffect(() => {
     if (theme !== "light") setTheme("light");
@@ -148,5 +148,13 @@ export default function Shell({ children }: { children: ReactNode }) {
         </footer>
       </div>
     </TooltipProvider>
+  );
+}
+
+export default function Shell({ children }: { children: ReactNode }) {
+  return (
+    <DemoSummaryProvider>
+      <Workspace>{children}</Workspace>
+    </DemoSummaryProvider>
   );
 }

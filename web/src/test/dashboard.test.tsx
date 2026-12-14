@@ -1,13 +1,15 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import QueuePage from "../app/page";
 import TeamPage from "../app/team/page";
 import ConflictsPage from "../app/conflicts/page";
+import Shell from "../app/shell";
 import type { Conflict, Owner } from "../contracts.generated";
 import { makeThread } from "./fixtures";
 const navigation = vi.hoisted(() => ({ owner: "", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useSearchParams: () =>
     new URLSearchParams(navigation.owner ? { owner_id: navigation.owner } : {}),
   useRouter: () => ({ replace: navigation.replace }),
@@ -41,6 +43,12 @@ const excluded = makeThread({
   company_name: "Beacon",
   status: "declined",
 });
+const summary = { as_of: "2026-12-13", thread_count: 2, owner_count: 2 };
+const rewindSummary = { ...summary, as_of: "2026-12-10" };
+const overdueThread = {
+  ...excluded,
+  next_action: { ...thread.next_action, due_date: "2026-12-09" },
+};
 const conflict: Conflict = {
   company_name: "Acme",
   company_domain: "acme.test",
@@ -79,14 +87,34 @@ describe("owner queue", () => {
     });
   });
   it("shows the owner's overdue work with a reason and an evidence link", async () => {
-    mockApi({ "/api/owners": owners, "/api/queue/owner-1": [thread] });
-    render(<QueuePage />);
+    mockApi({
+      "/api/demo": summary,
+      "/api/owners": owners,
+      "/api/queue/owner-1": [thread],
+    });
+    render(<QueuePage />, { wrapper: Shell });
     expect(await screen.findByText("No reply yet")).toBeVisible();
     expect(screen.getByText(/overdue/i)).toBeVisible();
     expect(screen.getByRole("link", { name: "Acme" })).toHaveAttribute(
       "href",
       "/threads/thread-1",
     );
+  });
+
+  it("counts only actions before the rewound demo date as past due", async () => {
+    mockApi({
+      "/api/demo": rewindSummary,
+      "/api/owners": owners,
+      "/api/queue/owner-1": [thread, overdueThread],
+    });
+    render(<QueuePage />, { wrapper: Shell });
+    expect(await screen.findByText(/as of 2026-12-10/)).toBeVisible();
+    expect(
+      await within(screen.getByText("Past due").parentElement!).findByText("1"),
+    ).toBeVisible();
+    const table = within(screen.getByRole("table"));
+    expect(table.getByText("Today · 10 Dec 2026")).toBeVisible();
+    expect(table.getByText("Overdue · 9 Dec 2026")).toBeVisible();
   });
 
   it("shows an empty state instead of an error when nothing is due", async () => {
@@ -106,6 +134,19 @@ describe("owner queue", () => {
 });
 
 describe("team views", () => {
+  it("uses the rewound demo date for pipeline due labels", async () => {
+    mockApi({
+      "/api/demo": rewindSummary,
+      "/api/owners": owners,
+      "/api/threads": [thread, overdueThread],
+    });
+    render(<TeamPage />, { wrapper: Shell });
+    expect(await screen.findByText(/as of 2026-12-10/)).toBeVisible();
+    const table = within(await screen.findByRole("table"));
+    expect(table.getByText("Today · 10 Dec 2026")).toBeVisible();
+    expect(table.getByText("Overdue · 9 Dec 2026")).toBeVisible();
+  });
+
   it("filters the pipeline by owner and status", async () => {
     mockApi({
       "/api/owners": owners,

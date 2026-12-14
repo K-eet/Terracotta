@@ -4,8 +4,8 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@devin/ds-kit";
 import type { Owner, ThreadAssessment } from "../contracts.generated";
+import { useDemoSummary } from "./demo-summary";
 import {
-  DEMO_DATE,
   Empty,
   ErrorState,
   Loading,
@@ -17,6 +17,7 @@ import {
 function Queue() {
   const query = useSearchParams();
   const router = useRouter();
+  const asOf = useDemoSummary().data?.as_of;
   const owners = useResource<Owner[]>("/api/owners");
   const ownerId = query?.get("owner_id") || owners.data?.[0]?.user_id || "";
   const queue = useResource<ThreadAssessment[]>(
@@ -52,8 +53,8 @@ function Queue() {
         <div className="metric">
           <span>Past due</span>
           <strong>
-            {queue.data
-              ? threads.filter((t) => t.next_action.due_date < DEMO_DATE).length
+            {queue.data && asOf
+              ? threads.filter((t) => t.next_action.due_date < asOf).length
               : "—"}
           </strong>
           <small>Oldest actions first</small>
@@ -125,7 +126,11 @@ function Queue() {
         ) : owners.loading || queue.loading ? (
           <Loading />
         ) : visible.length ? (
-          <ThreadTable threads={visible} owners={owners.data || []} />
+          <ThreadTable
+            threads={visible}
+            owners={owners.data || []}
+            asOf={asOf}
+          />
         ) : (
           <Empty
             title={threads.length ? "No matching actions" : "No actions due"}
