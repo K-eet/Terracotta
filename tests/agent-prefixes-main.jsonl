@@ -634,3 +634,7 @@
 ["reschedule-accept-new",2,["live",null,null,"reply","848d4d7ab1a313b9"]]
 ["reschedule-accept-new",3,["meeting_booked","upcoming","2026-12-18T10:00:00","update_crm_stage","02caea77568c9210"]]
 ["reschedule-accept-new",4,["meeting_booked","upcoming","2026-12-18T10:00:00+00:00","update_crm_stage","3526954aa2a217ea"]]
+["reschedule-prospect-question",1,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","0b1aaa528b9581e7"]]
+["reschedule-prospect-question",2,["live",null,null,"reply","35dd4d1da275a2d2"]]
+["reschedule-prospect-question",3,["meeting_booked","upcoming","2026-12-18T10:00:00","update_crm_stage","b67667a93b5d68bb"]]
+["reschedule-prospect-question",4,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","e8d290766b8bc517"]]

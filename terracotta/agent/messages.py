@@ -251,10 +251,15 @@ _SLOT_QUESTION = re.compile(
 )
 
 
+def _requests_reschedule(text: str) -> bool:
+    return bool(_RESCHEDULE.search(text) or _RESCHEDULE_REQUEST.search(text))
+
+
 def _has_separate_question(text: str, sent: date) -> bool:
     return any(
         clause.endswith("?")
         and not _SLOT_QUESTION.match(clause)
+        and not _requests_reschedule(clause)
         and _meeting_time(clause, sent) is None
         for clause in re.split(r"(?<=[.!?;])\s+", text)
     )
@@ -378,8 +383,6 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
     return Intent(
         "live",
         confident=bool(_LIVE.search(text)),
-        reschedules_meeting=bool(
-            _RESCHEDULE.search(text) or _RESCHEDULE_REQUEST.search(text)
-        ),
+        reschedules_meeting=_requests_reschedule(text),
         has_separate_question=_has_separate_question(text, sent),
     )

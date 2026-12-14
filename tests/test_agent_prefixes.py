@@ -8,7 +8,7 @@ worktree, then run from that worktree with the PR's Python environment:
 
 Rows are thread ID, prefix length, then status, disposition, meeting time,
 action, and a fingerprint of the ordered evidence (including excerpt text).
-The two reschedule timelines supplement the mailbox, where no such case exists.
+The reschedule timelines supplement the mailbox, where these cases are absent.
 """
 
 import json
@@ -51,7 +51,7 @@ def _timelines(dataset: Dataset) -> Iterator[Timeline]:
             yield Timeline(ids[box.user_id, conversation], box, messages)
 
 
-def _outbound_reschedules(dataset: Dataset) -> Iterator[Timeline]:
+def _reschedule_timelines(dataset: Dataset) -> Iterator[Timeline]:
     box = dataset.mailbox.mailboxes[0]
     template = box.value[0]
     folders: dict[str, str] = {
@@ -62,19 +62,30 @@ def _outbound_reschedules(dataset: Dataset) -> Iterator[Timeline]:
         GraphTime(dateTime=datetime(2026, 12, day, 10, tzinfo=UTC), timeZone="UTC")
         for day in (12, 18)
     )
-    for key, accepted in (
-        ("reschedule-accept-old", old),
-        ("reschedule-accept-new", new),
+    for key, reply, confirmation, accepted in (
+        (
+            "reschedule-accept-old",
+            "Could you send an agenda?",
+            "Confirmed, I've rescheduled to Friday 18 December at 10:00.",
+            old,
+        ),
+        (
+            "reschedule-accept-new",
+            "Could you send an agenda?",
+            "Confirmed, I've rescheduled to Friday 18 December at 10:00.",
+            new,
+        ),
+        (
+            "reschedule-prospect-question",
+            "Can we move the meeting?",
+            "Confirmed for Friday 18 December at 10:00.",
+            old,
+        ),
     ):
         events = [
             ("sentitems", "Invite", "meetingRequest", old),
-            ("inbox", "Could you send an agenda?", None, None),
-            (
-                "sentitems",
-                "Confirmed, I've rescheduled to Friday 18 December at 10:00.",
-                None,
-                None,
-            ),
+            ("inbox", reply, None, None),
+            ("sentitems", confirmation, None, None),
             ("inbox", "Accepted", "meetingAccepted", accepted),
         ]
         yield Timeline(
@@ -99,7 +110,7 @@ def _outbound_reschedules(dataset: Dataset) -> Iterator[Timeline]:
 
 
 def _observations(dataset: Dataset) -> Iterator[tuple[str, int, list[str | None]]]:
-    for key, box, messages in (*_timelines(dataset), *_outbound_reschedules(dataset)):
+    for key, box, messages in (*_timelines(dataset), *_reschedule_timelines(dataset)):
         for step, message in enumerate(messages, 1):
             as_of = message.sentDateTime.date()
             prefix = dataset.model_copy(
@@ -151,10 +162,7 @@ def test_synthetic_thread_prefixes_match_main(dataset: Dataset) -> None:
     assert lines[0] == MAIN_SHA
     expected = {(key, step): row for key, step, row in map(json.loads, lines[1:])}
     actual = {(key, step): row for key, step, row in _observations(dataset)}
-    assert (
-        len({key for key, _ in actual if not key.startswith("reschedule-accept-")})
-        == 250
-    )
+    assert len({key for key, _ in actual if not key.startswith("reschedule-")}) == 250
     assert actual.keys() == expected.keys()
     # Keep the pending invite as evidence through the agenda reply. Pin the
     # evidence alone; all other fields still have to match main at these steps.
