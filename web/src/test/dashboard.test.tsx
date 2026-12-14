@@ -202,6 +202,62 @@ describe("team views", () => {
     );
   });
 
+  it("counts only conversations matching pipeline text search", async () => {
+    mockApi({
+      "/api/owners": owners,
+      "/api/threads": [
+        makeThread({ thread_id: "acme", company_name: "Acme", status: "live" }),
+        makeThread({
+          thread_id: "acme-past",
+          company_name: "Acme Past",
+          status: "meeting_booked",
+          meeting_disposition: "past",
+        }),
+        makeThread({
+          thread_id: "beacon-upcoming",
+          company_name: "Beacon Upcoming",
+          status: "meeting_booked",
+          meeting_disposition: "upcoming",
+        }),
+        makeThread({
+          thread_id: "beacon",
+          company_name: "Beacon",
+          status: "not_now",
+          next_action: { ...thread.next_action, action: "re_engage" },
+        }),
+      ],
+    });
+    render(<TeamPage />);
+    const user = userEvent.setup();
+    const search = screen.getByRole("textbox", { name: "Search pipeline" });
+    await screen.findByText("Acme");
+
+    function expectCounts(
+      conversations: number,
+      active: number,
+      signals: number,
+    ) {
+      expect(
+        screen.getByText("conversations in view").previousElementSibling,
+      ).toHaveTextContent(new RegExp(`^${conversations}$`));
+      expect(
+        screen.getByText("active opportunities").previousElementSibling,
+      ).toHaveTextContent(new RegExp(`^${active}$`));
+      expect(
+        screen.getByText("re-engagement signals").previousElementSibling,
+      ).toHaveTextContent(new RegExp(`^${signals}$`));
+    }
+
+    expectCounts(4, 2, 1);
+    await user.type(search, "acme");
+    expect(screen.getByText("Acme")).toBeVisible();
+    expect(screen.queryByText("Beacon")).not.toBeInTheDocument();
+    expectCounts(2, 1, 0);
+    await user.type(search, "-missing");
+    expect(screen.getByText("No matching conversations")).toBeVisible();
+    expectCounts(0, 0, 0);
+  });
+
   it("shows the same company and both teammate names in the conflicts view", async () => {
     mockApi({ "/api/owners": owners, "/api/conflicts": [conflict] });
     render(<ConflictsPage />);
