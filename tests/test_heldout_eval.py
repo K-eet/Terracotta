@@ -32,12 +32,14 @@ def test_evaluation_reports_real_export_and_baseline_on_each_set() -> None:
     assert run.stdout.count("Labels: labels_dev.json (40 threads)") == 2
     assert run.stdout.count("Labels: labels_heldout.json (60 threads)") == 2
     assert run.stdout.count("=== Naive baseline: last-message direction ===") == 2
-    assert run.stdout.count("STATUS ACCURACY:") == 4
     assert run.stdout.count("Macro F1:") == 4
     assert run.stdout.count("Confusion (rows = truth, columns = prediction):") == 4
     assert run.stdout.count("Status misses:") == 2
-    _, dev_baseline, heldout_baseline = run.stdout.split(
-        "=== Naive baseline: last-message direction ==="
-    )
-    assert "STATUS ACCURACY: 19/40 = 47.5%" in dev_baseline
-    assert "STATUS ACCURACY: 37/60 = 61.7%" in heldout_baseline
+    assert [
+        line for line in run.stdout.splitlines() if line.startswith("STATUS ACCURACY:")
+    ] == [
+        "STATUS ACCURACY: 40/40 = 100.0%",
+        "STATUS ACCURACY: 19/40 = 47.5%",
+        "STATUS ACCURACY: 60/60 = 100.0%",
+        "STATUS ACCURACY: 37/60 = 61.7%",
+    ]
