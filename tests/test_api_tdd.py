@@ -869,6 +869,10 @@ def test_regenerated_referral_can_retry_approval_after_recipient_case_changes(
         assert retried.json() == approved.json()
         assert retried.json()["to_email"] == updated_email
         assert repository.list_simulated_sends() == (send,)
+        monkeypatch.delitem(app.dependency_overrides, get_assessment_source)
+        intro = client.get(f"/api/threads/intro:{referral.thread_id}")
+        assert_status(intro, 200)
+        assert intro.json()["contact_email"] == send.to_email
 
 
 def test_referral_can_be_approved_before_a_later_send_when_rewinding(

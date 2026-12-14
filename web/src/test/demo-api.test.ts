@@ -145,6 +145,47 @@ it("keeps the referral and adds a separate awaiting-reply thread", async () => {
   });
 });
 
+it("preserves a referral send when a regenerated draft is approved again", async () => {
+  const path = "/api/threads/sample-4";
+  const draftPath = path + "/draft";
+  const introPath = "/api/threads/intro:sample-4";
+  const thread = (await demoRequest(path)) as ThreadAssessment;
+  const contact = thread.extracted.referred_contact!;
+  const email = contact.email!;
+  const approve = (body: string) =>
+    demoRequest(draftPath, {
+      method: "PATCH",
+      body: JSON.stringify({ owner_id: "U01", state: "approved", body }),
+    });
+  const sent = await approveSample("sample-4");
+  const intro = await demoRequest(introPath);
+  expect(intro).toMatchObject({
+    contact_email: email,
+    evidence: [{ excerpt: expect.stringContaining(sent.body) }],
+  });
+  const sends = localStorage.getItem("terracotta-demo-sends");
+  try {
+    contact.email = email.toUpperCase();
+    const pending = await demoRequest(draftPath + "?owner_id=U01", {
+      method: "POST",
+    });
+    await expect(approve("Different copy")).rejects.toMatchObject({
+      status: 409,
+      message: "Draft already sent",
+    });
+    expect(await demoRequest(draftPath)).toEqual(pending);
+    expect(await demoRequest(introPath)).toEqual(intro);
+
+    const approved = await approve(sent.body);
+    expect(approved).toEqual({ ...sent, to_email: contact.email });
+    expect(await approve(sent.body)).toEqual(approved);
+    expect(localStorage.getItem("terracotta-demo-sends")).toBe(sends);
+    expect(await demoRequest(introPath)).toEqual(intro);
+  } finally {
+    contact.email = email;
+  }
+});
+
 it("rejects a referral draft when there is no recipient", async () => {
   const path = "/api/threads/sample-4";
   const thread = (await demoRequest(path)) as ThreadAssessment;
