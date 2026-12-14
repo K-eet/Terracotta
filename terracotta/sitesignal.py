@@ -7,6 +7,22 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 NonBlank = Annotated[str, StringConstraints(pattern=r"\S")]
+LEDGER_SCHEMA = (
+    """CREATE TABLE accounts (
+        id TEXT PRIMARY KEY NOT NULL,
+        company_number TEXT NOT NULL,
+        company_name TEXT NOT NULL,
+        rank INTEGER NOT NULL,
+        score REAL NOT NULL
+    )""",
+    """CREATE TABLE outreach_drafts (
+        id TEXT PRIMARY KEY NOT NULL,
+        account_id TEXT NOT NULL UNIQUE REFERENCES accounts(id),
+        status TEXT NOT NULL CHECK (status = 'draft'),
+        subject TEXT NOT NULL,
+        body TEXT NOT NULL
+    )""",
+)
 
 
 class HandoffRecord(BaseModel):
@@ -73,36 +89,19 @@ def import_handoff(source: Path, database: Path) -> int:
     with closing(connect(database)) as db, db:
         db.execute("PRAGMA foreign_keys = ON")
         db.execute("BEGIN IMMEDIATE")
-        schema_objects = set(
-            db.execute(
-                "SELECT type, name FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'"
+        schema = {
+            " ".join(sql.split())
+            for (sql,) in db.execute(
+                "SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'"
             )
-        )
-        if schema_objects and schema_objects != {
-            ("table", "accounts"),
-            ("table", "outreach_drafts"),
-        }:
+        }
+        if not schema:
+            for statement in LEDGER_SCHEMA:
+                db.execute(statement)
+        elif schema != {" ".join(sql.split()) for sql in LEDGER_SCHEMA}:
             raise ValueError(
                 "destination is not an empty SQLite database or a SiteSignal ledger"
             )
-        db.execute(
-            """CREATE TABLE IF NOT EXISTS accounts (
-                id TEXT PRIMARY KEY NOT NULL,
-                company_number TEXT NOT NULL,
-                company_name TEXT NOT NULL,
-                rank INTEGER NOT NULL,
-                score REAL NOT NULL
-            )"""
-        )
-        db.execute(
-            """CREATE TABLE IF NOT EXISTS outreach_drafts (
-                id TEXT PRIMARY KEY NOT NULL,
-                account_id TEXT NOT NULL UNIQUE REFERENCES accounts(id),
-                status TEXT NOT NULL CHECK (status = 'draft'),
-                subject TEXT NOT NULL,
-                body TEXT NOT NULL
-            )"""
-        )
         for account in handoff.accounts:
             inserted = db.execute(
                 """INSERT INTO accounts (id, company_number, company_name, rank, score)

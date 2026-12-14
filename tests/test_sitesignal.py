@@ -28,6 +28,40 @@ def test_import_refuses_existing_app_database(
     assert app_db.read_bytes() == before
 
 
+@pytest.mark.parametrize("via_symlink", [False, True])
+def test_import_refuses_foreign_database_with_matching_table_names(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], via_symlink: bool
+) -> None:
+    foreign_db = tmp_path / "foreign.sqlite3"
+    with closing(sqlite3.connect(foreign_db)) as db:
+        db.execute(
+            """CREATE TABLE accounts (
+                id TEXT PRIMARY KEY NOT NULL, company_number TEXT NOT NULL,
+                company_name TEXT NOT NULL, rank INTEGER NOT NULL, score REAL NOT NULL
+            )"""
+        )
+        db.execute(
+            """CREATE TABLE outreach_drafts (
+                id TEXT PRIMARY KEY NOT NULL, account_id TEXT NOT NULL,
+                status TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL
+            )"""
+        )
+    before = foreign_db.read_bytes()
+    destination = foreign_db
+    if via_symlink:
+        destination = tmp_path / "alias.sqlite3"
+        destination.symlink_to(foreign_db)
+
+    with pytest.raises(SystemExit) as raised:
+        main([str(FIXTURE), "--db", str(destination)])
+
+    assert raised.value.code == 1
+    assert (
+        "not an empty SQLite database or a SiteSignal ledger" in capsys.readouterr().err
+    )
+    assert foreign_db.read_bytes() == before
+
+
 def test_import_tracks_fixture_accounts_and_drafts_without_sending(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
