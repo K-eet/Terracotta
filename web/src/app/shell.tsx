@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { setTheme, TooltipProvider, useTheme } from "@devin/ds-kit";
+import { reloadPage } from "./browser-navigation";
 import DemoSummary, {
   DemoSummaryProvider,
   mailboxSourceLabels,
@@ -141,7 +142,7 @@ function Workspace({ children }: { children: ReactNode }) {
                 localStorage.removeItem("terracotta-demo-drafts");
                 localStorage.removeItem("terracotta-demo-rules");
                 localStorage.removeItem("terracotta-demo-sends");
-                window.location.reload();
+                reloadPage();
               }}
             >
               Reset demo

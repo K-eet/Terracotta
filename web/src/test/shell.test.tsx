@@ -3,9 +3,11 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setTheme } from "@devin/ds-kit";
 import type { ReactNode } from "react";
+import { reloadPage } from "../app/browser-navigation";
 import Shell from "../app/shell";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+vi.mock("../app/browser-navigation", () => ({ reloadPage: vi.fn() }));
 vi.mock("../app/demo-summary", () => ({
   default: () => null,
   DemoSummaryProvider: ({ children }: { children: ReactNode }) => children,
@@ -66,4 +68,5 @@ it("clears simulated sends along with other demo state on reset", async () => {
   render(<Shell>Demo workspace</Shell>);
   await userEvent.click(screen.getByRole("button", { name: "Reset demo" }));
   for (const key of keys) expect(localStorage.getItem(key)).toBeNull();
+  expect(reloadPage).toHaveBeenCalledOnce();
 });
