@@ -5,15 +5,16 @@ AI follow-up agent for outreach teams. Reads outreach email, tracks the status o
 
 With Python 3.11+, uv and Node.js 22.12+ (LTS), run `make install` once, then `make dev`.
 Open [the local demo](http://127.0.0.1:3000) or
-[the OpenAPI schema](http://127.0.0.1:8000/openapi.json). The app reads the bundled synthetic
-dataset with no credentials. The workspace includes an owner queue, a searchable team
-pipeline, outreach overlaps, evidence-led draft approval, and editable timing rules.
+[the OpenAPI schema](http://127.0.0.1:8000/openapi.json). By default the app reads the
+bundled synthetic dataset with no credentials. The workspace includes an owner queue,
+a searchable team pipeline, outreach overlaps, evidence-led draft approval, and
+editable timing rules.
 Approving a draft simulates an outbound message: the thread becomes Awaiting reply
 and its follow-up is due after the configured working-day interval (7 by default).
 Confirmed meetings and declined threads retain their status and existing action.
 No real email is sent and no CRM is modified.
 
-The API and evaluator use the demo date and bank holidays from
+In synthetic mode the API and evaluator use the demo date and bank holidays from
 `claret-outreach/team.json`. Set `TERRACOTTA_AS_OF=YYYY-MM-DD` to override the
 API date, and use `PUT /api/rules` to save a different bank-holiday calendar.
 After rewinding, a draft created later cannot be approved; use **Regenerate draft**
@@ -41,7 +42,8 @@ live API. For a production build the flag must be set at build time.
 Run `make test` for the contract tests and workstream specs. See
 [Architecture](ARCHITECTURE.md) for API contracts and parallel ownership, and
 [Mailbox Connectors](docs/MAILBOX_CONNECTORS.md) for optional read-only
-Microsoft Graph and Gmail setup.
+Outlook (Microsoft Graph) and Gmail setup. Neither connector has been run
+against a real mailbox; automated tests use mocked provider responses.
 
 ## Status evaluation
 
