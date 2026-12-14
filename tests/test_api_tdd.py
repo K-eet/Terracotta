@@ -1024,6 +1024,11 @@ def test_approval_simulates_send_and_reassesses_with_current_rules(
             client.patch(draft_path, json={**params, "state": "dismissed"}), 200
         )
         assert client.get(path).json()["status"] == "live"
+        assert_status(
+            client.patch(draft_path, json={**params, "state": "approved"}), 409
+        )
+        assert client.get(draft_path, params=params).json()["state"] == "dismissed"
+        assert_status(client.post(draft_path, params=params), 200)
         approved = client.patch(
             draft_path,
             json={**params, "state": "approved", "body": "Approved copy"},

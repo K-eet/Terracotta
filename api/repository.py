@@ -13,6 +13,10 @@ class DraftAlreadySent(Exception):
     pass
 
 
+class DraftAlreadyDismissed(Exception):
+    pass
+
+
 class DraftFromFuture(Exception):
     pass
 
@@ -104,6 +108,10 @@ class SQLiteRepository:
                 return None
             stored = record.draft
             body = stored.body if review.body is None else review.body
+            if stored.state == "dismissed":
+                if review.state != "dismissed" or body != stored.body:
+                    raise DraftAlreadyDismissed()
+                return stored
             if stored.state == "approved":
                 if review.state != "approved" or body != stored.body:
                     raise DraftAlreadySent()

@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, HTTPException
 
 from api.repository import (
+    DraftAlreadyDismissed,
     DraftAlreadySent,
     DraftFromFuture,
     InvalidDraftApproval,
@@ -478,6 +479,8 @@ def review_draft(
         )
     except DraftAlreadySent:
         raise HTTPException(status_code=409, detail="Draft already sent") from None
+    except DraftAlreadyDismissed:
+        raise HTTPException(status_code=409, detail="Draft already dismissed") from None
     except DraftFromFuture:
         raise HTTPException(
             status_code=409, detail="Draft was created after the current as-of date"

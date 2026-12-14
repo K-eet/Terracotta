@@ -37,6 +37,27 @@ async function approveSample(id = "sample-1", ownerId = "U01") {
   }) as Promise<Draft>;
 }
 
+it("keeps a dismissed sample draft read-only without simulating a send", async () => {
+  const threadPath = "/api/threads/sample-1";
+  const draftPath = threadPath + "/draft";
+  const originalThread = await demoRequest(threadPath);
+  await demoRequest(draftPath + "?owner_id=U01", { method: "POST" });
+  const review = (state: Draft["state"], body?: string) =>
+    demoRequest(draftPath, {
+      method: "PATCH",
+      body: JSON.stringify({ owner_id: "U01", state, body }),
+    });
+  const dismissed = await review("dismissed");
+  expect(await review("dismissed")).toEqual(dismissed);
+  await expect(review("approved")).rejects.toMatchObject({ status: 409 });
+  await expect(review("pending")).rejects.toMatchObject({ status: 409 });
+  await expect(review("dismissed", "Edited")).rejects.toMatchObject({
+    status: 409,
+  });
+  expect(await demoRequest(draftPath)).toEqual(dismissed);
+  expect(await demoRequest(threadPath)).toEqual(originalThread);
+});
+
 it("simulates approval, persists the outbound evidence, and removes it from today's queue", async () => {
   expect((await approveSample()).state).toBe("approved");
   const thread = (await demoRequest(
