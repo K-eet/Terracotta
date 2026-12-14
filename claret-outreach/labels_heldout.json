@@ -1,0 +1,425 @@
+{
+  "today": "2026-12-13",
+  "labels": [
+    {
+      "thread_id": "AAQkAGI2J_kIpEZh0BUZ3NK-P8NaQN-wXpIVof2C--_6M6iFlyI2wM-P-RISpe_V=",
+      "owner_id": "U01",
+      "status": "awaiting_reply",
+      "rationale": "Eleanor's Duneum opening email has no reply.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI24hwIdVtT0oDA1mPo3PFy_lepjQVBO_ossmyCGNTSKIOtQBXuU7dDcZOa=",
+      "owner_id": "U01",
+      "status": "awaiting_reply",
+      "rationale": "Eleanor's Junum follow-up went unanswered.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2ceMLaZxza_P2E-qc3azcEn7aVLt0wD1MZP6wVR49tQOo5G97RZDDRVe4=",
+      "owner_id": "U01",
+      "status": "not_now",
+      "rationale": "Rosa parked financing until Q1; Eleanor acknowledged the deferral.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2xynqxV9TbGukdsnR4dDFgTm0v-Uc6FFBx1Zhf6BPbg8XaS-10_h9hFII=",
+      "owner_id": "U02",
+      "status": "awaiting_reply",
+      "rationale": "Hugo has not replied to Marcus's Ravel Health introduction.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2So01ra5xnBuhicRR-vCHCqEPj4M2_tvrlQNmZ6qBkeUGRsYN5nfl_zQg=",
+      "owner_id": "U02",
+      "status": "not_now",
+      "rationale": "Arjun says they need nothing now and invites a check-in in a few months.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2I0mrYxIuKCqc1xZPT9Rieoj6aKEs2O-GR4Ly11y0vk_-M3ULHjfV3MS1=",
+      "owner_id": "U02",
+      "status": "awaiting_reply",
+      "rationale": "Sebastian did not answer the Nettly pitch or follow-up.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2kelPPF_WEom1N3_yF8azVBNVQjOQTMSJrDQqpKkRyn8hyTRKTunqWupE=",
+      "owner_id": "U02",
+      "status": "not_now",
+      "rationale": "Leila asks to talk after the Series B in February; Marcus agrees to check back.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2DdQEgUodbWaHMdsbAQFnOSm3ftJr3YEj7vVuq7ryC_8JyyARVbE59hLn=",
+      "owner_id": "U02",
+      "status": "referred",
+      "rationale": "Hanna copies COO Amara Moreau, who handles financing.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2dUBgVzQqEdU8yhpaTmWHJpjxgCnWbQbjIky4Z3xi1qugReX5x6fvOX-x=",
+      "owner_id": "U02",
+      "status": "referred",
+      "rationale": "Amara directs Marcus to VP Finance Anna Haddad.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2RuMXI1HZkkLD1qINLqgK5sX45L_ELPE7ZY529w2IetNDDZm_EDdjLw-W=",
+      "owner_id": "U02",
+      "status": "live",
+      "rationale": "Anna asks about closing time and investor approval.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2PGa2JRLYGXcZN-ILABLdLLVNVDrmGEAo1TRUh1gGWRjPeDW0N7OcpXLB=",
+      "owner_id": "U03",
+      "status": "awaiting_reply",
+      "rationale": "Ingrid has received only Sofia's opening email.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2xYA7nR0eaoLlv5ZCZ52nL1XHhsrOBsnp5CMjz-8_OwJT74NEW0RMz6zd=",
+      "owner_id": "U03",
+      "status": "awaiting_reply",
+      "rationale": "Kofi has not answered Sofia's introduction or follow-up.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2foj0N214kPY9CwdBHg_mKeJJAii-YPRsUs_fqX9p8EKIuuEuQ9mLyQ5Z=",
+      "owner_id": "U03",
+      "status": "live",
+      "rationale": "Nils's substantive covenant question supersedes the older travel auto-reply.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2bJgOKgA38WO-6_9WUZ5WVw1TFyHQItMNl4eedfcYbg3-Xj-teHXtGBIg=",
+      "owner_id": "U03",
+      "status": "awaiting_reply",
+      "rationale": "Theo has not responded to either of Sofia's Larkra emails.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI28J8E35QHON4o81X5eAidH5NauKiXf4gEyh26tjObl2r1Xw8w63EUMH7a=",
+      "owner_id": "U03",
+      "status": "live",
+      "rationale": "Sebastian is open to debt and asks about covenants.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2FGOH8Z23f7XSBoQdH7ebPPXONzxdDwggKwEIQJ2aD9m7deuvLcelrOL-=",
+      "owner_id": "U03",
+      "status": "not_now",
+      "rationale": "Tariq asks to revisit in Q1 after the Series B; Sofia agrees.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2W2ZPwrQTLx71fI6HlO83CtWxUsoDsCxEnHqTSLdunr_XguiwRyZ-edke=",
+      "owner_id": "U03",
+      "status": "referred",
+      "rationale": "Sanne routes Sofia to CFO Noor Varga; Sofia acknowledges the referral.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2QrDBZVngyVwe75BGRvJymDtZDSTspFnJgPxWbcDUNYKdpQkScah2YPMU=",
+      "owner_id": "U04",
+      "status": "awaiting_reply",
+      "rationale": "Tom's opening email to Ben at Duneex Sec is the only message.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2N8gDt8A8T78o5EsmawpurhmA8rnbzKgce2mlaesYvR4VMesSBvS9jQf4=",
+      "owner_id": "U04",
+      "status": "awaiting_reply",
+      "rationale": "Tom's first Gildly email to Chiara has no reply.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI29IBT_aqPtGADV4MBJhfCsaWtmCTWsRmlzxldyJGPgL3h7QbXosXh5mlV=",
+      "owner_id": "U04",
+      "status": "bounced_ooo",
+      "rationale": "Arjun's Jaspa Flow reply is an automated annual-leave notice until 30 December.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2O6Epo_QOUJFbh0tymJ51IVCCef3WjTFhfBOie-7pDMWX_P-oweelcHc7=",
+      "owner_id": "U04",
+      "status": "awaiting_reply",
+      "rationale": "Simone promised to suggest times, but Tom's subsequent answer and bump are unanswered.",
+      "ambiguous": true
+    },
+    {
+      "thread_id": "AAQkAGI279XpY5nvcxsghK9Exew29qrhIVVP5JmjTpsAVkFdZPsEJBNxKSVhAV95=",
+      "owner_id": "U04",
+      "status": "referred",
+      "rationale": "Sanne identifies Ben Rossi, the new Head of Finance, as the right contact.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2QlD5lx-SRP-xljKg3NY96sGxfHZKuOJ6HwqDWH1_XS0BgWjYzr2hziPY=",
+      "owner_id": "U05",
+      "status": "awaiting_reply",
+      "rationale": "Priya's Flint Risk pitch to Kofi has no reply.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2342B2p9L5-3oS62q5vbtb22ZIDxtbtotReiCjP1oLU0ex1Umoz7QjyHJ=",
+      "owner_id": "U05",
+      "status": "awaiting_reply",
+      "rationale": "Priya's Falc pitch to Nikolai has no reply.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2vRyFT2TS9jq6fwiDqIJnY3Hg36xCiSkH_E4AeT0m-tSMNW32pbbl36ke=",
+      "owner_id": "U05",
+      "status": "awaiting_reply",
+      "rationale": "Beatriz promised times after speaking to the CFO, but Priya's two later messages have no reply.",
+      "ambiguous": true
+    },
+    {
+      "thread_id": "AAQkAGI2NXOlnmgvDNxJhi72COed6X_xNDNyjngdDkcXwX6ndf6Kd0fDFXjm1BjW=",
+      "owner_id": "U05",
+      "status": "live",
+      "rationale": "Mei proposes Friday at 9:00, but no one agrees to the slot or sends an invite.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2-sE0g8d0PoB0a9ied7BNf6P1uGTZciKLoNWRTe0Fu4LnvOP48g1tZ7ry=",
+      "owner_id": "U05",
+      "status": "live",
+      "rationale": "Freya requests a sample term sheet after discussing pricing.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI227PJL-2Uj6aal4f2UkI9GCMtC9cU7UVaYHBmbcaig0NXCwiLP8nOfr8a=",
+      "owner_id": "U05",
+      "status": "awaiting_reply",
+      "rationale": "Hanna asked about pricing, but Priya's reply and offer to model it are the latest message.",
+      "ambiguous": true
+    },
+    {
+      "thread_id": "AAQkAGI2saeRjiPwJyqjusWHBP2XNg_uUZf42srTexD2cw9LfUvPJYEuPio_yqC5=",
+      "owner_id": "U05",
+      "status": "live",
+      "rationale": "Gabriel says he will discuss with the CFO and suggest times next week, not defer financing.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2TZPTUE04aAVSzF_-tM3txbSGSB41mV6L7GxTRk62leZbuWkh0Snd7EhZ=",
+      "owner_id": "U06",
+      "status": "awaiting_reply",
+      "rationale": "Lukas's introductory email to Callum at Gral is the only message.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2qMqdu9A9-dYq_sZEvDN19nZsoG8O7PRVmzilCMNce6Z3nfAY8xkZsqgf=",
+      "owner_id": "U06",
+      "status": "awaiting_reply",
+      "rationale": "Nils has not replied to Lukas's introduction.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2KZOfr9dighRCVdjl49naLBDj0__Gzlek7f0fEBsjOUKrN47-0vy4cwXO=",
+      "owner_id": "U06",
+      "status": "meeting_booked",
+      "rationale": "Lukas confirms Elif's Monday 15:00 slot and sends a calendar request.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2u0n0fDP9qGlCuGJADLNMXPDu9P5EImlvIsYp6vsCOV0ciYY3UFN2zLU4=",
+      "owner_id": "U06",
+      "status": "not_now",
+      "rationale": "Anna says they need nothing now and invites outreach in a few months.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2CijqURcQoaeuj6nCdBpfD8OeojB1FeoxQKT8dxYbaWCq1p506_juFt2s=",
+      "owner_id": "U06",
+      "status": "declined",
+      "rationale": "Margot says external financing is not needed and explicitly declines.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2Y5FxPOiMa8fDJ34xAqC0m4mZGvgivAHatGBQzBudStQvZatXWl-zkNMK=",
+      "owner_id": "U06",
+      "status": "live",
+      "rationale": "Beatriz asks what is needed for an indicative offer after Lukas answers her first question.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI23z70A6ONbRA9bYr1k6rJAgfc5XkwuWNcdmnLAJwgrFb6SzFa380kyApj=",
+      "owner_id": "U06",
+      "status": "live",
+      "rationale": "Kofi is open to debt and asks whether drawdown comes in tranches.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2A1LNVp_ECN2qkH0Qf2_8SKXa_9QvTlWs7MU6-6DzO-THcFoerxZ43sjB=",
+      "owner_id": "U06",
+      "status": "bounced_ooo",
+      "rationale": "Simone's only reply is a travel auto-reply with a 13 January return.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI24ZqIRqBXoEj7Gt_07DBeYylcd2WkBTHMjl0vpsLWLLBCPaXZSBuPChvi=",
+      "owner_id": "U06",
+      "status": "bounced_ooo",
+      "rationale": "Esme's automated absence notice gives an urgent cover contact, not a financing referral.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2qyoUFflbXRCn0YDh_paHIek_OBsD4aWWoAiXUVU-gjFMKSMPjCOGvol8=",
+      "owner_id": "U07",
+      "status": "awaiting_reply",
+      "rationale": "Chloe's introductory message to Dalia is the only message.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI20BHB4qfXRfhdtnWmKlE4w9hSO1o5ZwI7Py83TfLE_EedrX1jF1V0iR5k=",
+      "owner_id": "U07",
+      "status": "awaiting_reply",
+      "rationale": "Chloe's introductory message to Clara is the only message.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2kMoGMAcAO2v2z76GPxNt4a6YiT2KZV-VtSijnXEbAlhOMxY4LFWpsNrl=",
+      "owner_id": "U07",
+      "status": "declined",
+      "rationale": "Omar says the board is staying equity-only and rejects venture debt.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2gzbnKonuf9kTofGht9Hv_5O-Q4YQJM5Ktrssk0DjGDuwNIUVGDoHRS-a=",
+      "owner_id": "U07",
+      "status": "not_now",
+      "rationale": "Julien asks to reconnect after the next round.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2zHGQvhdfj1myNN2SNVA7vQFluSXyz3WDco38eYa72uq00D39cZN5I3ck=",
+      "owner_id": "U07",
+      "status": "not_now",
+      "rationale": "Eva says they may consider debt after Series C; Chloe acknowledges the timing.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2TUoSev5r-H9tbLgVvHAloUzORnwBGHYX-OJqaMenEHx3Ao0epRqbWsnh=",
+      "owner_id": "U07",
+      "status": "declined",
+      "rationale": "Emeka rules out the offer and asks to be removed from the list.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2q1BW__00f9jUiNN55rI2yRPaKckfPD7VxIckyhY89S2IuXIdpeFhv3k-=",
+      "owner_id": "U08",
+      "status": "awaiting_reply",
+      "rationale": "Daniel's new outreach to Emeka mentions Diego, but this thread has no inbound reply.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2wUKw1LaFWay2weUen7Ru6PMNfLMJp3o375Ie4R6VHWyKhrwGJY2v8S4G=",
+      "owner_id": "U08",
+      "status": "referred",
+      "rationale": "Diego directs Daniel to CFO Emeka Fischer; Daniel acknowledges the handoff.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2slwl0h5WY-srbbTeaz_neDFk75xoB1bfz0xoL9whsze01A2YeUQ8JNNg=",
+      "owner_id": "U08",
+      "status": "meeting_booked",
+      "rationale": "Isla confirms Daniel's proposed 1 December 11:00 slot in email.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2jaOK2DXj8G-8ycz0vvqkjor7uRFe1bQU_fawOHKVb1uEmg_s5QzavSDv=",
+      "owner_id": "U08",
+      "status": "live",
+      "rationale": "Tobias asks what facility size would be available.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2yUAIs4q6uBnGYYQruNtH82fvW8P85wptFbUnRMXzpvnfmSDJA5HeC5r4=",
+      "owner_id": "U08",
+      "status": "bounced_ooo",
+      "rationale": "Mateo's only reply is an out-of-office notice through 31 December.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2zNBZv7fENWQcBX-bLlG3_YBknfwR-ed2Xddb9tTek_0v2Jt-fKQpNcLp=",
+      "owner_id": "U08",
+      "status": "awaiting_reply",
+      "rationale": "Harriet asked about closing time; Daniel answered, with no reply yet.",
+      "ambiguous": true
+    },
+    {
+      "thread_id": "AAQkAGI2enA5WZJc-a3j8krwRtT71HaOwQDp81-3LJWvfu0y4UBTu8kjA8xwGuLh=",
+      "owner_id": "U09",
+      "status": "awaiting_reply",
+      "rationale": "Hannah's opening email to Beatriz is the only message.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2dm7tSkOQQHncoDXoQB_2WkSCjc_OAYk15bFJ3aGJP4TKFUmxkTrHdLCh=",
+      "owner_id": "U09",
+      "status": "awaiting_reply",
+      "rationale": "Hannah's opening email to Nils is the only message.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2C-DNszaGC6zHqPmdvksYWz3Jn4aDmT5f6lshjwdg16NWrPv9OZ-g5LJg=",
+      "owner_id": "U09",
+      "status": "live",
+      "rationale": "Theo asks about time to close and investor sign-off.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2Z8TsFrr7s-NFpBcoYpr5P56zTzqVUt47ts9DyrJUwEhYKrrY0YDXwSFu=",
+      "owner_id": "U09",
+      "status": "live",
+      "rationale": "Adrien asks what facility size would be available.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2EHcLRfY2ZYnry5o8v0Ejwcp3XTgMrrBvjeYWr_Ogb5hDhehJDO9x9WUA=",
+      "owner_id": "U09",
+      "status": "meeting_booked",
+      "rationale": "Emeka accepts Hannah's proposed 9 December 14:30 slot in email.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2RHoN9QtzYGfGwPq5GDuzPN-XHrBGBTEeFyi9v5SSUNJb-D57cOo8U17F=",
+      "owner_id": "U09",
+      "status": "awaiting_reply",
+      "rationale": "Hannah followed up after Sebastian's OOO return date and has no further reply.",
+      "ambiguous": true
+    },
+    {
+      "thread_id": "AAQkAGI2c-JKPfPoDIh9n-dPtCjB8IVfR07EUGGY9VpAQQ7BztoENnNoPaKfgeL4=",
+      "owner_id": "U10",
+      "status": "awaiting_reply",
+      "rationale": "James's Tamrly Home pitch to Sanne has no reply.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI2pZCl4OL7BgjfoxmJn-4T-YYgBslGzzdI45CPPjFzDD_3KBbXsCLrPboP=",
+      "owner_id": "U10",
+      "status": "awaiting_reply",
+      "rationale": "Anna asked about pricing; James answered and offered a call, with no reply yet.",
+      "ambiguous": true
+    },
+    {
+      "thread_id": "AAQkAGI2sbqcMB51W0J-peU5-eHGylY2pTO9tadJ8dQYwgnriP6LPZOLjBAswM34=",
+      "owner_id": "U10",
+      "status": "bounced_ooo",
+      "rationale": "Kofi's only response is an out-of-office notice through 22 December.",
+      "ambiguous": false
+    },
+    {
+      "thread_id": "AAQkAGI26xMlaGEetYPNXO4ApNcHgaOhJkWkRPRATwiMEGVBzhjMHhewCSIXc1hx=",
+      "owner_id": "U10",
+      "status": "awaiting_reply",
+      "rationale": "Harriet asked about closing time; James answered and offered a call, with no reply yet.",
+      "ambiguous": true
+    }
+  ]
+}
