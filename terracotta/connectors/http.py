@@ -212,10 +212,12 @@ class ReadOnlyHttpClient:
         self, url: str, *, params: Mapping[str, str] | None = None
     ) -> dict[str, Any]:
         refreshed = False
+        force_refresh = False
         attempt = 0
 
         while True:
-            token = self._token_provider.get_token(force_refresh=refreshed)
+            token = self._token_provider.get_token(force_refresh=force_refresh)
+            force_refresh = False
             headers = {
                 "Authorization": f"Bearer {token}",
                 "Accept": "application/json",
@@ -232,6 +234,7 @@ class ReadOnlyHttpClient:
             if response.status_code == 401:
                 if not refreshed:
                     refreshed = True
+                    force_refresh = True
                     continue
                 raise TokenExpiredError("Mailbox API rejected refreshed access token")
 

@@ -187,6 +187,47 @@ def test_http_client_refreshes_once_on_401() -> None:
     assert seen_auth == ["Bearer tok-initial", "Bearer tok-refreshed"]
 
 
+def test_http_client_does_not_re_refresh_token_on_retry_after_401() -> None:
+    token_calls = 0
+    api_calls = 0
+    slept: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal token_calls, api_calls
+        if request.url.path == "/token":
+            token_calls += 1
+            return httpx.Response(
+                200,
+                json={"access_token": f"tok-{token_calls}", "expires_in": 3600},
+            )
+        api_calls += 1
+        if api_calls == 1:
+            return httpx.Response(401)
+        if api_calls == 2:
+            return httpx.Response(503)
+        assert request.headers["Authorization"] == "Bearer tok-1"
+        return httpx.Response(200, json={"ok": True})
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    tokens = OAuthTokenProvider(
+        token_url="https://auth.example.test/token",
+        client_id="cid",
+        refresh_token="rtok",
+        initial_token=AccessToken("tok-initial"),
+        client=client,
+    )
+    http = ReadOnlyHttpClient(
+        tokens,
+        client=client,
+        retry_policy=RetryPolicy(max_retries=2, base_delay_seconds=0.5),
+        sleep=slept.append,
+    )
+
+    assert http.get_json("https://api.example.test/messages") == {"ok": True}
+    assert token_calls == 1
+    assert slept == [0.5]
+
+
 def test_http_client_raises_token_expired_when_401_persists() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/token":
