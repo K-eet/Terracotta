@@ -18,9 +18,14 @@ GRAPH_READONLY_SCOPES: tuple[str, ...] = ("Mail.Read", "offline_access")
 _DEFAULT_ODATA_TYPE = "#microsoft.graph.message"
 
 
+def _to_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
 def _format_graph_utc(value: datetime) -> str:
-    utc = value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
-    return utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return _to_utc(value).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _normalize_recipient(raw: Any) -> dict[str, dict[str, str]] | None:
@@ -220,13 +225,14 @@ class GraphMailboxConnector:
         url: str | None = (
             f"{self._base_url}/{self._mailbox_path}/mailFolders/{well_known}/messages"
         )
+        since_utc = _to_utc(since) if since is not None else None
         initial_params: dict[str, str] = {
             "$top": str(self._page_size),
             "$orderby": "receivedDateTime desc",
         }
-        if since is not None:
+        if since_utc is not None:
             initial_params["$filter"] = (
-                f"receivedDateTime ge {_format_graph_utc(since)}"
+                f"receivedDateTime ge {_format_graph_utc(since_utc)}"
             )
         params: dict[str, str] | None = initial_params
 
@@ -251,6 +257,11 @@ class GraphMailboxConnector:
             for raw in raw_items:
                 parsed, skipped_item = _parse_graph_message(raw)
                 if parsed is not None:
+                    if (
+                        since_utc is not None
+                        and _to_utc(parsed.sentDateTime) < since_utc
+                    ):
+                        continue
                     if parsed.id not in seen_ids:
                         seen_ids.add(parsed.id)
                         messages.append(parsed)

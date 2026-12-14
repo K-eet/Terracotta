@@ -140,6 +140,38 @@ def test_graph_connector_paginates_next_link_and_applies_since_filter() -> None:
     assert requests_seen[1][0] == page2_url
 
 
+def test_graph_connector_excludes_delayed_mail_sent_before_since() -> None:
+    delayed = _graph_message(
+        "m-delayed",
+        "conv-old",
+        folder_id="folder-inbox",
+        sent_at="2026-11-30T23:00:00Z",
+        extra={"receivedDateTime": "2026-12-01T01:00:00Z"},
+    )
+    recent = _graph_message(
+        "m-recent",
+        "conv-new",
+        folder_id="folder-inbox",
+        sent_at="2026-12-01T01:00:00Z",
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if folder := _folder_response(request.url.path):
+            return folder
+        if request.url.path.endswith("/mailFolders/sentitems/messages"):
+            return httpx.Response(200, json={"value": []})
+        return httpx.Response(200, json={"value": [delayed, recent]})
+
+    http = ReadOnlyHttpClient(
+        StaticTokenProvider("tok-1"),
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    result = GraphMailboxConnector(ACCOUNT, http).fetch_mailbox(
+        since=datetime(2026, 12, 1, 0, 0, tzinfo=UTC)
+    )
+    assert [m.id for m in result.mailbox.value] == ["m-recent"]
+
+
 def test_graph_connector_detects_pagination_loop() -> None:
     loop_url = f"{GRAPH_BASE_URL}/me/messages?$skiptoken=same"
 
