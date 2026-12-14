@@ -379,11 +379,7 @@ def get_rules(repository: RepositoryDep) -> Rules:
 
 @app.put("/api/rules")
 def put_rules(update: RulesUpdate, repository: RepositoryDep) -> Rules:
-    rules = repository.get_rules().model_copy(
-        update=update.model_dump(exclude_unset=True)
-    )
-    repository.save_rules(rules)
-    return rules
+    return repository.update_rules(update)
 
 
 @app.get("/api/threads/{thread_id}/draft")

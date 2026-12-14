@@ -1,8 +1,11 @@
 from collections.abc import Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from sqlite3 import connect
+from threading import Barrier
+from typing import cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -436,6 +439,36 @@ def test_owner_list_comes_from_team_export(
     assert {row["user_id"] for row in response.json()} == {
         user.user_id for user in dataset.team.users
     }
+
+
+def test_concurrent_rule_updates_preserve_disjoint_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository = SQLiteRepository(tmp_path / "rules.sqlite3")
+    read = repository.get_rules
+    read_barrier = Barrier(2)
+    start_barrier = Barrier(2)
+
+    def synchronize_separate_reads() -> Rules:
+        rules = read()
+        read_barrier.wait(timeout=5)
+        return rules
+
+    monkeypatch.setattr(repository, "get_rules", synchronize_separate_reads)
+    monkeypatch.setitem(app.dependency_overrides, get_repository, lambda: repository)
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=2) as workers:
+
+        def put(update: dict[str, object]) -> Response:
+            start_barrier.wait(timeout=5)
+            return cast(Response, client.put("/api/rules", json=update))
+
+        interval = workers.submit(put, {"reply_working_days": 5})
+        calendar = workers.submit(put, {"bank_holidays": ["2026-12-21"]})
+        assert_status(interval.result(), 200)
+        assert_status(calendar.result(), 200)
+    rules = read()
+    assert rules.reply_working_days == 5
+    assert rules.bank_holidays == (date(2026, 12, 21),)
 
 
 def test_rules_are_editable_persisted_and_used(
