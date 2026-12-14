@@ -62,6 +62,8 @@ def _reschedule_timelines(dataset: Dataset) -> Iterator[Timeline]:
         GraphTime(dateTime=datetime(2026, 12, day, 10, tzinfo=UTC), timeZone="UTC")
         for day in (12, 18)
     )
+    invite = ("sentitems", "Invite", "meetingRequest", old)
+    timelines: dict[str, list[tuple[str, str, str | None, GraphTime | None]]] = {}
     for key, reply, confirmation, accepted in (
         (
             "reschedule-accept-old",
@@ -82,12 +84,22 @@ def _reschedule_timelines(dataset: Dataset) -> Iterator[Timeline]:
             old,
         ),
     ):
-        events = [
-            ("sentitems", "Invite", "meetingRequest", old),
+        timelines[key] = [
+            invite,
             ("inbox", reply, None, None),
             ("sentitems", confirmation, None, None),
             ("inbox", "Accepted", "meetingAccepted", accepted),
         ]
+    timelines["reschedule-prospect-conflicting-recap"] = [
+        invite,
+        (
+            "inbox",
+            "Confirmed for Tuesday 12 December at 10:00. Can we reschedule?",
+            None,
+            None,
+        ),
+    ]
+    for key, events in timelines.items():
         yield Timeline(
             key,
             box,

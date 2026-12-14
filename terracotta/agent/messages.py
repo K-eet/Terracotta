@@ -309,7 +309,9 @@ class Intent:
     has_separate_question: bool = False
 
 
-def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
+def _confirmed_meeting_intent(
+    text: str, sent: date, *, outbound: bool
+) -> Intent | None:
     slot = _confirmed_meeting_time(text, sent)
     if slot is None:
         return None
@@ -318,14 +320,16 @@ def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
         return Intent(
             "live",
             meeting_date_conflict=True,
-            reschedules_meeting=reschedules,
+            reschedules_meeting=reschedules
+            if outbound
+            else bool(_RESCHEDULE.search(text)),
             has_separate_question=_has_separate_question(text, sent),
         )
     return Intent(
         "booked",
         Extracted(meeting=meeting),
         confident=True,
-        reschedules_meeting=reschedules,
+        reschedules_meeting=outbound and reschedules,
     )
 
 
@@ -348,7 +352,7 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
     if message.meetingMessageType:
         return None
     if outbound:
-        return _confirmed_meeting_intent(text, sent)
+        return _confirmed_meeting_intent(text, sent, outbound=True)
     if is_delivery_failure(message, text):
         return Intent("bounce", confident=True)
     if _OOO.search(message.subject) or _OOO.search(text):
@@ -378,7 +382,7 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
             Extracted(revisit_date=_revisit_date(text, sent)),
             confident=True,
         )
-    if confirmation := _confirmed_meeting_intent(text, sent):
+    if confirmation := _confirmed_meeting_intent(text, sent, outbound=False):
         return confirmation
     return Intent(
         "live",
