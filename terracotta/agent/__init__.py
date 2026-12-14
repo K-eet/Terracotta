@@ -59,8 +59,8 @@ def assess(
                 )
     sends_by_thread: dict[str, list[_SimulatedMessage]] = defaultdict(list)
     for index, send in enumerate(simulated_sends):
-        if send.sent_at.date() <= as_of:
-            sends_by_thread[send.thread_id].append(_SimulatedMessage(send, index))
+        if send.sent_at.date() <= as_of and (send.kind != "new_intro" or send.to_email):
+            sends_by_thread[send.conversation_id].append(_SimulatedMessage(send, index))
 
     results = []
     for thread_id, messages in sorted(threads.items()):
@@ -94,21 +94,50 @@ def assess(
         status, action = _next_action(
             state, as_of, rules, _reactivation(state, signals, domain, company)
         )
-        results.append(
-            ThreadAssessment(
-                thread_id=thread_id,
-                owner_id=messages[0].owner_id,
-                company_id=company.company_id if company else None,
-                company_name=company.name if company else None,
-                company_domain=company.domain if company else domain,
-                contact_email=contact,
-                status=status,
-                next_action=action,
-                evidence=state.evidence,
-                extracted=state.intent.extracted,
-                confidence="high" if state.intent.confident else "low",
-            )
+        original = ThreadAssessment(
+            thread_id=thread_id,
+            owner_id=messages[0].owner_id,
+            company_id=company.company_id if company else None,
+            company_name=company.name if company else None,
+            company_domain=company.domain if company else domain,
+            contact_email=contact,
+            status=status,
+            next_action=action,
+            evidence=state.evidence,
+            extracted=state.intent.extracted,
+            confidence="high" if state.intent.confident else "low",
         )
+        results.append(original)
+        intro_id = f"intro:{thread_id}"
+        intro_sends = sorted(
+            (
+                item
+                for item in sends_by_thread.get(intro_id, ())
+                if item.send.owner_id == original.owner_id
+            ),
+            key=lambda item: item.sent_at,
+        )
+        introduction = next(
+            (item.send for item in intro_sends if item.send.kind == "new_intro"), None
+        )
+        if introduction:
+            intro_state = _ThreadState()
+            for item in intro_sends:
+                intro_state.consume_simulated(item)
+            status, action = _next_action(intro_state, as_of, rules, None)
+            results.append(
+                ThreadAssessment(
+                    thread_id=intro_id,
+                    owner_id=original.owner_id,
+                    company_id=original.company_id,
+                    company_name=original.company_name,
+                    company_domain=original.company_domain,
+                    contact_email=introduction.to_email,
+                    status=status,
+                    next_action=action,
+                    evidence=intro_state.evidence,
+                )
+            )
     return results
 
 

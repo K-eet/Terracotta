@@ -19,6 +19,8 @@ export type Draft = {
   "subject": string;
   "body": string;
   "state": "pending" | "approved" | "dismissed";
+  "kind": "reply" | "new_intro" | "note";
+  "to_email": string | null;
 };
 
 export type DraftReview = {

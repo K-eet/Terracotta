@@ -70,3 +70,37 @@ it("uses the current rules and skips bank holidays for simulated follow-ups", as
   )) as ThreadAssessment;
   expect(thread.next_action.due_date).toBe("2026-12-29");
 });
+
+it("keeps a parked thread unchanged when its draft is approved", async () => {
+  const path = "/api/threads/sample-6";
+  const before = await demoRequest(path);
+  expect((await approveSample("sample-6", "U03")).state).toBe("approved");
+  expect(await demoRequest(path)).toEqual(before);
+});
+
+it.each(["", " \n\t"])("rejects an empty review body (%j)", async (body) => {
+  const path = "/api/threads/sample-1/draft";
+  const pending = await demoRequest(path + "?owner_id=U01", { method: "POST" });
+  await expect(
+    demoRequest(path, {
+      method: "PATCH",
+      body: JSON.stringify({ owner_id: "U01", state: "approved", body }),
+    }),
+  ).rejects.toMatchObject({ status: 422 });
+  expect(await demoRequest(path)).toEqual(pending);
+});
+
+it("keeps the referral and adds a separate awaiting-reply thread", async () => {
+  const path = "/api/threads/sample-4";
+  const before = await demoRequest(path);
+  expect(await approveSample("sample-4")).toMatchObject({
+    state: "approved",
+    subject: expect.not.stringMatching(/^re:/i),
+  });
+  expect(await demoRequest(path)).toEqual(before);
+  expect(await demoRequest("/api/threads/intro:sample-4")).toMatchObject({
+    status: "awaiting_reply",
+    contact_email: "alex@rooken.tech",
+    evidence: [{ excerpt: expect.stringContaining("Edited message") }],
+  });
+});

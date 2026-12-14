@@ -25,6 +25,7 @@ Action = Literal[
     "retry_after_return",
 ]
 DraftState = Literal["pending", "approved", "dismissed"]
+DraftKind = Literal["reply", "new_intro", "note"]
 
 
 class ResponseModel(BaseModel):
@@ -110,12 +111,21 @@ class Draft(ResponseModel):
     subject: str
     body: str
     state: DraftState = "pending"
+    kind: DraftKind = "reply"
+    to_email: str | None = None
 
 
 class DraftReview(BaseModel):
     owner_id: str
     state: DraftState
     body: str | None = None
+
+    @field_validator("body")
+    @classmethod
+    def reject_blank_body(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("Draft body must not be blank")
+        return value
 
 
 class SimulatedSend(ResponseModel):
@@ -124,6 +134,12 @@ class SimulatedSend(ResponseModel):
     subject: str
     body: str
     sent_at: AwareDatetime
+    kind: Literal["reply", "new_intro"] = "reply"
+    to_email: str | None = None
+
+    @property
+    def conversation_id(self) -> str:
+        return f"intro:{self.thread_id}" if self.kind == "new_intro" else self.thread_id
 
     @field_validator("sent_at")
     @classmethod

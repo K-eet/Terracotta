@@ -10,7 +10,12 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
 
-from api.repository import DraftAlreadySent, Repository, SQLiteRepository
+from api.repository import (
+    DraftAlreadySent,
+    InvalidDraftApproval,
+    Repository,
+    SQLiteRepository,
+)
 from terracotta.agent import assess
 from terracotta.contracts import (
     Conflict,
@@ -325,16 +330,25 @@ def create_draft(
 ) -> Draft:
     thread = _find_thread(thread_id, repository, assessments)
     owner = _require_owner(thread, owner_id)
-    context = context_source(thread)
+    sends = tuple(
+        (index, send)
+        for index, send in enumerate(repository.list_simulated_sends())
+        if (send.conversation_id, send.owner_id) == (thread_id, owner_id)
+    )
+    intro = next((send for _, send in sends if send.kind == "new_intro"), None)
+    context = (
+        ThreadContext(subject=intro.subject, messages=())
+        if intro
+        else context_source(thread)
+    )
     touches = tuple(
         ThreadMessage(
-            message_id=f"simulated:{thread_id}:{index}",
+            message_id=f"simulated:{send.thread_id}:{index}",
             direction="outbound",
             sent_at=send.sent_at,
             body=send.body,
         )
-        for index, send in enumerate(repository.list_simulated_sends())
-        if (send.thread_id, send.owner_id) == (thread_id, owner_id)
+        for index, send in sends
     )
     context = context.model_copy(
         update={
@@ -370,6 +384,8 @@ def review_draft(
         reviewed = repository.save_review(thread_id, review, sent_at)
     except DraftAlreadySent:
         raise HTTPException(status_code=409, detail="Draft already sent") from None
+    except InvalidDraftApproval as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
     if reviewed is None:
         raise HTTPException(status_code=404, detail="Draft not found")
     return reviewed

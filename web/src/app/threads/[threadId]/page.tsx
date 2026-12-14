@@ -92,7 +92,7 @@ function DraftEditor({
         body: JSON.stringify({
           owner_id: thread.owner_id,
           state,
-          body,
+          body: state === "dismissed" && !body.trim() ? undefined : body,
         } satisfies DraftReview),
       });
       setDraft(value);
@@ -106,6 +106,9 @@ function DraftEditor({
     }
   }
   const pending = !draft?.state || draft.state === "pending";
+  const isNote = draft?.kind === "note";
+  const isIntro = draft?.kind === "new_intro";
+  const missingRecipient = isIntro && !draft?.to_email;
   return (
     <section className="panel draft-panel">
       <div className="panel-heading">
@@ -113,8 +116,9 @@ function DraftEditor({
       </div>
       <div className="draft-content">
         <p className="draft-intro">
-          Approval records a simulated send, never a real email. Confirmed
-          meetings and declines keep their status.
+          {isNote
+            ? "Approval records your decision without sending an email."
+            : "Email approvals record a simulated send, never a real email."}
         </p>
         {loading ? (
           <Loading />
@@ -129,13 +133,18 @@ function DraftEditor({
         ) : draft ? (
           <>
             <div className="draft-envelope">
-              <span>To</span>
-              <strong>
-                {thread.extracted.referred_contact?.email ||
-                  (thread.next_action.action === "add_contact_and_start_thread"
-                    ? "Referred contact email not matched"
-                    : thread.contact_email || "Contact not matched")}
-              </strong>
+              {!isNote && (
+                <>
+                  <span>To</span>
+                  <strong>
+                    {isIntro
+                      ? draft.to_email || "Referred contact email not matched"
+                      : draft.to_email ||
+                        thread.contact_email ||
+                        "Contact not matched"}
+                  </strong>
+                </>
+              )}
               <span>Subject</span>
               <strong>{draft.subject}</strong>
             </div>
@@ -161,7 +170,9 @@ function DraftEditor({
                     ? "Unsaved changes"
                     : "Pending your review"
                 : draft.state === "approved"
-                  ? "Approved · simulated send"
+                  ? isNote
+                    ? "Approved · no email sent"
+                    : "Approved · simulated send"
                   : "Dismissed"}
             </div>
             {pending ? (
@@ -169,10 +180,14 @@ function DraftEditor({
                 <Button
                   variant="primary-accent"
                   className="primary-button"
-                  disabled={busy || !body.trim()}
+                  disabled={busy || !body.trim() || missingRecipient}
                   onClick={() => void review("approved")}
                 >
-                  {busy ? "Saving…" : "Approve & simulate send"}
+                  {busy
+                    ? "Saving…"
+                    : isNote
+                      ? "Approve without sending"
+                      : "Approve & simulate send"}
                 </Button>
                 <Button
                   variant="secondary"
@@ -192,8 +207,23 @@ function DraftEditor({
             ) : (
               <p className="decision-note">
                 {draft.state === "approved"
-                  ? "Simulated send recorded. No real email was sent."
+                  ? isNote
+                    ? "Approval recorded. No email was sent."
+                    : "Simulated send recorded. No real email was sent."
                   : "Dismissal recorded. No email was sent."}
+                {draft.state === "approved" && isIntro && (
+                  <>
+                    {" "}
+                    <Link
+                      href={
+                        "/threads/" +
+                        encodeURIComponent("intro:" + thread.thread_id)
+                      }
+                    >
+                      View new intro thread
+                    </Link>
+                  </>
+                )}
               </p>
             )}
           </>
@@ -368,8 +398,13 @@ export default function ThreadPage({
   const [threadId, setThreadId] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
-    void params.then((p) => {
-      if (active) setThreadId(p.threadId);
+    void params.then(({ threadId }) => {
+      if (!active) return;
+      try {
+        setThreadId(decodeURIComponent(threadId));
+      } catch {
+        setThreadId(threadId);
+      }
     });
     return () => {
       active = false;

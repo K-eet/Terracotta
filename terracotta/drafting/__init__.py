@@ -1,8 +1,15 @@
 import json
 from typing import Protocol
 
-from terracotta.contracts import Draft, ThreadAssessment, ThreadContext
+from terracotta.contracts import Draft, DraftKind, ThreadAssessment, ThreadContext
 from terracotta.dataset import TeamMember
+
+NOTE_ACTIONS = {
+    "park_until",
+    "close_and_suppress",
+    "fix_address",
+    "close_or_try_other_contact",
+}
 
 
 class DraftProvider(Protocol):
@@ -45,14 +52,8 @@ class FakeDraftProvider:
                 else ""
             )
             return f"Hi{name},\n\nI was directed to you as the contact for financing. Would a brief introduction be useful?\n\nBest,"
-        elif action in {
-            "close_and_suppress",
-            "fix_address",
-            "close_or_try_other_contact",
-        }:
+        elif action in NOTE_ACTIONS:
             return f"No outbound follow-up proposed. {thread.next_action.reason}"
-        elif action == "park_until":
-            message = "When we last spoke, the timing wasn't right. Is now a better time to reconnect?"
         elif action == "retry_after_return":
             message = "I hope your return went well. Would you have time for a short introductory call?"
         else:
@@ -95,9 +96,28 @@ def draft(
     signature = owner.signature.strip()
     if signature and not body.endswith(signature):
         body = f"{body}\n\n{signature}".lstrip()
-    subject = context.subject.strip() or "Following up"
-    if not subject.lower().startswith("re:"):
-        subject = f"Re: {subject}"
+    action = thread.next_action.action
+    kind: DraftKind
+    if action == "add_contact_and_start_thread":
+        kind = "new_intro"
+        referred = thread.extracted.referred_contact
+        to_email = referred.email if referred else None
+        subject = "Introduction: growth financing"
+    elif action in NOTE_ACTIONS:
+        kind = "note"
+        to_email = None
+        subject = "Review note"
+    else:
+        kind = "reply"
+        to_email = thread.contact_email
+        subject = context.subject.strip() or "Following up"
+        if not subject.lower().startswith("re:"):
+            subject = f"Re: {subject}"
     return Draft(
-        thread_id=thread.thread_id, owner_id=owner.user_id, subject=subject, body=body
+        thread_id=thread.thread_id,
+        owner_id=owner.user_id,
+        subject=subject,
+        body=body,
+        kind=kind,
+        to_email=to_email,
     )

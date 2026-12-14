@@ -11,6 +11,10 @@ class DraftAlreadySent(Exception):
     pass
 
 
+class InvalidDraftApproval(Exception):
+    pass
+
+
 class Repository(Protocol):
     def get_rules(self) -> Rules: ...
 
@@ -64,6 +68,11 @@ class SQLiteRepository:
             if stored is None:
                 return None
             body = stored.body if review.body is None else review.body
+            if review.state == "approved":
+                if not body.strip():
+                    raise InvalidDraftApproval("Draft body must not be blank")
+                if stored.kind == "new_intro" and not stored.to_email:
+                    raise InvalidDraftApproval("Referred contact email not matched")
             if stored.state == "approved":
                 if review.state != "approved" or body != stored.body:
                     raise DraftAlreadySent()
@@ -71,13 +80,15 @@ class SQLiteRepository:
             else:
                 draft = stored.model_copy(update={"body": body, "state": review.state})
                 self._write_draft(db, draft)
-            if draft.state == "approved":
+            if draft.state == "approved" and draft.kind != "note":
                 send = SimulatedSend(
                     thread_id=thread_id,
                     owner_id=draft.owner_id,
                     subject=draft.subject,
                     body=draft.body,
                     sent_at=sent_at,
+                    kind=draft.kind,
+                    to_email=draft.to_email,
                 )
                 db.execute(
                     "INSERT INTO simulated_sends (thread_id, owner_id, payload) "

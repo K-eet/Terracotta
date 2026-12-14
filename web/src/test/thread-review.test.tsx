@@ -29,6 +29,8 @@ const draft: Draft = {
   subject: "Following up",
   body: "Congratulations on the new round.",
   state: "pending",
+  kind: "reply",
+  to_email: null,
 };
 
 it.each(["approve", "dismiss"] as const)(
@@ -151,4 +153,69 @@ it("addresses referral introductions to the referred contact", async () => {
     await screen.findByRole("textbox", { name: /draft body/i }),
   ).toHaveValue(introduction.body);
   expect(screen.getByText("alex@rooken.tech")).toBeVisible();
+});
+
+it("records non-email approval without claiming a simulated send", async () => {
+  const nonEmail = makeThread({
+    ...thread,
+    status: "bounced_ooo",
+    next_action: { ...thread.next_action, action: "fix_address" },
+  });
+  let reviewed: Draft = { ...draft, kind: "note" };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/owners") return Response.json([]);
+      if (!url.includes("/draft")) return Response.json(nonEmail);
+      if (init?.method === "PATCH")
+        reviewed = { ...reviewed, state: "approved" };
+      return Response.json(reviewed);
+    }),
+  );
+  render(
+    <ThreadPage params={Promise.resolve({ threadId: thread.thread_id })} />,
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Approve without sending" }),
+  );
+  expect(await screen.findByText("Approved · no email sent")).toBeVisible();
+  expect(
+    screen.queryByText(/simulated send recorded/i),
+  ).not.toBeInTheDocument();
+});
+
+it("links to the new conversation after referral approval", async () => {
+  localStorage.clear();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) =>
+      Response.json(await demoRequest(url, init)),
+    ),
+  );
+  render(<ThreadPage params={Promise.resolve({ threadId: "sample-4" })} />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: /generate draft/i }),
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: /approve.*simulate/i }),
+  );
+  expect(
+    await screen.findByRole("link", { name: /view new intro thread/i }),
+  ).toHaveAttribute("href", "/threads/intro%3Asample-4");
+  expect(screen.getByText("Referred")).toBeVisible();
+});
+
+it("loads an encoded intro route without encoding it twice", async () => {
+  const fetchThread = vi.fn(async (url: string) => {
+    if (url === "/api/threads/intro%3Athread%3D")
+      return Response.json({ ...thread, thread_id: "intro:thread=" });
+    if (url === "/api/owners") return Response.json([]);
+    if (url.includes("/draft?")) return Response.json(null);
+    return Response.json({ detail: "Thread not found" }, { status: 404 });
+  });
+  vi.stubGlobal("fetch", fetchThread);
+  render(
+    <ThreadPage params={Promise.resolve({ threadId: "intro%3Athread%3D" })} />,
+  );
+  expect(await screen.findByText("Not now")).toBeVisible();
 });
