@@ -105,6 +105,41 @@ it("keeps the referral and adds a separate awaiting-reply thread", async () => {
   });
 });
 
+it("rejects a referral draft when there is no recipient", async () => {
+  const path = "/api/threads/sample-4";
+  const thread = (await demoRequest(path)) as ThreadAssessment;
+  const contact = thread.extracted.referred_contact!;
+  const email = contact.email;
+  try {
+    contact.email = null;
+    const pending = await demoRequest(path + "/draft?owner_id=U01", {
+      method: "POST",
+    });
+    expect(pending).toMatchObject({ kind: "new_intro", to_email: null });
+
+    await expect(
+      demoRequest(path + "/draft", {
+        method: "PATCH",
+        body: JSON.stringify({ owner_id: "U01", state: "approved" }),
+      }),
+    ).rejects.toMatchObject({
+      status: 422,
+      message: "Referred contact email not matched",
+    });
+    expect(await demoRequest(path + "/draft")).toEqual(pending);
+    expect(
+      JSON.parse(localStorage.getItem("terracotta-demo-sends") ?? "{}"),
+    ).toEqual({});
+    await expect(
+      demoRequest("/api/threads/intro:sample-4"),
+    ).rejects.toMatchObject({
+      status: 404,
+    });
+  } finally {
+    contact.email = email;
+  }
+});
+
 it.each([
   ["sample-1", "U01", "sample-1", "rhaddad@noviapay.com"],
   ["sample-4", "U01", "intro:sample-4", "alex@rooken.tech"],

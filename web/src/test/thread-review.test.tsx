@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import ThreadPage from "../app/threads/[threadId]/page";
-import type { Draft } from "../contracts.generated";
+import type { Draft, ThreadAssessment } from "../contracts.generated";
 import { makeThread } from "./fixtures";
 import { demoRequest } from "../app/demo-api";
 import { ApiError } from "../app/api-error";
@@ -156,34 +156,55 @@ it("addresses referral introductions to the referred contact", async () => {
   expect(screen.getByText("alex@rooken.tech")).toBeVisible();
 });
 
-it("records non-email approval without claiming a simulated send", async () => {
-  const nonEmail = makeThread({
-    ...thread,
-    status: "bounced_ooo",
-    next_action: { ...thread.next_action, action: "fix_address" },
-  });
-  let reviewed: Draft = { ...draft, kind: "note" };
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === "/api/owners") return Response.json([]);
-      if (!url.includes("/draft")) return Response.json(nonEmail);
-      if (init?.method === "PATCH")
-        reviewed = { ...reviewed, state: "approved" };
-      return Response.json(reviewed);
-    }),
-  );
-  render(
-    <ThreadPage params={Promise.resolve({ threadId: thread.thread_id })} />,
-  );
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Approve without sending" }),
-  );
-  expect(await screen.findByText("Approved · no email sent")).toBeVisible();
-  expect(
-    screen.queryByText(/simulated send recorded/i),
-  ).not.toBeInTheDocument();
-});
+it.each([
+  ["park_until", "not_now"],
+  ["close_and_suppress", "declined"],
+  ["fix_address", "bounced_ooo"],
+  ["close_or_try_other_contact", "awaiting_reply"],
+] as const)(
+  "approves a %s note without recording a simulated send",
+  async (action, status) => {
+    localStorage.clear();
+    const path = "/api/threads/sample-6";
+    const fixture = (await demoRequest(path)) as ThreadAssessment;
+    const original = {
+      status: fixture.status,
+      next_action: fixture.next_action,
+    };
+    try {
+      fixture.status = status;
+      fixture.next_action = { ...fixture.next_action, action };
+      const before = { ...fixture };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) =>
+          Response.json(await demoRequest(url, init)),
+        ),
+      );
+      render(
+        <ThreadPage
+          params={Promise.resolve({ threadId: fixture.thread_id })}
+        />,
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Generate draft" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Approve without sending" }),
+      );
+      expect(await screen.findByText("Approved · no email sent")).toBeVisible();
+      expect(
+        screen.queryByText(/simulated send recorded/i),
+      ).not.toBeInTheDocument();
+      expect(await demoRequest(path)).toEqual(before);
+      expect(
+        JSON.parse(localStorage.getItem("terracotta-demo-sends") ?? "{}"),
+      ).toEqual({});
+    } finally {
+      Object.assign(fixture, original);
+    }
+  },
+);
 
 it("links to the new conversation after referral approval", async () => {
   localStorage.clear();

@@ -470,6 +470,21 @@ def test_review_rejects_blank_draft_body(
     assert repo.list_simulated_sends() == ()
 
 
+@pytest.mark.parametrize("body", ["", " \n\t"])
+def test_saving_draft_edits_rejects_blank_body(
+    body: str, client: TestClient, dataset: Dataset
+) -> None:
+    owner = {"owner_id": dataset.team.users[0].user_id}
+    path = "/api/threads/today/draft"
+    draft = client.post(path, params=owner)
+    assert_status(draft, 200)
+
+    response = client.patch(path, json={**owner, "state": "pending", "body": body})
+    assert_status(response, 422)
+    assert response.json()["detail"][0]["loc"] == ["body", "body"]
+    assert client.get(path, params=owner).json() == draft.json()
+
+
 @pytest.mark.parametrize("saved_draft", ["fresh", "legacy", "stale_recipient"])
 def test_referral_approval_starts_new_thread(
     saved_draft: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
