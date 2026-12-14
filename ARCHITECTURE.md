@@ -8,24 +8,40 @@ email or write back to the CRM.
 
 ## Run locally
 
-Requires Python 3.11+, uv and Node.js 22.12+ (LTS). Run `make install` once to install the
-locked dependencies; then `make test`, `make lint` and `make dev` need no
-credentials. Open http://127.0.0.1:3000 (UI stubs) and
-http://127.0.0.1:8000/openapi.json (API contracts). The API validates all
-required exports before the web server starts. An
-unavailable or invalid export yields a 503 naming the file, not its contents.
-Use `TERRACOTTA_DB_PATH` to override the repo-local SQLite path. `make eval` invokes
-the agent, exports predictions to a temporary directory, and scores both label sets
-alongside a last-message-direction baseline.
+Use GNU Make, uv, Python (`>=3.11`) and Node.js with npm. For Node, use 22 LTS
+(22.12 or newer within 22) or 24 LTS; the package's exact engine range is
+`^22.12.0 || ^24.0.0 || >=26.0.0`. CI uses Python 3.11 and Node 22.
+The local checks for this guide used GNU Make 4.3, uv 0.13.15, Python 3.14.11
+and Node 24.22.3. These are example versions, not exact pins.
+
+From the parent directory of the checkout (adjust the directory name if needed):
+
+```sh
+cd Terracotta
+make install
+TERRACOTTA_MAILBOX_SOURCE=synthetic make dev
+```
+
+The first install downloads the locked dependencies; no mailbox credentials
+are needed. Run all Make targets from the repository root. Open the dashboard
+at http://127.0.0.1:3000 and API contracts at http://127.0.0.1:8000/openapi.json.
+Free up both local ports before launching. The launcher checks API readiness
+before starting the web app. An unavailable or invalid export yields a 503
+naming the file, not its contents. Use `TERRACOTTA_DB_PATH` to override the
+repo-local SQLite path.
+
+`make test` runs the Python and web suites. `make lint` runs formatting,
+lint and type checks. `make eval` exports predictions to a temporary directory
+and scores both label sets alongside a last-message-direction baseline.
 
 ## Parallel workstreams
 
 | Workstream | Owns | Interface | Tests |
 | --- | --- | --- | --- |
 | Agent | `terracotta/agent/` | `assess(dataset, as_of=..., rules=...)` produces one `ThreadAssessment` per mailbox and Graph conversation; `add_working_days(date, days, rules=...)` handles holiday dates | `tests/test_agent_tdd.py` |
-| API and local storage | `api/`, `supabase/` | FastAPI `/api` routes below; `Repository` persists rules and owner-scoped drafts. SQLite is the default; Supabase is a stub. Test overrides inject the assessment and draft sources to avoid gating this work on other implementations. | `tests/test_api_tdd.py`, `tests/test_repository.py` |
+| API and local storage | `api/`, `supabase/` | FastAPI `/api` routes below; `Repository` persists rules and owner-scoped drafts. SQLite is the default; Supabase is a stub. | `tests/test_api_tdd.py`, `tests/test_repository.py` |
 | Drafting | `terracotta/drafting/` | `draft(thread, context, owner, provider=...)` returns a pending `Draft`. API assembles `ThreadContext` (original subject, contact name and plain-text messages in chronological order with quoted history removed). Use the deterministic fake when the provider is omitted. | `tests/test_drafting_tdd.py` |
-| Web | `web/src/app/`, `web/src/test/` | Routes `/`, `/team`, `/conflicts`, `/threads/[threadId]`, and `/rules` for timing rules. Use the generated types and mock fetch until backend routes are implemented. | `web/src/test/dashboard.test.tsx`, `web/src/test/thread-review.test.tsx`, `web/src/test/rules.test.tsx` |
+| Web | `web/src/app/`, `web/src/test/` | Owner queue, team pipeline, conflicts, draft review, and timing rules. Uses generated API types; web tests can mock fetch. | `web/src/test/dashboard.test.tsx`, `web/src/test/thread-review.test.tsx`, `web/src/test/rules.test.tsx` |
 | Evaluation | `scripts/export_predictions.py` | `export_predictions(assessments, json_path=..., csv_path=...)`; both formats include status, due date and action for all 250 IDs. Never use labels as agent inputs. | `tests/test_eval_tdd.py` |
 | Connectors | `terracotta/connectors/` | Read-only `MailboxConnector` protocol for synthetic (default), Microsoft Graph (`conversationId`), and Gmail (`threadId`); see `docs/MAILBOX_CONNECTORS.md`. | `tests/test_connectors_base.py`, `tests/test_graph_connector.py`, `tests/test_gmail_connector.py`, `tests/test_connector_integration.py` |
 
@@ -33,8 +49,7 @@ Shared baseline: `terracotta/contracts.py`, `terracotta/dataset.py`,
 `scripts/generate_types.py`, `web/src/contracts.generated.ts` and
 `tests/test_contracts.py`. Coordinate changes to those files across
 workstreams; run `make types` after touching public Pydantic models. CI
-checks the generated file against Pydantic JSON Schema. Remove only the
-strict xfail/`it.fails` markers for the behavior you implement.
+checks the generated file against Pydantic JSON Schema.
 
 ## HTTP contracts
 
