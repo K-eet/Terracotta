@@ -455,8 +455,9 @@ def test_late_acceptance_does_not_reinstate_a_cancelled_meeting(
 
 
 @pytest.mark.parametrize("second_cancellation", [False, True])
+@pytest.mark.parametrize("rebooked_has_start", [True, False])
 def test_late_acceptance_does_not_replace_a_new_invite(
-    dataset: Dataset, second_cancellation: bool
+    dataset: Dataset, second_cancellation: bool, rebooked_has_start: bool
 ) -> None:
     data = dataset.model_copy(deep=True)
     box = data.mailbox.mailboxes[0]
@@ -518,6 +519,7 @@ def test_late_acceptance_does_not_replace_a_new_invite(
                 update={
                     "id": "rebooked",
                     "sentDateTime": sent + timedelta(minutes=len(messages) + 1),
+                    "startDateTime": first_start if rebooked_has_start else None,
                 }
             ),
             late.model_copy(
