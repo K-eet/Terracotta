@@ -10,6 +10,11 @@ from terracotta.connectors.base import (
     ThrottledError,
     TokenExpiredError,
 )
+from terracotta.connectors.graph import (
+    GRAPH_BASE_URL,
+    GRAPH_READONLY_SCOPES,
+    GraphMailboxConnector,
+)
 from terracotta.connectors.http import (
     AccessToken,
     OAuthTokenProvider,
@@ -23,6 +28,9 @@ __all__ = [
     "AccessToken",
     "ConfigurationError",
     "ConnectorError",
+    "GRAPH_BASE_URL",
+    "GRAPH_READONLY_SCOPES",
+    "GraphMailboxConnector",
     "MailboxAccount",
     "MailboxConnector",
     "MailboxSyncResult",

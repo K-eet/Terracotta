@@ -209,7 +209,11 @@ class ReadOnlyHttpClient:
         self._clock = clock
 
     def get_json(
-        self, url: str, *, params: Mapping[str, str] | None = None
+        self,
+        url: str,
+        *,
+        params: Mapping[str, str] | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> dict[str, Any]:
         refreshed = False
         force_refresh = False
@@ -218,12 +222,11 @@ class ReadOnlyHttpClient:
         while True:
             token = self._token_provider.get_token(force_refresh=force_refresh)
             force_refresh = False
-            headers = {
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/json",
-            }
+            request_headers = dict(headers) if headers else {}
+            request_headers["Authorization"] = f"Bearer {token}"
+            request_headers["Accept"] = "application/json"
             try:
-                response = self._send_get(url, params=params, headers=headers)
+                response = self._send_get(url, params=params, headers=request_headers)
             except httpx.HTTPError as error:
                 if attempt < self._retry_policy.max_retries:
                     self._sleep(self._backoff(attempt))
