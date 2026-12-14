@@ -102,7 +102,7 @@ def inspect_existing_ledger(database: Path) -> None:
     # A WAL reader can write the shared-memory index even in mode=ro.
     if header.startswith(b"SQLite format 3\x00") and 2 in header[18:20]:
         raise ValueError("destination uses WAL mode; choose a separate non-WAL ledger")
-    with closing(connect(f"{database.absolute().as_uri()}?mode=ro", uri=True)) as db:
+    with closing(connect(f"{database.as_uri()}?mode=ro", uri=True)) as db:
         has_ledger_schema(db)
 
 
@@ -112,6 +112,7 @@ def import_handoff(source: Path, database: Path) -> int:
         source.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_keys
     )
     handoff = Handoff.model_validate(payload)
+    database = database.absolute()
     inspect_existing_ledger(database)
     database.parent.mkdir(parents=True, exist_ok=True)
     added = 0

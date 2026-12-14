@@ -151,6 +151,19 @@ def test_import_tracks_fixture_accounts_and_drafts_without_sending(
     assert db_path.read_bytes() == before
 
 
+def test_import_treats_memory_sentinel_as_a_durable_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    main([str(FIXTURE.resolve()), "--db", ":memory:"])
+
+    assert "Imported 2 new account(s)" in capsys.readouterr().out
+    ledger = tmp_path / ":memory:"
+    assert ledger.is_file()
+    with closing(sqlite3.connect(ledger)) as db:
+        assert db.execute("SELECT count(*) FROM outreach_drafts").fetchone() == (2,)
+
+
 def test_later_import_preserves_existing_records(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
