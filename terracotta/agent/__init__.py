@@ -376,7 +376,6 @@ class _ThreadState:
                     return
                 if (
                     accepted_start is not None
-                    and self.intent.kind == "booked"
                     and (
                         current_start is None
                         or not _same_meeting_start(accepted_start, current_start)

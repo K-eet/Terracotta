@@ -591,6 +591,16 @@ def test_reply_after_cancellation(
         ]
     else:
         assert thread.status == "live"
+        late_acceptance = invite.model_copy(
+            update={
+                "id": "late-acceptance",
+                "meetingMessageType": "meetingAccepted",
+                "sentDateTime": sent + timedelta(minutes=3),
+            }
+        )
+        box.value.append(late_acceptance)
+        (after_acceptance,) = assess(data, as_of=sent.date(), rules=Rules())
+        assert after_acceptance == thread
 
 
 def test_dated_acceptance_can_replace_an_undated_booking_after_cancellation(
