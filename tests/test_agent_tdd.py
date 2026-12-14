@@ -698,7 +698,14 @@ def test_reply_after_cancellation(
             ("undated", "original", "different", "unrelated"),
             (False, True),
         )
-    ),
+    )
+    + [
+        ("outreach_only", False, time_passes, accepts, False)
+        for time_passes, accepts in product(
+            ("before_reply", "before_acceptance", "not_yet"),
+            ("original", "different", "unrelated"),
+        )
+    ],
 )
 def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     dataset: Dataset,
@@ -726,6 +733,9 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
             template.model_copy(
                 update={
                     "id": f"event-{len(box.value)}",
+                    "parentFolderId": (
+                        inbox if event_type == "meetingAccepted" else sent_items
+                    ),
                     "sentDateTime": sent + timedelta(minutes=len(box.value)),
                     "meetingMessageType": event_type,
                     "startDateTime": start,
@@ -733,7 +743,8 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
             )
         )
 
-    if history != "no_invite":
+    outreach_only = history == "outreach_only"
+    if history != "no_invite" and not outreach_only:
         calendar_event(
             "meetingRequest", None if history == "undated_invite" else original
         )
@@ -758,12 +769,18 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     box.value.append(
         template.model_copy(
             update={
-                "id": "prospect-reply",
-                "parentFolderId": inbox,
+                "id": "outreach" if outreach_only else "prospect-reply",
+                "parentFolderId": sent_items if outreach_only else inbox,
                 "sentDateTime": sent + timedelta(minutes=len(box.value)),
                 "meetingMessageType": None,
-                "subject": reply,
-                "body": template.body.model_copy(update={"content": reply}),
+                "subject": "Introduction" if outreach_only else reply,
+                "body": template.body.model_copy(
+                    update={
+                        "content": "Would you be open to a chat?"
+                        if outreach_only
+                        else reply
+                    }
+                ),
             }
         )
     )
@@ -786,7 +803,9 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     if time_passes == "before_acceptance":
         sent += timedelta(days=3)
     (before,) = assess(data, as_of=sent.date(), rules=Rules())
-    assert before.next_action.action == ("follow_up" if rep_replies else "reply")
+    assert before.next_action.action == (
+        "follow_up" if rep_replies or outreach_only else "reply"
+    )
 
     start = {
         "undated": None,
@@ -796,6 +815,12 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     }[accepts]
     calendar_event("meetingAccepted", start)
     (after,) = assess(data, as_of=sent.date(), rules=Rules())
+    if outreach_only:
+        assert start is not None
+        assert after.status == "meeting_booked"
+        assert after.extracted.meeting == start.dateTime
+        assert after.next_action.action == "update_crm_stage"
+        return
     pending_slot = {
         "invite": "original",
         "same_slot": "original",

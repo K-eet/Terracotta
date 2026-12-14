@@ -306,6 +306,7 @@ class _ThreadState:
     intent: Intent = field(default_factory=lambda: Intent("live"))
     changed_on: date = date.min
     unanswered: int = 0
+    has_live_prospect_reply: bool = False
     evidence: list[Evidence] = field(default_factory=list)
     calendar_booking: bool = False
     pending_invite: _PendingInvite | None = None
@@ -374,6 +375,7 @@ class _ThreadState:
         ):
             return False
         self.pending_invite = None
+        self.has_live_prospect_reply = False
         self.booking_cancelled = True
         self.cancelled_starts.append(start or current_start)
         return True
@@ -396,11 +398,7 @@ class _ThreadState:
     def _ignores_acceptance(
         self, start: datetime | None, pending: _PendingInvite | None
     ) -> bool:
-        if (
-            self.intent.kind == "live"
-            and not self.intent.meeting_date_conflict
-            and self.evidence
-        ):
+        if self.has_live_prospect_reply:
             return pending is None
         current_start = self._current_start()
         if start is None:
@@ -465,6 +463,10 @@ class _ThreadState:
             self.evidence.clear()
         self.booking_cancelled = False
         self.intent = intent
+        if intent.kind != "live":
+            self.has_live_prospect_reply = False
+        elif not item.outbound:
+            self.has_live_prospect_reply = not intent.meeting_date_conflict
         if intent.kind != "ooo":
             self.unanswered = 0
         return True
