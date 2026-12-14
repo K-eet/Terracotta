@@ -1,7 +1,7 @@
 import json
 from contextlib import closing
 from pathlib import Path
-from sqlite3 import Connection, connect
+from sqlite3 import SQLITE_READONLY_ROLLBACK, Connection, OperationalError, connect
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -102,8 +102,17 @@ def inspect_existing_ledger(database: Path) -> None:
     # A WAL reader can write the shared-memory index even in mode=ro.
     if header.startswith(b"SQLite format 3\x00") and 2 in header[18:20]:
         raise ValueError("destination uses WAL mode; choose a separate non-WAL ledger")
-    with closing(connect(f"{database.as_uri()}?mode=ro", uri=True)) as db:
-        has_ledger_schema(db)
+    try:
+        with closing(connect(f"{database.as_uri()}?mode=ro", uri=True)) as db:
+            has_ledger_schema(db)
+    except OperationalError as error:
+        if error.sqlite_errorcode != SQLITE_READONLY_ROLLBACK:
+            raise
+        raise ValueError(
+            "destination needs SQLite rollback recovery; only if this is a known "
+            "SiteSignal ledger, open it in writable SQLite, run PRAGMA integrity_check, "
+            "then retry. Otherwise, choose a separate ledger."
+        ) from error
 
 
 def import_handoff(source: Path, database: Path) -> int:

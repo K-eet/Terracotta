@@ -151,6 +151,51 @@ def test_import_tracks_fixture_accounts_and_drafts_without_sending(
     assert db_path.read_bytes() == before
 
 
+def test_interrupted_ledger_reports_recovery_instructions(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ledger = tmp_path / "ledger.sqlite3"
+    args = [str(FIXTURE), "--db", str(ledger)]
+    main(args)
+    capsys.readouterr()
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import os
+import sqlite3
+import sys
+
+db = sqlite3.connect(sys.argv[1])
+db.execute("PRAGMA cache_size = 1")
+db.execute("UPDATE outreach_drafts SET body = hex(randomblob(32768))")
+os._exit(0)
+""",
+            str(ledger),
+        ],
+        check=True,
+    )
+    journal = ledger.with_suffix(".sqlite3-journal")
+    assert journal.read_bytes().startswith(bytes.fromhex("d9d505f920a163d7"))
+    before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+
+    with pytest.raises(SystemExit) as raised:
+        main(args)
+
+    assert raised.value.code == 1
+    error = capsys.readouterr().err
+    assert "needs SQLite rollback recovery" in error
+    assert "only if this is a known SiteSignal ledger" in error
+    assert "PRAGMA integrity_check" in error
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+    with closing(sqlite3.connect(ledger)) as db:
+        assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    main(args)
+    assert "Imported 0 new account(s)" in capsys.readouterr().out
+
+
 def test_import_treats_memory_sentinel_as_a_durable_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
