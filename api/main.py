@@ -18,6 +18,7 @@ from api.repository import (
     SQLiteRepository,
 )
 from terracotta.agent import assess
+from terracotta.connectors import ConnectorError, load_dataset_from_env
 from terracotta.contracts import (
     Conflict,
     DemoSummary,
@@ -53,9 +54,12 @@ AssessmentSource = Callable[[Rules], list[ThreadAssessment]]
 
 @lru_cache(maxsize=1)
 def get_dataset() -> Dataset:
+    source = (environ.get("TERRACOTTA_MAILBOX_SOURCE") or "synthetic").strip().lower()
     try:
-        return load_dataset()
-    except DatasetLoadError as error:
+        if source in {"", "synthetic"}:
+            return load_dataset()
+        return load_dataset_from_env()
+    except (DatasetLoadError, ConnectorError) as error:
         raise HTTPException(status_code=503, detail=str(error)) from None
 
 

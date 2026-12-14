@@ -39,7 +39,9 @@ this browser only; **Reset demo** clears them. Unset the flag and restart to use
 live API. For a production build the flag must be set at build time.
 
 Run `make test` for the contract tests and workstream specs. See
-[Architecture](ARCHITECTURE.md) for API contracts and parallel ownership.
+[Architecture](ARCHITECTURE.md) for API contracts and parallel ownership, and
+[Mailbox Connectors](docs/MAILBOX_CONNECTORS.md) for optional read-only
+Microsoft Graph and Gmail setup.
 
 ## Status evaluation
 
