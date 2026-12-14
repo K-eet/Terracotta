@@ -79,7 +79,16 @@ original provider thread ID in storage.
 | GET, PUT `/api/rules` | Load the rule set or update only the supplied fields |
 | GET `/api/threads/{thread_id}/draft?owner_id=…` | Saved draft or `null` for the thread owner; 403 for another owner and 404 for unknown thread |
 | POST `/api/threads/{thread_id}/draft?owner_id=…` | Generate and save a pending draft; 403 for another owner |
-| PATCH `/api/threads/{thread_id}/draft` | `DraftReview` payload to edit, approve or dismiss; approval stores a simulated send and returns the updated draft; 403 for another owner |
+| PATCH `/api/threads/{thread_id}/draft` | Edit, approve or dismiss a pending draft; 403 for another owner, 409 for editing or changing a final decision |
+
+Approved and dismissed drafts accept identical decision retries only. To make a
+different decision after dismissal through the API, generate a new pending draft
+with POST; there is no reopen button in the UI. Approval never sends real mail.
+A simulated reply normally starts a new follow-up clock, while existing meetings
+and declines can retain their status. A referral approval starts a separate
+introduction and leaves the original thread referred. An internal note records
+the decision without adding a simulated send. The demo summary counts source
+threads, whereas the pipeline can also include simulated introductions.
 
 To change just the calendar in the local API-backed workspace:
 

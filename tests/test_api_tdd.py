@@ -876,7 +876,111 @@ def test_referral_approval_starts_new_thread(
         (send,) = SQLiteRepository(db).list_simulated_sends()
         assert send.model_dump()["kind"] == "new_intro"
         assert send.model_dump()["to_email"] == recipient
+        assert_status(client.post(f"{path}/draft", params=params), 200)
+        edited = client.patch(
+            f"{path}/draft",
+            json={**params, "state": "approved", "body": "Retry with edited copy"},
+        )
+        assert_status(edited, 409)
+        assert edited.json() == {"detail": "Draft already sent"}
+        pending = client.get(f"{path}/draft", params=params).json()
+        assert pending["state"] == "pending"
+        assert pending["body"] == send.body
+
+        retry = client.patch(f"{path}/draft", json={**params, "state": "approved"})
+        assert_status(retry, 200)
+        assert retry.json() == review.json()
+        assert client.get(f"{path}/draft", params=params).json() == retry.json()
+        assert SQLiteRepository(db).list_simulated_sends() == (send,)
+        assert (
+            client.get(f"/api/threads/{intro_id}").json()["evidence"][0]["excerpt"]
+            == retry.json()["body"][:500]
+        )
         assert_status(client.post(f"/api/threads/{intro_id}/draft", params=params), 200)
+
+
+def test_regenerated_referral_can_retry_approval_after_recipient_case_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository = SQLiteRepository(tmp_path / "referral-case.sqlite3")
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(repository.path))
+    with TestClient(app) as client:
+        referral = next(
+            ThreadAssessment.model_validate(t)
+            for t in client.get("/api/threads", params={"status": "referred"}).json()
+            if t["extracted"]["referred_contact"]["email"]
+        )
+        path = f"/api/threads/{referral.thread_id}/draft"
+        owner = {"owner_id": referral.owner_id}
+        approval = {**owner, "state": "approved"}
+
+        assert_status(client.post(path, params=owner), 200)
+        assert_status(client.patch(path, json=approval), 200)
+        (send,) = repository.list_simulated_sends()
+
+        contact = referral.extracted.referred_contact
+        assert contact is not None and contact.email is not None
+        updated_email = contact.email.swapcase()
+        contact.email = updated_email
+        monkeypatch.setitem(
+            app.dependency_overrides,
+            get_assessment_source,
+            lambda: lambda _: [referral],
+        )
+        regenerated = client.post(path, params=owner)
+        assert_status(regenerated, 200)
+        assert regenerated.json()["to_email"] == updated_email != send.to_email
+
+        approved = client.patch(path, json=approval)
+        assert_status(approved, 200)
+        retried = client.patch(path, json=approval)
+        assert_status(retried, 200)
+        assert retried.json() == approved.json()
+        assert retried.json()["to_email"] == updated_email
+        assert repository.list_simulated_sends() == (send,)
+        monkeypatch.delitem(app.dependency_overrides, get_assessment_source)
+        intro = client.get(f"/api/threads/intro:{referral.thread_id}")
+        assert_status(intro, 200)
+        assert intro.json()["contact_email"] == send.to_email
+
+
+def test_referral_can_be_approved_before_a_later_send_when_rewinding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository = SQLiteRepository(tmp_path / "referral-rewind.sqlite3")
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(repository.path))
+    with TestClient(app) as client:
+        referral = next(
+            t
+            for t in client.get("/api/threads", params={"status": "referred"}).json()
+            if t["extracted"]["referred_contact"]["email"]
+        )
+        thread_id = referral["thread_id"]
+        draft_path = f"/api/threads/{thread_id}/draft"
+        intro_path = f"/api/threads/intro:{thread_id}"
+        owner = {"owner_id": referral["owner_id"]}
+
+        def approve_intro() -> None:
+            assert_status(client.post(draft_path, params=owner), 200)
+            response = client.patch(draft_path, json={**owner, "state": "approved"})
+            assert_status(response, 200)
+            assert response.json()["state"] == "approved"
+
+        monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-02")
+        approve_intro()
+        assert_status(client.get(intro_path), 200)
+
+        monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-01")
+        assert_status(client.get(intro_path), 404)
+        approve_intro()
+        assert_status(client.get(intro_path), 200)
+        approve_intro()
+        monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-02")
+        intro = client.get(intro_path)
+        assert_status(intro, 200)
+        assert len(intro.json()["evidence"]) == 1
+        (send,) = repository.list_simulated_sends()
+        assert send.sent_at.date() == date(2027, 2, 1)
 
 
 @pytest.mark.parametrize("use_query", [False, True], ids=["path", "query"])
@@ -1093,6 +1197,11 @@ def test_approval_simulates_send_and_reassesses_with_current_rules(
             client.patch(draft_path, json={**params, "state": "dismissed"}), 200
         )
         assert client.get(path).json()["status"] == "live"
+        assert_status(
+            client.patch(draft_path, json={**params, "state": "approved"}), 409
+        )
+        assert client.get(draft_path, params=params).json()["state"] == "dismissed"
+        assert_status(client.post(draft_path, params=params), 200)
         approved = client.patch(
             draft_path,
             json={**params, "state": "approved", "body": "Approved copy"},

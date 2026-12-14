@@ -378,6 +378,16 @@ export async function demoRequest(
     if (!drafts[id]) throw new ApiError(404, "Generate a draft first.");
     const review = JSON.parse(String(init?.body)) as DraftReview;
     const stored = drafts[id];
+    const body = review.body ?? stored.body;
+    if (stored.state !== "pending") {
+      if (review.state === stored.state && body === stored.body) return stored;
+      throw new ApiError(
+        409,
+        stored.state === "dismissed"
+          ? "Draft already dismissed"
+          : "Draft already sent",
+      );
+    }
     if (review.state === "approved") {
       const expected = draftEnvelope(thread);
       if (
@@ -389,19 +399,29 @@ export async function demoRequest(
           "Draft no longer matches current thread action; regenerate before approving",
         );
     }
-    const body = review.body ?? stored.body;
     if ((review.body != null || review.state === "approved") && !body.trim())
       throw new ApiError(422, "Draft body must not be blank");
-    drafts[id] = {
+    const draft: Draft = {
       ...stored,
       state: review.state,
       body,
     };
-    if (review.state === "approved" && drafts[id].kind !== "note") {
-      if (drafts[id].kind === "new_intro" && !drafts[id].to_email)
+    if (draft.state === "approved" && draft.kind !== "note") {
+      if (draft.kind === "new_intro" && !draft.to_email)
         throw new ApiError(422, "Referred contact email not matched");
-      sends[id] = drafts[id];
+      const sent = sends[id];
+      if (
+        draft.kind === "new_intro" &&
+        sent?.kind === "new_intro" &&
+        draft.to_email?.toLowerCase() === sent.to_email?.toLowerCase()
+      ) {
+        if (draft.subject !== sent.subject || draft.body !== sent.body)
+          throw new ApiError(409, "Draft already sent");
+      } else {
+        sends[id] = draft;
+      }
     }
+    drafts[id] = draft;
   }
   localStorage.setItem("terracotta-demo-sends", JSON.stringify(sends));
   localStorage.setItem("terracotta-demo-drafts", JSON.stringify(drafts));
