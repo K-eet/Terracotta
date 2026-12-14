@@ -3,7 +3,7 @@ from contextlib import closing
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-from sqlite3 import Connection, connect
+from sqlite3 import Connection, Error, connect
 from typing import Protocol
 
 from terracotta.contracts import Draft, DraftKind, DraftReview, Rules, SimulatedSend
@@ -28,6 +28,8 @@ class _DraftRecord:
 
 
 class Repository(Protocol):
+    def check_ready(self) -> None: ...
+
     def get_rules(self) -> Rules: ...
 
     def save_rules(self, rules: Rules) -> None: ...
@@ -60,6 +62,11 @@ class SQLiteRepository:
         self.path = path
         self.default_rules = default_rules if default_rules is not None else Rules()
         self.legacy_draft_as_of = legacy_draft_as_of
+
+    def check_ready(self) -> None:
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.rollback()
 
     def get_rules(self) -> Rules:
         with closing(self._connect()) as db:
@@ -201,23 +208,30 @@ class SQLiteRepository:
     def _connect(self) -> Connection:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         db = connect(self.path)
-        with db:
-            db.execute(
-                "CREATE TABLE IF NOT EXISTS rules (id INTEGER PRIMARY KEY, payload TEXT)"
-            )
-            db.execute(
-                "CREATE TABLE IF NOT EXISTS drafts (thread_id TEXT, owner_id TEXT, payload TEXT, "
-                "PRIMARY KEY (thread_id, owner_id))"
-            )
-            db.execute(
-                "CREATE TABLE IF NOT EXISTS simulated_sends "
-                "(thread_id TEXT, owner_id TEXT, payload TEXT, "
-                "is_current INTEGER NOT NULL DEFAULT 1)"
-            )
+        try:
+            with db:
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS rules (id INTEGER PRIMARY KEY, payload TEXT)"
+                )
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS drafts (thread_id TEXT, owner_id TEXT, payload TEXT, "
+                    "PRIMARY KEY (thread_id, owner_id))"
+                )
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS simulated_sends "
+                    "(thread_id TEXT, owner_id TEXT, payload TEXT, "
+                    "is_current INTEGER NOT NULL DEFAULT 1)"
+                )
+        except Error:
+            db.close()
+            raise
         return db
 
 
 class SupabaseRepository:
+    def check_ready(self) -> None:
+        raise NotImplementedError("Supabase adapter is not configured")
+
     def get_rules(self) -> Rules:
         raise NotImplementedError("Supabase adapter is not configured")
 

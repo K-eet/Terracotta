@@ -65,7 +65,7 @@ original provider thread ID in storage.
 
 | Method and path | Contract |
 | --- | --- |
-| GET `/api/health` | Ready after all required exports validate (implemented) |
+| GET `/api/health` | Ready after required exports validate and a SQLite write transaction can start; 503 if storage is unavailable |
 | GET `/api/demo` | Loaded synthetic dataset summary (implemented) |
 | GET `/api/owners` | Team owner IDs, names and emails |
 | GET `/api/queue/{owner_id}` | Owner actions due on or before the demo date, earliest due first |
