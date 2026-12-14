@@ -243,6 +243,34 @@ def test_get_draft_validates_ids(client: TestClient, dataset: Dataset) -> None:
     assert_status(client.get(path), 422)
 
 
+def test_thread_and_draft_accept_an_opaque_id(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    thread_id = "tenant:outlook:mailbox/AA+%2F=/draft"
+    row = client.get("/api/threads/today").json()
+    thread = ThreadAssessment.model_validate({**row, "thread_id": thread_id})
+    monkeypatch.setitem(
+        app.dependency_overrides, get_assessment_source, lambda: lambda _: [thread]
+    )
+    key = {"thread_id": thread_id}
+    detail = client.get("/api/thread", params=key)
+    assert_status(detail, 200)
+    assert detail.json()["thread_id"] == thread_id
+
+    path = "/api/thread/draft"
+    owner = {"owner_id": thread.owner_id}
+    generated = client.post(path, params={**key, **owner})
+    assert_status(generated, 200)
+    assert generated.json()["thread_id"] == thread_id
+    assert client.get(path, params={**key, **owner}).json() == generated.json()
+    edited = client.patch(
+        path, params=key, json={**owner, "state": "pending", "body": "Edited"}
+    )
+    assert_status(edited, 200)
+    assert edited.json()["body"] == "Edited"
+    assert_status(client.get("/api/thread", params={"thread_id": "unknown"}), 404)
+
+
 def test_approved_drafts_allow_only_identical_approval_retries(
     client: TestClient, dataset: Dataset, tmp_path: Path
 ) -> None:

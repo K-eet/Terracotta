@@ -258,6 +258,7 @@ def list_threads(
 
 
 @app.get("/api/threads/{thread_id}")
+@app.get("/api/thread")
 def get_thread(
     thread_id: str, repository: RepositoryDep, assessments: AssessmentDep
 ) -> ThreadAssessment:
@@ -308,6 +309,7 @@ def put_rules(rules: Rules, repository: RepositoryDep) -> Rules:
 
 
 @app.get("/api/threads/{thread_id}/draft")
+@app.get("/api/thread/draft")
 def get_draft(
     thread_id: str,
     owner_id: str,
@@ -320,6 +322,7 @@ def get_draft(
 
 
 @app.post("/api/threads/{thread_id}/draft")
+@app.post("/api/thread/draft")
 def create_draft(
     thread_id: str,
     owner_id: str,
@@ -365,6 +368,7 @@ def create_draft(
 
 
 @app.patch("/api/threads/{thread_id}/draft")
+@app.patch("/api/thread/draft")
 def review_draft(
     thread_id: str,
     review: DraftReview,

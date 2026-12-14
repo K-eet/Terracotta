@@ -21,6 +21,22 @@ import {
   useResource,
 } from "../../ui";
 
+function threadApiUrl(
+  threadId: string,
+  resource: "" | "/draft" = "",
+  ownerId?: string,
+) {
+  const query = new URLSearchParams();
+  const useQuery = threadId.includes("/");
+  const path = useQuery
+    ? "/api/thread"
+    : "/api/threads/" + encodeURIComponent(threadId);
+  if (useQuery) query.set("thread_id", threadId);
+  if (ownerId !== undefined) query.set("owner_id", ownerId);
+  const qs = query.toString();
+  return path + resource + (qs ? "?" + qs : "");
+}
+
 function DraftEditor({
   thread,
   onApproved,
@@ -28,8 +44,7 @@ function DraftEditor({
   thread: ThreadAssessment;
   onApproved: () => void;
 }) {
-  const path =
-    "/api/threads/" + encodeURIComponent(thread.thread_id) + "/draft";
+  const path = threadApiUrl(thread.thread_id, "/draft", thread.owner_id);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(true);
@@ -40,10 +55,7 @@ function DraftEditor({
   const [saved, setSaved] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    request<Draft | null>(
-      path + "?owner_id=" + encodeURIComponent(thread.owner_id),
-      { signal: controller.signal },
-    )
+    request<Draft | null>(path, { signal: controller.signal })
       .then((value) => {
         if (!controller.signal.aborted) {
           setDraft(value);
@@ -69,10 +81,7 @@ function DraftEditor({
     setError("");
     setSaved(false);
     try {
-      const value = await request<Draft>(
-        path + "?owner_id=" + encodeURIComponent(thread.owner_id),
-        { method: "POST" },
-      );
+      const value = await request<Draft>(path, { method: "POST" });
       setDraft(value);
       setBody(value.body);
     } catch (e) {
@@ -86,15 +95,18 @@ function DraftEditor({
     setError("");
     setSaved(false);
     try {
-      const value = await request<Draft>(path, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          owner_id: thread.owner_id,
-          state,
-          body: state === "dismissed" && !body.trim() ? undefined : body,
-        } satisfies DraftReview),
-      });
+      const value = await request<Draft>(
+        threadApiUrl(thread.thread_id, "/draft"),
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            owner_id: thread.owner_id,
+            state,
+            body: state === "dismissed" && !body.trim() ? undefined : body,
+          } satisfies DraftReview),
+        },
+      );
       setDraft(value);
       setBody(value.body);
       setSaved(state === "pending");
@@ -266,9 +278,7 @@ function DraftEditor({
 }
 
 function Review({ threadId }: { threadId: string }) {
-  const thread = useResource<ThreadAssessment>(
-    "/api/threads/" + encodeURIComponent(threadId),
-  );
+  const thread = useResource<ThreadAssessment>(threadApiUrl(threadId));
   const owners = useResource<Owner[]>("/api/owners");
   if (thread.error)
     return <ErrorState error={thread.error} retry={thread.retry} />;
