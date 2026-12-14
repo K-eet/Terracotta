@@ -299,6 +299,24 @@ def test_api_uses_alternate_date_and_holiday_calendar(
         main.cached_assessments.cache_clear()
 
 
+def test_timing_updates_only_change_calendar_if_set(
+    dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(tmp_path / "rules.sqlite3"))
+    default_holidays = [day.isoformat() for day in dataset.team.lender.bank_holidays]
+    with TestClient(app) as client:
+        updated = client.put("/api/rules", json={"follow_up_working_days": 5})
+        assert_status(updated, 200)
+        assert updated.json()["bank_holidays"] == default_holidays
+        custom = ["2027-02-02"]
+        assert_status(client.put("/api/rules", json={"bank_holidays": custom}), 200)
+        updated = client.put("/api/rules", json={"follow_up_working_days": 6})
+        assert updated.json()["bank_holidays"] == custom
+        assert client.get("/api/rules").json()["bank_holidays"] == custom
+        cleared = client.put("/api/rules", json={"bank_holidays": []})
+        assert cleared.json()["bank_holidays"] == []
+
+
 def test_pipeline_supports_owner_and_status_filters(
     client: TestClient, dataset: Dataset
 ) -> None:
