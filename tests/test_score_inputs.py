@@ -149,3 +149,47 @@ def test_csv_ignores_text_next_action_but_scores_flat_date(
     assert "STATUS ACCURACY: 1/40 = 2.5%" in run.stdout
     assert "Due dates matching the default rules: 1/1" in run.stdout
     assert "Due-date coverage: 1/40 labelled dates" in run.stdout
+
+
+@pytest.mark.parametrize("include_labelled_date", [False, True])
+def test_due_date_coverage_excludes_status_only_labels(
+    tmp_path: Path, dev_labels: list[Label], include_labelled_date: bool
+) -> None:
+    first, second = dev_labels[:2]
+    labels = tmp_path / "labels.json"
+    first_label = first.model_dump(mode="json", include={"thread_id", "status"})
+    if include_labelled_date:
+        first_label["next_action"] = {
+            "due_date": first.next_action.due_date.isoformat()
+        }
+    labels.write_text(
+        json.dumps(
+            {
+                "labels": [
+                    first_label,
+                    second.model_dump(mode="json", include={"thread_id", "status"}),
+                ]
+            }
+        )
+    )
+    predictions = tmp_path / "predictions.json"
+    predictions.write_text(
+        json.dumps(
+            {
+                label.thread_id: {
+                    "status": label.status,
+                    "due_date": label.next_action.due_date.isoformat(),
+                }
+                for label in (first, second)
+            }
+        )
+    )
+    run = _score(predictions, str(labels))
+    assert run.returncode == 0, run.stderr
+    assert "STATUS ACCURACY: 2/2 = 100.0%" in run.stdout
+    if include_labelled_date:
+        assert "Due dates matching the default rules: 1/1" in run.stdout
+        assert "Due-date coverage: 1/1 labelled dates" in run.stdout
+    else:
+        assert "Due dates matching" not in run.stdout
+        assert "Due-date coverage" not in run.stdout
