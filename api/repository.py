@@ -152,22 +152,22 @@ class SQLiteRepository:
                 draft = stored.model_copy(update={"body": body, "state": review.state})
                 self._write_draft(db, draft, record.created_as_of)
             if draft.state == "approved" and draft.kind != "note":
-                if (
-                    draft.kind == "new_intro"
-                    and db.execute(
-                        "SELECT 1 FROM simulated_sends WHERE thread_id = ? AND owner_id = ? "
+                if draft.kind == "new_intro":
+                    matching_referral = (
+                        "WHERE thread_id = ? AND owner_id = ? "
                         "AND json_extract(payload, '$.kind') = 'new_intro' "
-                        "AND json_extract(payload, '$.to_email') = ? COLLATE NOCASE "
+                        "AND json_extract(payload, '$.to_email') = ? COLLATE NOCASE"
+                    )
+                    target = (thread_id, draft.owner_id, draft.to_email)
+                    if db.execute(
+                        f"SELECT 1 FROM simulated_sends {matching_referral} "
                         "AND substr(json_extract(payload, '$.sent_at'), 1, 10) <= ?",
-                        (
-                            thread_id,
-                            draft.owner_id,
-                            draft.to_email,
-                            sent_at.date().isoformat(),
-                        ),
-                    ).fetchone()
-                ):
-                    return draft
+                        (*target, sent_at.date().isoformat()),
+                    ).fetchone():
+                        return draft
+                    db.execute(
+                        f"DELETE FROM simulated_sends {matching_referral}", target
+                    )
                 send = SimulatedSend(
                     thread_id=thread_id,
                     owner_id=draft.owner_id,

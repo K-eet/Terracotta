@@ -850,10 +850,12 @@ def test_referral_can_be_approved_before_a_later_send_when_rewinding(
         approve_intro()
         assert_status(client.get(intro_path), 200)
         approve_intro()
-        assert [s.sent_at.date() for s in repository.list_simulated_sends()] == [
-            date(2027, 2, 2),
-            date(2027, 2, 1),
-        ]
+        monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-02")
+        intro = client.get(intro_path)
+        assert_status(intro, 200)
+        assert len(intro.json()["evidence"]) == 1
+        (send,) = repository.list_simulated_sends()
+        assert send.sent_at.date() == date(2027, 2, 1)
 
 
 @pytest.mark.parametrize("use_query", [False, True], ids=["path", "query"])
