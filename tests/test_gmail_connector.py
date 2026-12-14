@@ -93,6 +93,11 @@ def test_gmail_connector_paginates_deduplicates_and_filters_since() -> None:
             plain_body="Happy to chat next week?",
             sent_at=datetime(2026, 12, 11, 10, 0, tzinfo=UTC),
         ),
+        "g-old": _gmail_message(
+            "g-old",
+            "thr-old",
+            sent_at=datetime(2026, 11, 30, 23, 0, tzinfo=UTC),
+        ),
     }
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -102,7 +107,13 @@ def test_gmail_connector_paginates_deduplicates_and_filters_since() -> None:
             if params.get("pageToken") == "page-2":
                 return httpx.Response(
                     200,
-                    json={"messages": [{"id": "g-1"}, {"id": "g-2"}]},
+                    json={
+                        "messages": [
+                            {"id": "g-1"},
+                            {"id": "g-2"},
+                            {"id": "g-old"},
+                        ]
+                    },
                 )
             return httpx.Response(
                 200,
@@ -396,7 +407,7 @@ def test_gmail_connector_handles_malformed_mime_parameters() -> None:
                 {"name": "To", "value": "eleanor@ashbrookgc.com"},
                 {
                     "name": "Content-Type",
-                    "value": "text/plain; charset=utf-8; charset*0=iso-8859-1",
+                    "value": "text/plain; charset=utf-8\r\nX-Bad: 1",
                 },
             ],
             "body": {"data": _b64("Still readable")},
@@ -482,6 +493,41 @@ def test_gmail_connector_falls_back_to_internal_date_on_out_of_range_date_header
     synced = result.mailbox.value[0]
     assert synced.sentDateTime == delivered
     assert synced.receivedDateTime == delivered
+
+
+def test_gmail_connector_rejects_boolean_internal_date_and_quotes_message_id() -> None:
+    requested_paths: list[str] = []
+    raw_bool_date = {
+        "id": "../odd",
+        "threadId": "thr-odd",
+        "labelIds": ["INBOX"],
+        "internalDate": True,
+        "payload": {
+            "mimeType": "text/plain",
+            "headers": [
+                {"name": "From", "value": "luca@kindra.co"},
+                {"name": "To", "value": "eleanor@ashbrookgc.com"},
+            ],
+            "body": {"data": _b64("Body")},
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requested_paths.append(request.url.raw_path.decode("ascii"))
+        if request.url.path.endswith("/messages"):
+            return httpx.Response(200, json={"messages": [{"id": "../odd"}]})
+        return httpx.Response(200, json=raw_bool_date)
+
+    http = ReadOnlyHttpClient(
+        StaticTokenProvider("tok-1"),
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    result = GmailMailboxConnector(ACCOUNT, http).fetch_mailbox()
+    assert any("..%2Fodd" in path for path in requested_paths)
+    assert result.mailbox.value == []
+    assert [(s.message_id, s.reason) for s in result.skipped] == [
+        ("../odd", "Missing or invalid message timestamp")
+    ]
 
 
 def test_gmail_thread_identity_and_assessment_pipeline() -> None:

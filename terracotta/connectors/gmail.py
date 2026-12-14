@@ -3,9 +3,10 @@ import binascii
 from datetime import UTC, datetime
 from email.errors import HeaderParseError
 from email.header import decode_header, make_header
-from email.message import Message as EmailMessage
+from email.message import EmailMessage
 from email.utils import getaddresses, parsedate_to_datetime
 from typing import Any
+from urllib.parse import quote
 
 from pydantic import ValidationError
 
@@ -87,7 +88,7 @@ def _parse_timestamps(
 ) -> tuple[datetime, datetime] | None:
     received: datetime | None = None
     internal_date = raw.get("internalDate")
-    if isinstance(internal_date, (str, int)):
+    if not isinstance(internal_date, bool) and isinstance(internal_date, (str, int)):
         try:
             millis = int(internal_date)
             received = datetime.fromtimestamp(millis / 1000.0, tz=UTC)
@@ -278,7 +279,8 @@ class GmailMailboxConnector:
         messages: list[GraphMessage] = []
 
         for msg_id in message_ids:
-            url = f"{self._base_url}/users/{self._user_id}/messages/{msg_id}"
+            quoted_id = quote(msg_id, safe="")
+            url = f"{self._base_url}/users/{self._user_id}/messages/{quoted_id}"
             raw = self._http.get_json(url, params={"format": "full"})
             parsed, skipped_item = _parse_gmail_message(raw)
             if skipped_item is not None:
