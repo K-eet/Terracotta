@@ -32,7 +32,7 @@
 [`make eval`](../Makefile) uses the real [prediction exporter](../scripts/export_predictions.py)
 at the fixture date, checks 250/250 coverage, then scores against the dev and
 held-out labels separately. On `92ce680`, it reproduced 40/40 dev status
-matches and 40/40 dev due-date matches. The direction-only baseline matched
+matches and 40/40 dev due-date matches. The last-message direction baseline matched
 19/40 dev and 37/60 held-out statuses. The classifier matched 60/60 held-out
 statuses; no held-out due dates were annotated. The [held-out tests](../tests/test_heldout_eval.py)
 check sample membership, no dev overlap, and the published status counts;
