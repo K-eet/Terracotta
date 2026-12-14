@@ -74,6 +74,9 @@ replacement stays undated if an acceptance only supplies a previously cancelled
 start time. Conversely, a late acceptance meant for the cancelled invite can
 pick up or confirm an explicitly re-invited time.
 An intervening out-of-office message can prevent an undated acceptance from inheriting a known invite time.
+Written scheduling is heuristic: tentative or split moves may leave the old slot
+eligible for acceptance, and unrelated wording (such as “we moved offices”) can
+make a prospect's date-conflicting recap look like a reschedule.
 Time zones in free-text confirmations are not parsed; a same-clock match can pair different instants.
 
 | Method and path | Contract |

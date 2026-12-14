@@ -12,6 +12,7 @@ from terracotta.agent.messages import (
     is_delivery_failure,
     message_text,
     read_intent,
+    written_move_start,
 )
 from terracotta.contracts import (
     Evidence,
@@ -299,6 +300,7 @@ def _same_meeting_start(first: datetime, second: datetime) -> bool:
 @dataclass(frozen=True)
 class _PendingInvite:
     start: datetime | None
+    requires_dated_acceptance: bool = False
 
 
 @dataclass(frozen=True)
@@ -391,6 +393,8 @@ class _ThreadState:
         pending = self.pending_invite
         if pending is None:
             return None
+        if start is None and pending.requires_dated_acceptance:
+            return None
         if pending.start is None:
             if start is None or start.date() < sent_on or self._was_retired(start):
                 return None
@@ -405,50 +409,68 @@ class _ThreadState:
     ) -> bool:
         if self.live_prospect_reply is not None:
             return pending is None
+        awaiting_move = (
+            self.pending_invite is not None
+            and self.pending_invite.requires_dated_acceptance
+        )
         current_start = self._current_start()
         if start is None:
-            return self.booking_cancelled
+            return self.booking_cancelled or awaiting_move
         same_slot = current_start is not None and _same_meeting_start(
             start, current_start
         )
         if self.booking_cancelled and (current_start is None or same_slot):
             return True
-        return pending is None and not same_slot and self._was_retired(start)
+        return (
+            pending is None
+            and (awaiting_move or not same_slot)
+            and self._was_retired(start)
+        )
 
-    def _track_booking(self, intent: Intent, message: GraphMessage) -> None:
+    def _track_booking(self, intent: Intent, item: _Message) -> None:
+        message = item.message
         if message.meetingMessageType == "meetingRequest":
             self.pending_invite = _PendingInvite(intent.extracted.meeting)
-        elif intent.kind != "live" or intent.reschedules_meeting:
+        elif intent.kind != "live" or (
+            not item.outbound and intent.reschedules_meeting
+        ):
             self.pending_invite = None
         if intent.kind != "booked":
             self.calendar_booking = False
         elif message.meetingMessageType in BOOKING_EVENT_TYPES:
             self.calendar_booking = True
 
-    def _preserves_live_reply(self, intent: Intent, item: _Message) -> bool:
+    def _preserves_live_reply(
+        self, intent: Intent, item: _Message, moved_to: datetime | None
+    ) -> bool:
         reply = self.live_prospect_reply
         if reply is None or item.message.meetingMessageType:
             return False
         if item.outbound:
+            confirmed = intent.extracted.meeting
             return intent.meeting_date_conflict or (
-                not intent.reschedules_meeting and reply.has_separate_question
+                reply.has_separate_question
+                and (
+                    confirmed is None
+                    or moved_to is None
+                    or not _same_meeting_start(confirmed, moved_to)
+                )
             )
         return intent.meeting_date_conflict and not intent.has_separate_question
 
-    def _retire_superseded_invite(self, intent: Intent, item: _Message) -> None:
+    def _retarget_pending_invite(self, item: _Message, text: str) -> datetime | None:
         pending = self.pending_invite
-        if pending is None or not item.outbound or not intent.reschedules_meeting:
-            return
-        start = intent.extracted.meeting
-        if (
-            pending.start is not None
-            and start is not None
-            and _same_meeting_start(start, pending.start)
+        if pending is None or not item.outbound or item.message.meetingMessageType:
+            return None
+        start = written_move_start(text, item.message.sentDateTime.date())
+        if start is None or (
+            pending.start is not None and _same_meeting_start(start, pending.start)
         ):
-            return
-        self.pending_invite = None
+            return None
         if pending.start is not None:
             self.retired_starts.append(pending.start)
+        self.pending_invite = _PendingInvite(start, requires_dated_acceptance=True)
+        return start
 
     def _ignores_intent(self, intent: Intent, item: _Message) -> bool:
         return (
@@ -480,7 +502,7 @@ class _ThreadState:
     def _apply_intent(
         self, intent: Intent, item: _Message, pending: _PendingInvite | None
     ) -> None:
-        self._track_booking(intent, item.message)
+        self._track_booking(intent, item)
         if (
             intent.kind == "booked"
             and self.intent.kind == "booked"
@@ -508,10 +530,11 @@ class _ThreadState:
         if intent.kind != "ooo":
             self.unanswered = 0
 
-    def _record_intent(self, intent: Intent, item: _Message) -> bool:
+    def _record_intent(
+        self, intent: Intent, item: _Message, moved_to: datetime | None
+    ) -> bool:
         message = item.message
-        self._retire_superseded_invite(intent, item)
-        if self._preserves_live_reply(intent, item):
+        if self._preserves_live_reply(intent, item, moved_to):
             if not item.outbound and intent.reschedules_meeting:
                 self.pending_invite = None
             return True
@@ -532,6 +555,7 @@ class _ThreadState:
     def consume(self, item: _Message, text: str) -> None:
         message = item.message
         intent = read_intent(message, text, outbound=item.outbound)
+        moved_to = self._retarget_pending_invite(item, text)
         if intent is None:
             if not item.outbound or message.meetingMessageType:
                 return
@@ -547,7 +571,7 @@ class _ThreadState:
         elif intent.kind == "cancelled":
             if not self._record_cancellation(intent.extracted.meeting):
                 return
-        elif not self._record_intent(intent, item):
+        elif not self._record_intent(intent, item, moved_to):
             return
         self.changed_on = message.sentDateTime.date()
         self.evidence.append(

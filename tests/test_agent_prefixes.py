@@ -16,6 +16,7 @@ from collections import defaultdict
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
+from itertools import product
 from pathlib import Path
 from typing import NamedTuple
 
@@ -24,6 +25,7 @@ from terracotta.contracts import Rules
 from terracotta.dataset import Dataset, GraphMessage, GraphTime, Mailbox, load_dataset
 
 BASELINE = Path(__file__).with_name("agent-prefixes-main.jsonl")
+EXCEPTIONS = Path(__file__).with_name("agent-prefixes-exceptions.json")
 MAIN_SHA = "3b372ed45655443f6e78f37aa3807a12f4af1f3a"
 
 
@@ -31,6 +33,9 @@ class Timeline(NamedTuple):
     key: str
     box: Mailbox
     messages: list[GraphMessage]
+
+
+Event = tuple[str, str, str | None, GraphTime | None]
 
 
 def _timelines(dataset: Dataset) -> Iterator[Timeline]:
@@ -63,7 +68,7 @@ def _reschedule_timelines(dataset: Dataset) -> Iterator[Timeline]:
         for day in (12, 18)
     )
     invite = ("sentitems", "Invite", "meetingRequest", old)
-    timelines: dict[str, list[tuple[str, str, str | None, GraphTime | None]]] = {}
+    timelines: dict[str, list[Event]] = {}
     for key, reply, confirmation, accepted in (
         (
             "reschedule-accept-old",
@@ -99,6 +104,60 @@ def _reschedule_timelines(dataset: Dataset) -> Iterator[Timeline]:
             None,
         ),
     ]
+    for wording, weekday, agenda, (slot, accepted) in product(
+        ("move", "confirmed-move", "recap"),
+        ("Friday", "Tuesday"),
+        (False, True),
+        (("old", old), ("new", new)),
+    ):
+        prefix = {
+            "move": "I've rescheduled to",
+            "confirmed-move": "Confirmed, I've rescheduled to",
+            "recap": "Confirmed for",
+        }[wording]
+        events: list[Event] = [invite]
+        if agenda:
+            events.append(("inbox", "Could you send an agenda?", None, None))
+        events += [
+            ("sentitems", f"{prefix} {weekday} 18 December at 10:00.", None, None),
+            ("inbox", "Accepted", "meetingAccepted", accepted),
+        ]
+        timelines[f"reschedule-{wording}-{weekday}-{agenda}-{slot}"] = events
+    for (name, reply), weekday in product(
+        (
+            (
+                "deadline-date",
+                "Could you send the agenda by Friday 18 December at 10:00?",
+            ),
+            ("deadline-weekday", "Could you share the agenda before Thursday at 10am?"),
+            (
+                "deadline-preamble",
+                "Thanks. Would you send the agenda by 18 December at 10:00?",
+            ),
+            (
+                "deadline-availability",
+                "Is the agenda available by Friday 18 December at 10:00?",
+            ),
+        ),
+        ("Friday", "Tuesday"),
+    ):
+        timelines[f"reschedule-{name}-{weekday}"] = [
+            ("inbox", reply, None, None),
+            ("sentitems", f"Confirmed for {weekday} 18 December at 10:00.", None, None),
+            ("inbox", "Accepted", "meetingAccepted", old),
+        ]
+    for name, reply in (
+        ("preamble", "Thanks. Are you available Friday 18 December at 10:00?"),
+        (
+            "two-offers",
+            "Could we do Thursday 17 December at 10:00 or Friday 18 December at 10:00?",
+        ),
+    ):
+        timelines[f"reschedule-{name}"] = [
+            ("inbox", reply, None, None),
+            ("sentitems", "Confirmed for Friday 18 December at 10:00.", None, None),
+            ("inbox", "Accepted", "meetingAccepted", new),
+        ]
     for key, events in timelines.items():
         yield Timeline(
             key,
@@ -176,16 +235,12 @@ def test_synthetic_thread_prefixes_match_main(dataset: Dataset) -> None:
     actual = {(key, step): row for key, step, row in _observations(dataset)}
     assert len({key for key, _ in actual if not key.startswith("reschedule-")}) == 250
     assert actual.keys() == expected.keys()
-    # Keep the pending invite as evidence through the agenda reply. Pin the
-    # evidence alone; all other fields still have to match main at these steps.
-    for key, evidence in (
-        ("reschedule-accept-old", "d1e35f2ff23eeb94"),
-        ("reschedule-accept-new", "4bd284016099c2a3"),
-    ):
-        expected[key, 2][-1] = evidence
-    # An acceptance of superseded A changes nothing after B is booked. An
-    # acceptance of B is not exempted: it must still match main.
-    expected["reschedule-accept-old", 4] = expected["reschedule-accept-old", 3]
+    for reason, exceptions in json.loads(EXCEPTIONS.read_text()).items():
+        assert reason
+        for key, step, row in exceptions:
+            assert key.startswith("reschedule-")
+            assert expected[key, step] != row
+            expected[key, step] = row
     differences = {
         key: (expected[key], row) for key, row in actual.items() if row != expected[key]
     }

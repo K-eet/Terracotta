@@ -249,6 +249,19 @@ _SLOT_QUESTION = re.compile(
     r"(?:does|would) (?:that|this|the slot) work)\b",
     re.IGNORECASE,
 )
+_SLOT_OFFER = re.compile(
+    r"^(?:are (?:we|you) (?:still )?(?:free|available)\b|"
+    r"(?:can|could|would) (?:we|you) (?:meet|speak|talk|chat)\b|"
+    rf"(?:(?:can|could|would) (?:we|you) (?:do|make)|would|does|is) "
+    rf"(?=(?:next )?(?:{_WEEKDAY_PATTERN})\b|{_DATE.pattern}))",
+    re.IGNORECASE,
+)
+_WRITTEN_MOVE = re.compile(
+    r"(?:^|[.!?;]\s+)(?:confirmed[,!]\s+)?"
+    r"(?:(?:i|we)(?:['’]ve| have)?|(?:the|our|your) (?:call|meeting|slot) (?:was|has been)) "
+    r"(?:rescheduled|moved)(?: (?:the|our|your) (?:call|meeting|slot))? to\b",
+    re.IGNORECASE,
+)
 
 
 def _requests_reschedule(text: str) -> bool:
@@ -260,14 +273,23 @@ def _has_separate_question(text: str, sent: date) -> bool:
         clause.endswith("?")
         and not _SLOT_QUESTION.match(clause)
         and not _requests_reschedule(clause)
-        and _meeting_time(clause, sent) is None
+        and not (
+            _meeting_time(clause, sent) is not None
+            and (_SLOT_OFFER.match(clause) or _BARE_MEETING_SLOT.fullmatch(clause[:-1]))
+        )
         for clause in re.split(r"(?<=[.!?;])\s+", text)
     )
 
 
-def _confirmed_meeting_time(
-    text: str, sent: date
-) -> tuple[datetime, bool, bool] | None:
+def written_move_start(text: str, sent: date) -> datetime | None:
+    if match := _WRITTEN_MOVE.search(text):
+        clause = re.split(r"(?<=[.!?;])\s+", text[match.end() :], maxsplit=1)[0]
+        if not clause.endswith("?") and (slot := _meeting_time(clause, sent)):
+            return slot[0]
+    return None
+
+
+def _confirmed_meeting_time(text: str, sent: date) -> tuple[datetime, bool] | None:
     previous_was_bare_confirmation = False
     for sentence in re.split(r"(?<=[.!?])\s+", text):
         clauses = [clause.strip() for clause in sentence.split(";")]
@@ -283,9 +305,8 @@ def _confirmed_meeting_time(
                     and _BARE_MEETING_SLOT.fullmatch(clause)
                 )
             ):
-                if slot := _meeting_time(clause, sent):
-                    meeting, weekday_matches = slot
-                    return meeting, weekday_matches, bool(_RESCHEDULE.search(clause))
+                if meeting := _meeting_time(clause, sent):
+                    return meeting
             previous_was_bare_confirmation = clause.casefold() in _BARE_CONFIRMATION
     return None
 
@@ -309,28 +330,19 @@ class Intent:
     has_separate_question: bool = False
 
 
-def _confirmed_meeting_intent(
-    text: str, sent: date, *, outbound: bool
-) -> Intent | None:
+def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
     slot = _confirmed_meeting_time(text, sent)
     if slot is None:
         return None
-    meeting, weekday_matches, reschedules = slot
+    meeting, weekday_matches = slot
     if not weekday_matches:
         return Intent(
             "live",
             meeting_date_conflict=True,
-            reschedules_meeting=reschedules
-            if outbound
-            else bool(_RESCHEDULE.search(text)),
+            reschedules_meeting=bool(_RESCHEDULE.search(text)),
             has_separate_question=_has_separate_question(text, sent),
         )
-    return Intent(
-        "booked",
-        Extracted(meeting=meeting),
-        confident=True,
-        reschedules_meeting=outbound and reschedules,
-    )
+    return Intent("booked", Extracted(meeting=meeting), confident=True)
 
 
 def is_delivery_failure(message: GraphMessage, text: str) -> bool:
@@ -352,7 +364,7 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
     if message.meetingMessageType:
         return None
     if outbound:
-        return _confirmed_meeting_intent(text, sent, outbound=True)
+        return _confirmed_meeting_intent(text, sent)
     if is_delivery_failure(message, text):
         return Intent("bounce", confident=True)
     if _OOO.search(message.subject) or _OOO.search(text):
@@ -382,7 +394,7 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
             Extracted(revisit_date=_revisit_date(text, sent)),
             confident=True,
         )
-    if confirmation := _confirmed_meeting_intent(text, sent, outbound=False):
+    if confirmation := _confirmed_meeting_intent(text, sent):
         return confirmation
     return Intent(
         "live",

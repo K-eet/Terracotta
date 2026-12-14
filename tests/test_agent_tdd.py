@@ -933,7 +933,11 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     if recap == "rep_reschedules_correctly" and accepts == "original":
         assert after == before
         return
-    if outreach_only or rep_books:
+    if (
+        outreach_only
+        or rep_books
+        or (recap == "rep_reschedules" and accepts == "proposal")
+    ):
         assert start is not None
         assert after.status == "meeting_booked"
         assert after.extracted.meeting == start.dateTime
