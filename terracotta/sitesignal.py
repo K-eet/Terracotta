@@ -59,7 +59,19 @@ def import_handoff(source: Path, database: Path) -> int:
     added = 0
     with closing(connect(database)) as db, db:
         db.execute("PRAGMA foreign_keys = ON")
-        db.execute("BEGIN")
+        db.execute("BEGIN IMMEDIATE")
+        schema_objects = set(
+            db.execute(
+                "SELECT type, name FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'"
+            )
+        )
+        if schema_objects and schema_objects != {
+            ("table", "accounts"),
+            ("table", "outreach_drafts"),
+        }:
+            raise ValueError(
+                "destination is not an empty SQLite database or a SiteSignal ledger"
+            )
         db.execute(
             """CREATE TABLE IF NOT EXISTS accounts (
                 id TEXT PRIMARY KEY NOT NULL,

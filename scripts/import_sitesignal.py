@@ -2,8 +2,6 @@ import argparse
 from pathlib import Path
 from sqlite3 import Error as SQLiteError
 
-from pydantic import ValidationError
-
 from terracotta.sitesignal import import_handoff
 
 
@@ -21,7 +19,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     try:
         added = import_handoff(args.export, args.db)
-    except (ValidationError, OSError, SQLiteError) as error:
+    except (ValueError, OSError, SQLiteError) as error:
         parser.exit(1, f"Import failed: {error}\n")
     print(f"Imported {added} new account(s) and {added} unsent draft(s) into {args.db}")
 

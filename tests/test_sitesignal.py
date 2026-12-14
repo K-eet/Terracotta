@@ -5,9 +5,27 @@ from pathlib import Path
 
 import pytest
 
+from api.repository import SQLiteRepository
 from scripts.import_sitesignal import main
 
 FIXTURE = Path(__file__).with_name("sitesignal-handoff-v1.json")
+
+
+def test_import_refuses_existing_app_database(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    app_db = tmp_path / "terracotta.sqlite3"
+    SQLiteRepository(app_db).get_rules()
+    before = app_db.read_bytes()
+
+    with pytest.raises(SystemExit) as raised:
+        main([str(FIXTURE), "--db", str(app_db)])
+
+    assert raised.value.code == 1
+    assert (
+        "not an empty SQLite database or a SiteSignal ledger" in capsys.readouterr().err
+    )
+    assert app_db.read_bytes() == before
 
 
 def test_import_tracks_fixture_accounts_and_drafts_without_sending(
