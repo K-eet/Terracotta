@@ -9,6 +9,7 @@ import pytest
 
 from api.repository import SQLiteRepository
 from scripts.import_sitesignal import main
+from terracotta import sitesignal
 
 FIXTURE = Path(__file__).with_name("sitesignal-handoff-v1.json")
 
@@ -64,11 +65,7 @@ def test_import_refuses_foreign_database_with_matching_table_names(
     assert foreign_db.read_bytes() == before
 
 
-@pytest.mark.parametrize("mode", ["wal", "wal-without-shm", "rollback"])
-def test_import_refuses_foreign_database_without_touching_files(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], mode: str
-) -> None:
-    foreign_db = tmp_path / "foreign.sqlite3"
+def create_interrupted_foreign_database(foreign_db: Path, mode: str) -> None:
     subprocess.run(
         [
             sys.executable,
@@ -94,6 +91,14 @@ os._exit(0)
         ],
         check=True,
     )
+
+
+@pytest.mark.parametrize("mode", ["wal", "wal-without-shm", "rollback"])
+def test_import_refuses_foreign_database_without_touching_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], mode: str
+) -> None:
+    foreign_db = tmp_path / "foreign.sqlite3"
+    create_interrupted_foreign_database(foreign_db, mode)
     journal = foreign_db.with_suffix(".sqlite3-journal")
     wal = foreign_db.with_suffix(".sqlite3-wal")
     shm = foreign_db.with_suffix(".sqlite3-shm")
@@ -112,6 +117,37 @@ os._exit(0)
     assert raised.value.code == 1
     assert "Import failed:" in capsys.readouterr().err
     assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+
+def test_retargeted_symlink_cannot_redirect_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    checked = tmp_path / "ledger.sqlite3"
+    checked.touch()
+    alias = tmp_path / "alias.sqlite3"
+    alias.symlink_to(checked)
+    foreign = tmp_path / "foreign.sqlite3"
+    create_interrupted_foreign_database(foreign, "wal")
+    before = {path: path.read_bytes() for path in tmp_path.glob("foreign.sqlite3*")}
+    assert len(before) == 3
+    inspect = sitesignal.inspect_existing_ledger
+
+    def inspect_then_retarget(path: Path) -> None:
+        inspect(path)
+        alias.unlink()
+        alias.symlink_to(foreign)
+
+    monkeypatch.setattr(sitesignal, "inspect_existing_ledger", inspect_then_retarget)
+
+    try:
+        added = sitesignal.import_handoff(FIXTURE, alias)
+    finally:
+        assert {
+            path: path.read_bytes() for path in tmp_path.glob("foreign.sqlite3*")
+        } == before
+    assert added == 2
+    with closing(sqlite3.connect(checked)) as db:
+        assert db.execute("SELECT count(*) FROM accounts").fetchone() == (2,)
 
 
 def test_import_tracks_fixture_accounts_and_drafts_without_sending(

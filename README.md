@@ -40,6 +40,7 @@ the `accounts` and `outreach_drafts` tables of the local SQLite ledger
 in a SQLite viewer to inspect the tracked accounts, source ranks and draft text.
 Reimporting reports zero new records for IDs already present and does not
 overwrite their data. Ranks are from the file that first added each account.
+Replacing or swapping the ledger file while an import is running is unsupported.
 
 This is a hypothetical sales workflow, not evidence of real customers or sent
 email. The import has no delivery or approval path and does not add mailbox

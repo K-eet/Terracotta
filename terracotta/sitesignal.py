@@ -1,5 +1,6 @@
 import json
 from contextlib import closing
+from os.path import realpath
 from pathlib import Path
 from sqlite3 import SQLITE_READONLY_ROLLBACK, Connection, OperationalError, connect
 from typing import Annotated, Literal, Self
@@ -121,7 +122,7 @@ def import_handoff(source: Path, database: Path) -> int:
         source.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_keys
     )
     handoff = Handoff.model_validate(payload)
-    database = database.absolute()
+    database = Path(realpath(database))
     inspect_existing_ledger(database)
     database.parent.mkdir(parents=True, exist_ok=True)
     added = 0
