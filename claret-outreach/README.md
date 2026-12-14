@@ -55,7 +55,7 @@ Dates in the past mean the action is overdue. The labels also hold an `extracted
 ## Scoring
 
 Run `make eval` from the repository root to generate actual agent predictions and
-score both the dev set and the [blind held-out sample](HOLDOUT.md). To score a
+score both the dev set and the [AI-annotated held-out sample](HOLDOUT.md). To score a
 prediction file you provide, run this from `claret-outreach/`:
 
 ```bash
