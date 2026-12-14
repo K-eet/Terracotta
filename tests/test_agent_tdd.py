@@ -168,6 +168,45 @@ def test_external_delivery_failure_sender_is_not_a_contact_candidate(
     assert thread.next_action.action == "fix_address"
 
 
+@pytest.mark.parametrize(
+    "reply_address", ["second@external.test", "postmaster@external.test"]
+)
+def test_known_reply_sender_with_delivery_wording_still_competes_for_match(
+    dataset: Dataset, dev_labels: list[Label], reply_address: str
+) -> None:
+    data = dataset.model_copy(deep=True)
+    label = next(
+        label for label in dev_labels if label.next_action.action == "fix_address"
+    )
+    box = next(box for box in data.mailbox.mailboxes if box.user_id == label.owner_id)
+    box.value = [
+        message for message in box.value if message.conversationId == label.thread_id
+    ]
+    data.mailbox.mailboxes = [box]
+    reply = next(
+        message for message in box.value if message.subject.startswith("Undeliverable:")
+    )
+    reply.subject = "Re: Introduction"
+    reply.body.content = "Our report couldn't be delivered to the board."
+    reply.from_.emailAddress.address = reply_address
+    company = next(
+        company
+        for company in data.crm.companies
+        if company.company_id == label.company_id
+    )
+    contact = next(
+        contact for contact in company.contacts if contact.email == label.contact_email
+    )
+    company.contacts.append(
+        contact.model_copy(update={"contact_id": "second", "email": reply_address})
+    )
+
+    (thread,) = assess(data, as_of=data.team.lender.today, rules=Rules())
+
+    assert thread.contact_email is None
+    assert thread.next_action.action == "review_match"
+
+
 def test_calendar_event_is_evidence_for_booked_meeting(
     dataset: Dataset, dev_labels: list[Label]
 ) -> None:

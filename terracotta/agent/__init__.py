@@ -1,7 +1,7 @@
 import re
 from calendar import monthrange
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from heapq import merge
@@ -200,20 +200,31 @@ def _domain(email: str) -> str:
     return email.lower().rpartition("@")[2]
 
 
-def _external_participants(messages: list[_Message], lender_domain: str) -> set[str]:
+_DELIVERY_SYSTEM_LOCAL_PARTS = {"mailer-daemon", "postmaster"}
+
+
+def _external_participants(
+    messages: list[_Message], lender_domain: str, known_contacts: Set[str]
+) -> set[str]:
     participants = set()
     for item in messages:
         message = item.message
         if message.meetingMessageType:
             continue
-        if not item.outbound and is_delivery_failure(message, item.text):
-            continue
         recipients = message.toRecipients if item.outbound else [message.from_]
         for recipient in recipients:
             email = recipient.emailAddress.address.strip().lower()
             local, _, domain = email.rpartition("@")
-            if local and domain and domain != lender_domain:
-                participants.add(email)
+            if not local or not domain or domain == lender_domain:
+                continue
+            if (
+                not item.outbound
+                and local in _DELIVERY_SYSTEM_LOCAL_PARTS
+                and email not in known_contacts
+                and is_delivery_failure(message, item.text)
+            ):
+                continue
+            participants.add(email)
     return participants
 
 
@@ -230,7 +241,9 @@ class _CRMIndex:
     def match(
         self, messages: list[_Message], owner_id: str, lender_domain: str
     ) -> tuple[str | None, Company | None, str | None, str | None]:
-        participants = _external_participants(messages, lender_domain)
+        participants = _external_participants(
+            messages, lender_domain, self.by_contact.keys()
+        )
         if not participants:
             return None, None, None, None
 
