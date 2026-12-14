@@ -55,12 +55,28 @@ Dates in the past mean the action is overdue. The labels also hold an `extracted
 ## Scoring
 
 Run `make eval` from the repository root to generate actual agent predictions and
-score both the dev set and the [AI-annotated held-out sample](HOLDOUT.md). To score a
-prediction file you provide, run this from `claret-outreach/`:
+score both the dev set and the [AI-annotated held-out sample](HOLDOUT.md). It uses
+temporary JSON and CSV files and removes them before exiting; it does not leave
+a `predictions.json` for the standalone scorer.
+
+To export and score directly, run this from the repository root after `make install`:
 
 ```bash
-python3 score.py predictions.json
+(
+  set -e
+  output_dir="$(mktemp -d)"
+  trap 'rm -r "$output_dir"' EXIT
+  uv run --locked python -m scripts.export_predictions \
+    --json "$output_dir/predictions.json" --csv "$output_dir/predictions.csv"
+  uv run --locked python claret-outreach/score.py --require-complete \
+    "$output_dir/predictions.json"
+  uv run --locked python claret-outreach/score.py --require-complete \
+    "$output_dir/predictions.json" claret-outreach/labels_heldout.json
+)
 ```
+
+The example also cleans up its outputs. To keep the export, pass your own JSON
+and CSV paths and skip the temporary directory and cleanup.
 
 Write predictions keyed by `conversationId`:
 
@@ -69,6 +85,11 @@ Write predictions keyed by `conversationId`:
 ```
 
 A list of `{"thread_id", "status", "due_date"}` objects or a CSV also works. Without a second argument it scores against `labels_dev.json`. The original brief anticipated judge-supplied labels for all 210 other threads; this repository's held-out sample covers 60 of them. **Predict every thread**: a missing labelled thread counts as wrong. Use `--require-complete` to reject an incomplete mailbox export.
+
+The default export uses the fixture date and covers all 250 threads. An export
+with an earlier `--as-of` can exclude threads that had not started yet. The
+scorer still uses the full fixture for `--require-complete` and the full chosen
+label set for accuracy, so an earlier snapshot is not comparable to `make eval`.
 
 The score measures status agreement on the synthetic fixture, not action
 safety or draft quality. Due-date agreement is informational; the held-out
