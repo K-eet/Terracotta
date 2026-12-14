@@ -2,7 +2,6 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Input } from "@devin/ds-kit";
 import type { Owner, ThreadAssessment } from "../contracts.generated";
 import { useDemoSummary } from "./demo-summary";
 import {
@@ -95,9 +94,9 @@ function Queue() {
           )}
           <label className="search-field">
             <span className="sr-only">Search companies or contacts</span>
-            <Input
+            <input
               value={search}
-              onValueChange={setSearch}
+              onChange={(event) => setSearch(event.currentTarget.value)}
               placeholder="Search companies or contacts…"
             />
           </label>

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Button, Textarea } from "@devin/ds-kit";
 import type {
   Draft,
   DraftReview,
@@ -162,7 +161,7 @@ function DraftEditor({
             </div>
             <label className="draft-body-label">
               <span>Draft body</span>
-              <Textarea
+              <textarea
                 aria-label="Draft body"
                 value={body}
                 readOnly={!pending}
@@ -189,9 +188,9 @@ function DraftEditor({
             </div>
             {pending ? (
               <div className="draft-actions">
-                <Button
-                  variant="primary-accent"
-                  className="primary-button"
+                <button
+                  type="button"
+                  className="action-button primary-button"
                   disabled={busy || !body.trim() || missingRecipient}
                   onClick={() => void review("approved")}
                 >
@@ -200,28 +199,31 @@ function DraftEditor({
                     : isNote
                       ? "Approve without sending"
                       : "Approve & simulate send"}
-                </Button>
-                <Button
-                  variant="secondary"
+                </button>
+                <button
+                  type="button"
+                  className="action-button"
                   disabled={busy || body === draft.body || !body.trim()}
                   onClick={() => void review("pending")}
                 >
                   Save edits
-                </Button>
-                <Button
-                  variant="ghost"
+                </button>
+                <button
+                  type="button"
+                  className="action-button ghost-button"
                   disabled={busy}
                   onClick={() => void generate()}
                 >
                   Regenerate draft
-                </Button>
-                <Button
-                  variant="ghost"
+                </button>
+                <button
+                  type="button"
+                  className="action-button ghost-button"
                   disabled={busy}
                   onClick={() => void review("dismissed")}
                 >
                   Dismiss
-                </Button>
+                </button>
               </div>
             ) : (
               <p className="decision-note">
@@ -254,14 +256,14 @@ function DraftEditor({
               Create a draft from the thread’s context, then edit and review it
               before recording your decision.
             </p>
-            <Button
-              className="primary-button"
-              variant="primary-accent"
+            <button
+              type="button"
+              className="action-button primary-button"
               disabled={busy}
               onClick={() => void generate()}
             >
               {busy ? "Preparing draft…" : "Generate draft"}
-            </Button>
+            </button>
           </div>
         )}
         {error && (

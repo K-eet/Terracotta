@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Button } from "@devin/ds-kit";
 import type { Owner, ThreadAssessment } from "../contracts.generated";
 import { ApiError } from "./api-error";
 import { demoRequest } from "./demo-api";
@@ -167,9 +166,9 @@ export function ErrorState({
         <p>{error}</p>
       </div>
       {retry && (
-        <Button variant="secondary" onClick={retry}>
+        <button type="button" className="action-button" onClick={retry}>
           Try again
-        </Button>
+        </button>
       )}
     </div>
   );

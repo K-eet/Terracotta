@@ -1,6 +1,5 @@
 "use client";
 import { useState } from "react";
-import { Button } from "@devin/ds-kit";
 import type { Rules } from "../../contracts.generated";
 import { ErrorState, Loading, PageTitle, request, useResource } from "../ui";
 
@@ -122,9 +121,13 @@ function RuleEditor({ initial }: { initial: Rules }) {
       )}
       <div className="rules-footer">
         <p>No outreach is sent or scheduled automatically.</p>
-        <Button type="submit" variant="primary" disabled={busy}>
+        <button
+          type="submit"
+          className="action-button neutral-button"
+          disabled={busy}
+        >
           {busy ? "Saving…" : "Save timing rules"}
-        </Button>
+        </button>
       </div>
     </form>
   );
