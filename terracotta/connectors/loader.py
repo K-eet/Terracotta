@@ -40,6 +40,19 @@ from terracotta.dataset import (
 )
 
 GMAIL_TOKEN_URL = "https://oauth2.googleapis.com/token"
+_PUBLIC_EMAIL_DOMAINS = frozenset(
+    {
+        "gmail.com",
+        "googlemail.com",
+        "outlook.com",
+        "hotmail.com",
+        "live.com",
+        "icloud.com",
+        "yahoo.com",
+        "proton.me",
+        "protonmail.com",
+    }
+)
 
 
 def _graph_token_url(tenant_id: str) -> str:
@@ -157,7 +170,11 @@ def _default_team(
     bank_holidays: tuple[date, ...],
 ) -> Team:
     first_email = mailboxes[0].userPrincipalName if mailboxes else ""
-    domain = first_email.rpartition("@")[2].strip().lower() or "localhost"
+    inferred_domain = first_email.rpartition("@")[2].strip().lower()
+    if not inferred_domain or inferred_domain in _PUBLIC_EMAIL_DOMAINS:
+        domain = "localhost.invalid"
+    else:
+        domain = inferred_domain
     users = [
         TeamMember(
             user_id=box.user_id,

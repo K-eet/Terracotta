@@ -213,6 +213,45 @@ def test_load_dataset_from_env_gmail_end_to_end() -> None:
     assert assessments[0].status == "live"
 
 
+def test_personal_gmail_owner_keeps_external_gmail_contacts() -> None:
+    sent_ms = str(int(datetime(2026, 12, 2, 11, 0, tzinfo=UTC).timestamp() * 1000))
+    msg = {
+        "id": "g-personal",
+        "threadId": "gmail-personal-1",
+        "labelIds": ["SENT"],
+        "internalDate": sent_ms,
+        "payload": {
+            "mimeType": "text/plain",
+            "headers": [
+                {"name": "Subject", "value": "Quick intro"},
+                {"name": "From", "value": "owner@gmail.com"},
+                {"name": "To", "value": "prospect@gmail.com"},
+            ],
+            "body": {"data": _b64("Would love to chat next week.")},
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/messages"):
+            return httpx.Response(200, json={"messages": [{"id": "g-personal"}]})
+        return httpx.Response(200, json=msg)
+
+    dataset = load_dataset_from_env(
+        {
+            "TERRACOTTA_MAILBOX_SOURCE": "gmail",
+            "TERRACOTTA_OWNER_EMAIL": "owner@gmail.com",
+            "TERRACOTTA_GMAIL_ACCESS_TOKEN": "tok-gmail",
+        },
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+
+    assert dataset.team.lender.domain == "localhost.invalid"
+    assessments = assess(
+        dataset, as_of=datetime(2026, 12, 13, tzinfo=UTC).date(), rules=Rules()
+    )
+    assert assessments[0].contact_email == "prospect@gmail.com"
+
+
 def test_api_returns_503_when_live_connector_config_is_missing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
