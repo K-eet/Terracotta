@@ -114,9 +114,12 @@ def _part_charset(part: dict[str, Any]) -> str:
     content_type = _extract_headers(part).get("content-type")
     if not content_type:
         return "utf-8"
-    probe = EmailMessage()
-    probe["Content-Type"] = content_type
-    charset = probe.get_content_charset()
+    try:
+        probe = EmailMessage()
+        probe["Content-Type"] = content_type
+        charset = probe.get_content_charset()
+    except (HeaderParseError, TypeError, ValueError):
+        return "utf-8"
     return charset or "utf-8"
 
 
