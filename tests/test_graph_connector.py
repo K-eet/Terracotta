@@ -81,12 +81,16 @@ def _folder_response(path: str) -> httpx.Response | None:
 
 def test_graph_connector_paginates_next_link_and_applies_since_filter() -> None:
     requests_seen: list[tuple[str, dict[str, str]]] = []
-    page2_url = f"{GRAPH_BASE_URL}/me/messages?$skiptoken=page-2"
+    page2_url = f"{GRAPH_BASE_URL}/me/mailFolders/inbox/messages?$skiptoken=page-2"
 
     def handler(request: httpx.Request) -> httpx.Response:
         if folder := _folder_response(request.url.path):
             return folder
         requests_seen.append((str(request.url), dict(request.url.params)))
+        if request.url.path.endswith("/mailFolders/sentitems/messages"):
+            return httpx.Response(
+                200, json={"value": [_graph_message("m-1", "conv-1")]}
+            )
         if request.url.params.get("$skiptoken") == "page-2":
             return httpx.Response(
                 200,
@@ -109,7 +113,7 @@ def test_graph_connector_paginates_next_link_and_applies_since_filter() -> None:
         return httpx.Response(
             200,
             json={
-                "value": [_graph_message("m-1", "conv-1")],
+                "value": [],
                 "@odata.nextLink": page2_url,
             },
         )
@@ -123,11 +127,15 @@ def test_graph_connector_paginates_next_link_and_applies_since_filter() -> None:
 
     assert result.provider == "graph"
     assert result.skipped == ()
-    assert [m.id for m in result.mailbox.value] == ["m-1", "m-2"]
+    assert [m.id for m in result.mailbox.value] == ["m-2", "m-1"]
     assert {f.wellKnownName: f.id for f in result.mailbox.mailFolders} == {
         "inbox": "folder-inbox",
         "sentitems": "folder-sent",
     }
+    assert all(
+        "/mailFolders/inbox/messages" in url or "/mailFolders/sentitems/messages" in url
+        for url, _ in requests_seen
+    )
     assert requests_seen[0][1]["$filter"] == "receivedDateTime ge 2026-12-01T00:00:00Z"
     assert requests_seen[1][0] == page2_url
 
@@ -222,6 +230,8 @@ def test_graph_connector_skips_drafts_and_malformed_messages() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if folder := _folder_response(request.url.path):
             return folder
+        if request.url.path.endswith("/mailFolders/sentitems/messages"):
+            return httpx.Response(200, json={"value": []})
         return httpx.Response(200, json={"value": malformed_batch})
 
     http = ReadOnlyHttpClient(

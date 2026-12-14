@@ -197,7 +197,29 @@ class GraphMailboxConnector:
     def _fetch_messages(
         self, *, since: datetime | None
     ) -> tuple[list[GraphMessage], list[SkippedMessage]]:
-        url: str | None = f"{self._base_url}/{self._mailbox_path}/messages"
+        messages: list[GraphMessage] = []
+        skipped: list[SkippedMessage] = []
+        seen_ids: set[str] = set()
+
+        for well_known in ("inbox", "sentitems"):
+            folder_messages, folder_skipped = self._fetch_folder_messages(
+                well_known, since=since, seen_ids=seen_ids
+            )
+            messages.extend(folder_messages)
+            skipped.extend(folder_skipped)
+
+        return messages, skipped
+
+    def _fetch_folder_messages(
+        self,
+        well_known: Literal["inbox", "sentitems"],
+        *,
+        since: datetime | None,
+        seen_ids: set[str],
+    ) -> tuple[list[GraphMessage], list[SkippedMessage]]:
+        url: str | None = (
+            f"{self._base_url}/{self._mailbox_path}/mailFolders/{well_known}/messages"
+        )
         initial_params: dict[str, str] = {
             "$top": str(self._page_size),
             "$orderby": "receivedDateTime desc",
@@ -229,7 +251,9 @@ class GraphMailboxConnector:
             for raw in raw_items:
                 parsed, skipped_item = _parse_graph_message(raw)
                 if parsed is not None:
-                    messages.append(parsed)
+                    if parsed.id not in seen_ids:
+                        seen_ids.add(parsed.id)
+                        messages.append(parsed)
                 elif skipped_item is not None:
                     skipped.append(skipped_item)
 
