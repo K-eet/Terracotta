@@ -680,6 +680,95 @@ def test_referral_approval_starts_new_thread(
         assert_status(client.post(f"/api/threads/{intro_id}/draft", params=params), 200)
 
 
+def test_colliding_referral_uses_owner_scoped_storage_for_intro_and_follow_up(
+    dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = dataset.model_copy(deep=True)
+    referral = next(
+        thread
+        for thread in assess(data, as_of=data.team.lender.today, rules=Rules())
+        if thread.next_action.action == "add_contact_and_start_thread"
+        and thread.extracted.referred_contact
+        and thread.extracted.referred_contact.email
+    )
+    raw_id = referral.thread_id
+    owner = next(
+        box for box in data.mailbox.mailboxes if box.user_id == referral.owner_id
+    )
+    other = next(box for box in data.mailbox.mailboxes if box.user_id != owner.user_id)
+    owner.value = [
+        message for message in owner.value if message.conversationId == raw_id
+    ]
+    other.value = [
+        next(message for message in other.value if not message.meetingMessageType)
+    ]
+    other.value[0].conversationId = raw_id
+    data.mailbox.mailboxes = [owner, other]
+    ids = data.thread_ids_by_mailbox()
+    public_id = ids[owner.user_id, raw_id]
+    assert public_id != raw_id
+    intro_id = f"intro:{public_id}"
+    db = tmp_path / "colliding-referral.sqlite3"
+    repository = SQLiteRepository(db)
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(db))
+    monkeypatch.setattr(main, "get_dataset", lambda: data)
+    main.cached_assessments.cache_clear()
+    params = {"owner_id": owner.user_id}
+    approval = {**params, "state": "approved"}
+    try:
+        with TestClient(app) as client:
+            draft_path = f"/api/threads/{public_id}/draft"
+            response = client.post(draft_path, params=params)
+            assert_status(response, 200)
+            draft = Draft.model_validate(response.json())
+            assert draft.kind == "new_intro"
+            repository.save_draft(
+                draft.model_copy(
+                    update={"thread_id": raw_id, "to_email": "wrong@example.com"}
+                )
+            )
+            assert_status(client.patch(draft_path, json=approval), 422)
+            assert repository.list_simulated_sends() == ()
+            assert_status(client.post(draft_path, params=params), 200)
+            approved = client.patch(draft_path, json=approval)
+            assert_status(approved, 200)
+            assert approved.json()["thread_id"] == public_id
+
+            intro_path = f"/api/threads/{intro_id}"
+            intro = client.get(intro_path)
+            assert_status(intro, 200)
+            assert intro.json()["contact_email"] == draft.to_email
+            assert_status(
+                client.get(f"/api/threads/intro:{ids[other.user_id, raw_id]}"), 404
+            )
+            follow_up = client.post(f"{intro_path}/draft", params=params)
+            assert_status(follow_up, 200)
+            assert follow_up.json()["kind"] == "reply"
+            assert follow_up.json()["to_email"] == draft.to_email
+            assert follow_up.json()["subject"] == f"Re: {draft.subject}"
+            assert (
+                client.get(f"{intro_path}/draft", params=params).json()
+                == follow_up.json()
+            )
+            approved = client.patch(f"{intro_path}/draft", json=approval)
+            assert_status(approved, 200)
+            assert approved.json()["thread_id"] == intro_id
+            assert [
+                (send.owner_id, send.thread_id, send.kind)
+                for send in repository.list_simulated_sends()
+            ] == [
+                (owner.user_id, raw_id, "new_intro"),
+                (owner.user_id, f"intro:{raw_id}", "reply"),
+            ]
+            updated = client.get(intro_path)
+            assert_status(updated, 200)
+            assert follow_up.json()["body"][:500] in {
+                item["excerpt"] for item in updated.json()["evidence"]
+            }
+    finally:
+        main.cached_assessments.cache_clear()
+
+
 def test_referral_approval_requires_a_recipient(
     client: TestClient,
     dataset: Dataset,
