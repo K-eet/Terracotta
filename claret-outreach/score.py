@@ -94,42 +94,50 @@ def add_row(out, thread_id, row, where):
     out[thread_id] = {"status": status, "due_date": flat_due or nested_due}
 
 
+def load_csv_predictions(path):
+    predictions = {}
+    with path.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle, strict=True)
+        fields = reader.fieldnames or []
+        if len(fields) != len(set(fields)) or not {"thread_id", "status"} <= set(fields):
+            raise ValueError(f"{path.name}: CSV needs unique headers including thread_id and status")
+        for row in reader:
+            where = f"{path.name}:{reader.line_num}"
+            if None in row:
+                raise ValueError(f"{where}: unexpected extra CSV fields")
+            scoring_fields = {
+                "status": row["status"],
+                "due_date": (row.get("due_date") or "").strip() or None,
+            }
+            add_row(predictions, (row["thread_id"] or "").strip(), scoring_fields, where)
+    return predictions
+
+
 def load_predictions(path):
-    p = Path(path)
-    out = {}
-    if p.suffix.lower() == ".csv":
-        with p.open(encoding="utf-8", newline="") as f:
-            reader = csv.DictReader(f, strict=True)
-            fields = reader.fieldnames or []
-            if len(fields) != len(set(fields)) or not {"thread_id", "status"} <= set(fields):
-                raise ValueError(f"{p.name}: CSV needs unique headers including thread_id and status")
-            for row in reader:
-                where = f"{p.name}:{reader.line_num}"
-                if None in row:
-                    raise ValueError(f"{where}: unexpected extra CSV fields")
-                row.pop("next_action", None)
-                row["due_date"] = (row.get("due_date") or "").strip() or None
-                add_row(out, (row["thread_id"] or "").strip(), row, where)
-        return out
-    data = read_json(p)
+    path = Path(path)
+    if path.suffix.lower() == ".csv":
+        return load_csv_predictions(path)
+
+    predictions = {}
+    data = read_json(path)
     if isinstance(data, dict) and "predictions" in data:
         if set(data) != {"predictions"} or not isinstance(data["predictions"], list):
-            raise ValueError(f"{p.name}: predictions wrapper must contain only a list")
+            raise ValueError(f"{path.name}: predictions wrapper must contain only a list")
         data = data["predictions"]
     if isinstance(data, list):
         for i, row in enumerate(data, 1):
-            where = f"{p.name} row {i}"
+            where = f"{path.name} row {i}"
             if not isinstance(row, dict):
                 raise ValueError(f"{where}: expected an object")
             tid = next((row[k] for k in ("thread_id", "conversationId", "id") if k in row), None)
-            add_row(out, tid, row, where)
+            add_row(predictions, tid, row, where)
     elif isinstance(data, dict):
         for tid, value in data.items():
             row = value if isinstance(value, dict) else {"status": value}
-            add_row(out, tid, row, p.name)
+            add_row(predictions, tid, row, path.name)
     else:
-        raise ValueError(f"{p.name}: expected a JSON object, a JSON list or a CSV")
-    return out
+        raise ValueError(f"{path.name}: expected a JSON object, a JSON list or a CSV")
+    return predictions
 
 
 def load_labels(path):
