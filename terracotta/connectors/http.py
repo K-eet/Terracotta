@@ -241,9 +241,10 @@ class ReadOnlyHttpClient:
             if response.status_code in _RETRYABLE_STATUSES:
                 if attempt < self._retry_policy.max_retries:
                     delay = self._retry_delay(response, attempt)
-                    self._sleep(delay)
-                    attempt += 1
-                    continue
+                    if delay is not None:
+                        self._sleep(delay)
+                        attempt += 1
+                        continue
                 if response.status_code == 429:
                     raise ThrottledError(
                         "Mailbox API rate limit persisted after retries"
@@ -278,12 +279,14 @@ class ReadOnlyHttpClient:
         with httpx.Client(timeout=15.0) as client:
             return client.get(url, params=params, headers=headers)
 
-    def _retry_delay(self, response: httpx.Response, attempt: int) -> float:
+    def _retry_delay(self, response: httpx.Response, attempt: int) -> float | None:
         retry_after = parse_retry_after(
             response.headers.get("Retry-After"), now=self._clock()
         )
         if retry_after is not None:
-            return min(retry_after, self._retry_policy.max_delay_seconds)
+            if retry_after > self._retry_policy.max_delay_seconds:
+                return None
+            return retry_after
         return self._backoff(attempt)
 
     def _backoff(self, attempt: int) -> float:

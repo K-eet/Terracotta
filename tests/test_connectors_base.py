@@ -160,6 +160,30 @@ def test_http_client_raises_throttled_when_429_retries_exhausted() -> None:
     assert slept == [0.5, 1.0]
 
 
+def test_http_client_does_not_cut_short_retry_after_above_max_delay() -> None:
+    slept: list[float] = []
+    calls = 0
+
+    def handler(_: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(429, headers={"Retry-After": "120"})
+
+    http = ReadOnlyHttpClient(
+        StaticTokenProvider("tok-1"),
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+        retry_policy=RetryPolicy(
+            max_retries=3, base_delay_seconds=1.0, max_delay_seconds=30.0
+        ),
+        sleep=slept.append,
+    )
+
+    with pytest.raises(ThrottledError):
+        http.get_json("https://api.example.test/messages")
+    assert calls == 1
+    assert slept == []
+
+
 def test_http_client_refreshes_once_on_401() -> None:
     seen_auth: list[str] = []
 
