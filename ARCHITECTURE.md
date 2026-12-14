@@ -71,7 +71,8 @@ times are available, they must agree. This does not reconcile a calendar feed
 or infer a cancellation from email prose.
 The message model does not link acceptances to individual invites. An undated
 replacement stays undated if an acceptance only supplies a previously cancelled
-start time; a late acceptance of the old invite can look the same.
+start time. Conversely, a late acceptance meant for the cancelled invite can
+pick up or confirm an explicitly re-invited time.
 Time zones in free-text confirmations are not parsed; a same-clock match can pair different instants.
 
 | Method and path | Contract |

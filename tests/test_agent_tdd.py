@@ -542,35 +542,44 @@ def test_late_acceptance_does_not_replace_a_new_invite(
 
 
 @pytest.mark.parametrize(
-    ("reply", "reinvite", "reply_after_start", "calendar_event", "disposition"),
+    ("reply", "reinvite_days", "reply_after_start", "calendar_event", "disposition"),
     [
-        ("Thanks, noted.", False, False, "dated_acceptance", "cancelled"),
-        ("Can we try another day?", False, False, "dated_acceptance", None),
-        ("Can we try another day?", True, False, "dated_acceptance", None),
+        ("Thanks, noted.", 0, False, "dated_acceptance", "cancelled"),
+        ("Can we try another day?", 0, False, "dated_acceptance", None),
+        ("Can we try another day?", 1, False, "dated_acceptance", None),
         (
             "I can't make it. Are you free Monday instead?",
-            True,
+            1,
+            False,
+            "dated_acceptance",
+            None,
+        ),
+        (
+            "Sorry, I can't make it. Are you free Monday instead?",
+            1,
             False,
             "dated_acceptance",
             None,
         ),
         (
             "If I can't make it, I'll let you know.",
-            True,
+            1,
             False,
             "dated_acceptance",
             "upcoming",
         ),
-        ("Could you send an agenda?", True, False, "dated_acceptance", "upcoming"),
-        ("Could you send the slides?", True, True, "dated_acceptance", None),
-        ("Could you send an agenda?", True, False, "cancellation", "cancelled"),
-        ("Could you send an agenda?", True, False, "undated_acceptance", "upcoming"),
+        ("Could you send an agenda?", 1, False, "dated_acceptance", "upcoming"),
+        ("Could you send the slides?", 1, True, "dated_acceptance", None),
+        ("Could you send the slides?", 1, True, "undated_acceptance", None),
+        ("Could you send an agenda?", 1, False, "cancellation", "cancelled"),
+        ("Could you send an agenda?", 2, False, "cancellation", "cancelled"),
+        ("Could you send an agenda?", 1, False, "undated_acceptance", "upcoming"),
     ],
 )
 def test_reply_after_cancellation(
     dataset: Dataset,
     reply: str,
-    reinvite: bool,
+    reinvite_days: int,
     reply_after_start: bool,
     calendar_event: str,
     disposition: str | None,
@@ -607,20 +616,27 @@ def test_reply_after_cancellation(
         }
     )
     box.value = [invite, cancellation]
-    if reinvite:
+    followup_start = GraphTime(
+        dateTime=sent + timedelta(days=reinvite_days or 1), timeZone="UTC"
+    )
+    if reinvite_days:
         box.value.append(
             invite.model_copy(
-                update={"id": "reinvite", "sentDateTime": response.sentDateTime}
+                update={
+                    "id": "reinvite",
+                    "sentDateTime": response.sentDateTime,
+                    "startDateTime": followup_start,
+                }
             )
         )
         response.sentDateTime += timedelta(minutes=1)
     if reply_after_start:
-        response.sentDateTime += timedelta(days=2)
+        response.sentDateTime += timedelta(days=reinvite_days + 1)
     box.value.append(response)
 
     as_of = response.sentDateTime.date()
     (thread,) = assess(data, as_of=as_of, rules=Rules())
-    if not reinvite and disposition == "cancelled":
+    if not reinvite_days and disposition == "cancelled":
         assert thread.meeting_disposition == "cancelled"
         assert thread.next_action.action == "review_cancellation"
         assert [item.source_id for item in thread.evidence] == [
@@ -642,9 +658,7 @@ def test_reply_after_cancellation(
                 ),
                 "sentDateTime": response.sentDateTime + timedelta(minutes=1),
                 "startDateTime": (
-                    None
-                    if calendar_event == "undated_acceptance"
-                    else invite.startDateTime
+                    None if calendar_event == "undated_acceptance" else followup_start
                 ),
             }
         )
@@ -652,7 +666,7 @@ def test_reply_after_cancellation(
         (after_acceptance,) = assess(data, as_of=as_of, rules=Rules())
         if disposition is not None:
             assert after_acceptance.meeting_disposition == disposition
-            assert after_acceptance.extracted.meeting == sent + timedelta(days=1)
+            assert after_acceptance.extracted.meeting == followup_start.dateTime
             assert after_acceptance.next_action.action == (
                 "review_cancellation"
                 if disposition == "cancelled"

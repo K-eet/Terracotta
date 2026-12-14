@@ -233,7 +233,7 @@ _RESCHEDULE = re.compile(
     r"\b(?:reschedul(?:e[ds]?|ing)|mov(?:e[ds]?|ing))\b", re.IGNORECASE
 )
 _RESCHEDULE_REQUEST = re.compile(
-    r"(?:^|[.!?]\s+)(?:i (?:can['’]t|cannot) make it(?=[.!?]|$)|"
+    r"(?:^|[.!?]\s+)(?:(?:sorry,\s+)?i (?:can['’]t|cannot) make it(?=[.!?]|$)|"
     r"(?:can|could) we try another (?:day|time)\b)",
     re.IGNORECASE,
 )
