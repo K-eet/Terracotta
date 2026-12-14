@@ -67,3 +67,20 @@ connecting a real mailbox or deploying with real data, bind owner IDs to
 authenticated sessions, configure row-level security, and vet the provider's
 handling of email content. This foundation does not configure a live Vercel or
 Supabase deployment.
+
+## Repository map
+
+- [Web workspace](web/src/app): start at My actions, open a conversation to
+  inspect the evidence, then review the draft. Approval is simulated locally.
+- [API](api/main.py) and [local repository](api/repository.py): serve the queue
+  and save rules, drafts and simulated sends in SQLite.
+- [Agent](terracotta/agent) and [drafting](terracotta/drafting): assess threads
+  and turn the suggested action into a pending draft.
+- [Fixture and scoring guide](claret-outreach/README.md): the bundled mail,
+  CRM and team data are synthetic. Ashbrook Growth Capital and the people in
+  the exports are fictional, not client mailbox data.
+- [Archived challenge brief](claret-outreach/02_Claret_Capital_Outreach_Agent.md):
+  the historical Claret-named specification, not a current product or
+  integration contract.
+- [Supabase placeholder](supabase/README.md): unsupported; no deployment
+  or credentials are needed for the local workflow.
