@@ -75,6 +75,12 @@ def get_wall_time() -> datetime:
     return datetime.now(UTC)
 
 
+def _simulated_sent_at(as_of: date, now: datetime) -> datetime:
+    if now.date() > as_of:
+        return datetime.combine(as_of, time.max, tzinfo=UTC)
+    return datetime.combine(as_of, now.timetz())
+
+
 AsOf = Annotated[date, Depends(get_as_of)]
 WallTime = Annotated[datetime, Depends(get_wall_time)]
 
@@ -442,11 +448,7 @@ def review_draft(
     _require_owner(thread, review.owner_id)
     if review.state == "approved":
         _require_resolved_match(thread)
-    sent_at = (
-        datetime.combine(as_of, time.max, tzinfo=UTC)
-        if now.date() > as_of
-        else datetime.combine(as_of, now.timetz())
-    )
+    sent_at = _simulated_sent_at(as_of, now)
     expected_kind, expected_to_email = draft_target(thread)
     try:
         reviewed = repository.save_review(

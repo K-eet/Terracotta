@@ -1,5 +1,6 @@
 import json
 from contextlib import closing
+from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from sqlite3 import Connection, connect
@@ -18,6 +19,12 @@ class DraftFromFuture(Exception):
 
 class InvalidDraftApproval(Exception):
     pass
+
+
+@dataclass(frozen=True)
+class _DraftRecord:
+    draft: Draft
+    created_as_of: date | None
 
 
 class Repository(Protocol):
@@ -51,7 +58,7 @@ class SQLiteRepository:
         legacy_draft_as_of: date | None = None,
     ) -> None:
         self.path = path
-        self.default_rules = default_rules
+        self.default_rules = default_rules if default_rules is not None else Rules()
         self.legacy_draft_as_of = legacy_draft_as_of
 
     def get_rules(self) -> Rules:
@@ -59,7 +66,7 @@ class SQLiteRepository:
             row = db.execute("SELECT payload FROM rules WHERE id = 1").fetchone()
         if row is not None:
             return Rules.model_validate_json(row[0])
-        return self.default_rules.model_copy() if self.default_rules else Rules()
+        return self.default_rules.model_copy()
 
     def save_rules(self, rules: Rules) -> None:
         with closing(self._connect()) as db, db:
@@ -70,7 +77,7 @@ class SQLiteRepository:
     def get_draft(self, thread_id: str, owner_id: str) -> Draft | None:
         with closing(self._connect()) as db:
             record = self._read_draft(db, thread_id, owner_id)
-            return record[0] if record else None
+            return record.draft if record else None
 
     def save_draft(self, draft: Draft, *, as_of: date | None = None) -> None:
         with closing(self._connect()) as db, db:
@@ -95,7 +102,7 @@ class SQLiteRepository:
             record = self._read_draft(db, thread_id, review.owner_id)
             if record is None:
                 return None
-            stored, created_as_of = record
+            stored = record.draft
             body = stored.body if review.body is None else review.body
             if stored.state == "approved":
                 if review.state != "approved" or body != stored.body:
@@ -127,7 +134,7 @@ class SQLiteRepository:
             if stored.state == "approved":
                 draft = stored
             else:
-                earliest = created_as_of or self.legacy_draft_as_of
+                earliest = record.created_as_of or self.legacy_draft_as_of
                 if (
                     review.state == "approved"
                     and earliest
@@ -135,7 +142,7 @@ class SQLiteRepository:
                 ):
                     raise DraftFromFuture()
                 draft = stored.model_copy(update={"body": body, "state": review.state})
-                self._write_draft(db, draft, created_as_of)
+                self._write_draft(db, draft, record.created_as_of)
             if draft.state == "approved" and draft.kind != "note":
                 send = SimulatedSend(
                     thread_id=thread_id,
@@ -169,7 +176,7 @@ class SQLiteRepository:
     @staticmethod
     def _read_draft(
         db: Connection, thread_id: str, owner_id: str
-    ) -> tuple[Draft, date | None] | None:
+    ) -> _DraftRecord | None:
         row = db.execute(
             "SELECT payload FROM drafts WHERE thread_id = ? AND owner_id = ?",
             (thread_id, owner_id),
@@ -177,10 +184,9 @@ class SQLiteRepository:
         if row is None:
             return None
         payload = json.loads(row[0])
-        created_as_of = payload.pop("created_as_of", None)
-        return Draft.model_validate(payload), date.fromisoformat(
-            created_as_of
-        ) if created_as_of else None
+        saved_date = payload.pop("created_as_of", None)
+        created_as_of = date.fromisoformat(saved_date) if saved_date else None
+        return _DraftRecord(Draft.model_validate(payload), created_as_of)
 
     @staticmethod
     def _write_draft(db: Connection, draft: Draft, created_as_of: date | None) -> None:
