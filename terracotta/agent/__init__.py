@@ -302,8 +302,15 @@ class _ThreadState:
     unanswered: int = 0
     evidence: list[Evidence] = field(default_factory=list)
     calendar_booking: bool = False
+    calendar_reinvite: bool = False
     booking_cancelled: bool = False
     cancelled_starts: list[datetime | None] = field(default_factory=list)
+
+    def _was_cancelled(self, meeting: datetime) -> bool:
+        return any(
+            start is not None and _same_meeting_start(meeting, start)
+            for start in self.cancelled_starts
+        )
 
     def meeting_disposition(self, as_of: date) -> MeetingDisposition | None:
         if self.intent.kind != "booked":
@@ -358,6 +365,7 @@ class _ThreadState:
             ):
                 return
             self.booking_cancelled = True
+            self.calendar_reinvite = False
             self.cancelled_starts.append(cancelled_start or current_start)
         else:
             if (
@@ -380,12 +388,15 @@ class _ThreadState:
                         current_start is None
                         or not _same_meeting_start(accepted_start, current_start)
                     )
-                    and any(
-                        start is not None and _same_meeting_start(accepted_start, start)
-                        for start in self.cancelled_starts
-                    )
+                    and self._was_cancelled(accepted_start)
                 ):
                     return
+            if (
+                self.calendar_reinvite
+                and intent.kind == "live"
+                and not intent.reschedules_meeting
+            ):
+                return
             if (
                 self.calendar_booking
                 and intent.meeting_date_conflict
@@ -413,6 +424,17 @@ class _ThreadState:
                     intent.confident = self.intent.confident
             elif intent.kind != "ooo":
                 self.evidence.clear()
+            next_start = intent.extracted.meeting
+            if message.meetingMessageType == "meetingRequest":
+                self.calendar_reinvite = next_start is not None and self._was_cancelled(
+                    next_start
+                )
+            elif (
+                next_start is None
+                or current_start is None
+                or not _same_meeting_start(next_start, current_start)
+            ):
+                self.calendar_reinvite = False
             self.booking_cancelled = False
             self.intent = intent
             if intent.kind != "ooo":

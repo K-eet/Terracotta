@@ -542,11 +542,16 @@ def test_late_acceptance_does_not_replace_a_new_invite(
 
 
 @pytest.mark.parametrize(
-    ("reply", "disposition"),
-    [("Thanks, noted.", "cancelled"), ("Can we try another day?", None)],
+    ("reply", "reinvite", "disposition"),
+    [
+        ("Thanks, noted.", False, "cancelled"),
+        ("Can we try another day?", False, None),
+        ("Can we try another day?", True, None),
+        ("Could you send an agenda?", True, "upcoming"),
+    ],
 )
 def test_reply_after_cancellation(
-    dataset: Dataset, reply: str, disposition: str | None
+    dataset: Dataset, reply: str, reinvite: bool, disposition: str | None
 ) -> None:
     data = dataset.model_copy(deep=True)
     box = data.mailbox.mailboxes[0]
@@ -579,7 +584,15 @@ def test_reply_after_cancellation(
             "sentDateTime": sent + timedelta(minutes=2),
         }
     )
-    box.value = [invite, cancellation, response]
+    box.value = [invite, cancellation]
+    if reinvite:
+        box.value.append(
+            invite.model_copy(
+                update={"id": "reinvite", "sentDateTime": response.sentDateTime}
+            )
+        )
+        response.sentDateTime += timedelta(minutes=1)
+    box.value.append(response)
 
     (thread,) = assess(data, as_of=sent.date(), rules=Rules())
     assert thread.meeting_disposition == disposition
@@ -589,18 +602,32 @@ def test_reply_after_cancellation(
             invite.id,
             cancellation.id,
         ]
-    else:
+    elif disposition is None:
         assert thread.status == "live"
         late_acceptance = invite.model_copy(
             update={
                 "id": "late-acceptance",
                 "meetingMessageType": "meetingAccepted",
-                "sentDateTime": sent + timedelta(minutes=3),
+                "sentDateTime": response.sentDateTime + timedelta(minutes=1),
             }
         )
         box.value.append(late_acceptance)
         (after_acceptance,) = assess(data, as_of=sent.date(), rules=Rules())
         assert after_acceptance == thread
+    else:
+        box.value.append(
+            invite.model_copy(
+                update={
+                    "id": "reinvite-acceptance",
+                    "meetingMessageType": "meetingAccepted",
+                    "sentDateTime": response.sentDateTime + timedelta(minutes=1),
+                }
+            )
+        )
+        (after_acceptance,) = assess(data, as_of=sent.date(), rules=Rules())
+        assert after_acceptance.meeting_disposition == "upcoming"
+        assert after_acceptance.next_action.action == "update_crm_stage"
+        assert after_acceptance.evidence[-1].source_id == "reinvite-acceptance"
 
 
 def test_dated_acceptance_can_replace_an_undated_booking_after_cancellation(
