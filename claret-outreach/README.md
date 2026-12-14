@@ -54,6 +54,10 @@ Dates in the past mean the action is overdue. The labels also hold an `extracted
 
 ## Scoring
 
+Run `make eval` from the repository root to generate actual agent predictions and
+score both the dev set and the [blind held-out sample](HOLDOUT.md). To score a
+prediction file you provide, run this from `claret-outreach/`:
+
 ```bash
 python3 score.py predictions.json
 ```
@@ -64,6 +68,6 @@ Write predictions keyed by `conversationId`:
 {"AAQkAGI2...": {"status": "live", "due_date": "2026-12-15"}}
 ```
 
-A list of `{"thread_id", "status", "due_date"}` objects or a CSV also works. Without a second argument it scores against `labels_dev.json`. Judges run the same script on the held-out labels for the other 210 threads, so **predict every thread**: a missing thread counts as wrong.
+A list of `{"thread_id", "status", "due_date"}` objects or a CSV also works. Without a second argument it scores against `labels_dev.json`. The original brief anticipated judge-supplied labels for all 210 other threads; this repository's held-out sample covers 60 of them. **Predict every thread**: a missing labelled thread counts as wrong. Use `--require-complete` to reject an incomplete mailbox export.
 
 The score is status accuracy. Due-date agreement is printed for information only. A rule that only checks who sent the last message scores about 60%.
