@@ -40,7 +40,7 @@ def assess(
     lender_domain = dataset.team.lender.domain.lower()
     thread_ids = dataset.thread_ids_by_mailbox()
     threads = _mail_threads(dataset, as_of, lender_domain)
-    sends_by_thread = _simulated_threads(simulated_sends, thread_ids, as_of)
+    sends_by_thread = _simulated_threads(simulated_sends, as_of)
 
     results = []
     for key in sorted(threads, key=thread_ids.__getitem__):
@@ -172,27 +172,17 @@ def _mail_threads(
 
 
 def _simulated_threads(
-    sends: Sequence[SimulatedSend], thread_ids: dict[tuple[str, str], str], as_of: date
+    sends: Sequence[SimulatedSend], as_of: date
 ) -> dict[tuple[str, str], list[_SimulatedMessage]]:
-    keys_by_public_id = {
-        (owner_id, thread_id): (owner_id, conversation_id)
-        for (owner_id, conversation_id), thread_id in thread_ids.items()
-    }
     threads: dict[tuple[str, str], list[_SimulatedMessage]] = defaultdict(list)
     for index, send in enumerate(sends):
         if send.sent_at.date() > as_of or (
             send.kind == "new_intro" and not send.to_email
         ):
             continue
-        source_id = send.conversation_id.removeprefix("intro:")
-        key = (send.owner_id, source_id)
-        if key not in thread_ids:
-            key = keys_by_public_id.get(key, key)
-        owner_id, raw_id = key
-        conversation_id = (
-            f"intro:{raw_id}" if source_id != send.conversation_id else raw_id
+        threads[send.owner_id, send.conversation_id].append(
+            _SimulatedMessage(send, index)
         )
-        threads[owner_id, conversation_id].append(_SimulatedMessage(send, index))
     return threads
 
 

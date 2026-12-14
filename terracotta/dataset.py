@@ -192,6 +192,11 @@ class Dataset(BaseModel):
         return set(self.thread_ids_by_mailbox().values())
 
     def thread_ids_by_mailbox(self) -> dict[tuple[str, str], str]:
+        """Map (mailbox owner, Graph conversationId) to public IDs.
+
+        There is no tenant or provider key. A bare ID's URL changes to the
+        qualified form if another mailbox later shares that conversation ID.
+        """
         owners: dict[str, set[str]] = defaultdict(set)
         for box in self.mailbox.mailboxes:
             for message in box.value:

@@ -37,6 +37,14 @@ strict xfail/`it.fails` markers for the behavior you implement.
 
 ## HTTP contracts
 
+Graph thread identity is the pair (mailbox owner, Graph `conversationId`).
+Terracotta assumes a single tenant and provider (Microsoft Graph); neither
+tenant nor provider is part of the key. The public ID is the bare
+`conversationId` unless it starts with the reserved `~` prefix or appears in
+more than one mailbox. If a second mailbox later shares a previously bare ID,
+the thread's URL changes to use the mailbox-qualified `~` form. Drafts and
+simulated sends still use the owner and original Graph ID in storage.
+
 | Method and path | Contract |
 | --- | --- |
 | GET `/api/health` | Ready after all required exports validate (implemented) |
