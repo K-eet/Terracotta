@@ -531,9 +531,14 @@ def test_late_acceptance_does_not_replace_a_new_invite(
         ]
     )
     (booked,) = assess(data, as_of=sent.date(), rules=Rules())
-    assert booked.extracted.meeting == first_start.dateTime
-    assert booked.meeting_disposition == "upcoming"
-    assert booked.evidence[-1].source_id == "rebooked-acceptance"
+    if rebooked_has_start:
+        assert booked.extracted.meeting == first_start.dateTime
+        assert booked.meeting_disposition == "upcoming"
+        assert booked.evidence[-1].source_id == "rebooked-acceptance"
+    else:
+        assert booked.meeting_disposition == "unknown"
+        assert booked.extracted.meeting is None
+        assert "rebooked-acceptance" not in [item.source_id for item in booked.evidence]
 
 
 @pytest.mark.parametrize(

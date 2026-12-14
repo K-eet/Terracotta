@@ -69,6 +69,9 @@ as active. Past, cancelled and undated bookings are not active. A structured
 cancellation applies to the current booking in its thread; when both start
 times are available, they must agree. This does not reconcile a calendar feed
 or infer a cancellation from email prose.
+The message model does not link acceptances to individual invites. An undated
+replacement stays undated if an acceptance only supplies a previously cancelled
+start time; a late acceptance of the old invite can look the same.
 Time zones in free-text confirmations are not parsed; a same-clock match can pair different instants.
 
 | Method and path | Contract |
