@@ -84,6 +84,7 @@ def _build_token_provider(
     scopes: tuple[str, ...],
     env: Mapping[str, str],
     client: httpx.Client | None,
+    require_client_secret: bool = False,
 ) -> TokenProvider:
     access_token = (env.get(f"{prefix}_ACCESS_TOKEN") or "").strip()
     refresh_token = (env.get(f"{prefix}_REFRESH_TOKEN") or "").strip()
@@ -95,6 +96,10 @@ def _build_token_provider(
             raise ConfigurationError(
                 f"Both {prefix}_CLIENT_ID and {prefix}_REFRESH_TOKEN are required "
                 "for OAuth token refresh"
+            )
+        if require_client_secret and not client_secret:
+            raise ConfigurationError(
+                f"{prefix}_CLIENT_SECRET is required for OAuth token refresh"
             )
         return OAuthTokenProvider(
             token_url=token_url,
@@ -158,6 +163,7 @@ def build_connector_from_env(
         scopes=GMAIL_READONLY_SCOPES,
         env=source_env,
         client=client,
+        require_client_secret=True,
     )
     return GmailMailboxConnector(account, ReadOnlyHttpClient(tokens, client=client))
 
@@ -261,6 +267,10 @@ def load_dataset_from_env(
     data_dir_raw = (source_env.get("TERRACOTTA_DATA_DIR") or "").strip()
     if data_dir_raw:
         data_dir = Path(data_dir_raw)
+        if not data_dir.is_dir():
+            raise ConfigurationError(
+                f"TERRACOTTA_DATA_DIR does not exist or is not a directory: {data_dir}"
+            )
         if (data_dir / "crm_export.json").exists():
             crm = read_export(data_dir, "crm_export.json", CRMExport)
         if (data_dir / "signals.json").exists():

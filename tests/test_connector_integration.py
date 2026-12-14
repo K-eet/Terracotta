@@ -54,6 +54,35 @@ def test_build_connector_from_env_requires_credentials_without_leaking_values() 
     assert "TERRACOTTA_GMAIL_CLIENT_ID" in str(exc_info.value)
     assert "super-secret-refresh-token" not in str(exc_info.value)
 
+    with pytest.raises(ConfigurationError) as secret_exc:
+        build_connector_from_env(
+            {
+                "TERRACOTTA_MAILBOX_SOURCE": "gmail",
+                "TERRACOTTA_OWNER_EMAIL": "eleanor@ashbrookgc.com",
+                "TERRACOTTA_GMAIL_CLIENT_ID": "gmail-client-id",
+                "TERRACOTTA_GMAIL_REFRESH_TOKEN": "super-secret-refresh-token",
+            }
+        )
+    assert "TERRACOTTA_GMAIL_CLIENT_SECRET" in str(secret_exc.value)
+    assert "super-secret-refresh-token" not in str(secret_exc.value)
+
+
+def test_load_dataset_from_env_rejects_missing_data_dir() -> None:
+    with pytest.raises(ConfigurationError, match="TERRACOTTA_DATA_DIR"):
+        load_dataset_from_env(
+            {
+                "TERRACOTTA_MAILBOX_SOURCE": "gmail",
+                "TERRACOTTA_OWNER_EMAIL": "eleanor@ashbrookgc.com",
+                "TERRACOTTA_GMAIL_ACCESS_TOKEN": "tok-1",
+                "TERRACOTTA_DATA_DIR": "/nonexistent/terracotta-data-dir",
+            },
+            client=httpx.Client(
+                transport=httpx.MockTransport(
+                    lambda request: httpx.Response(200, json={"messages": []})
+                )
+            ),
+        )
+
 
 def test_load_dataset_from_env_graph_end_to_end_with_api(
     monkeypatch: pytest.MonkeyPatch,
@@ -76,9 +105,7 @@ def test_load_dataset_from_env_graph_end_to_end_with_api(
             )
         if path.endswith("/mailFolders/inbox/messages"):
             return httpx.Response(200, json={"value": []})
-        if path.endswith("/mailFolders/sentitems/messages") or path.endswith(
-            "/me/messages"
-        ):
+        if path.endswith("/mailFolders/sentitems/messages"):
             return httpx.Response(
                 200,
                 json={
