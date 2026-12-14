@@ -427,6 +427,46 @@ def test_gmail_connector_handles_malformed_mime_parameters() -> None:
     assert result.mailbox.value[0].body.content == "Still readable"
 
 
+def test_gmail_connector_decodes_folded_content_type_charset() -> None:
+    latin1_b64 = (
+        base64.urlsafe_b64encode("Café".encode("iso-8859-1"))
+        .decode("ascii")
+        .rstrip("=")
+    )
+    msg = {
+        "id": "g-folded-ct",
+        "threadId": "thr-folded",
+        "labelIds": ["INBOX"],
+        "internalDate": str(
+            int(datetime(2026, 12, 10, 9, 0, tzinfo=UTC).timestamp() * 1000)
+        ),
+        "payload": {
+            "mimeType": "text/plain",
+            "headers": [
+                {"name": "From", "value": "luca@kindra.co"},
+                {"name": "To", "value": "eleanor@ashbrookgc.com"},
+                {
+                    "name": "Content-Type",
+                    "value": "text/plain;\r\n charset=iso-8859-1",
+                },
+            ],
+            "body": {"data": latin1_b64},
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/messages"):
+            return httpx.Response(200, json={"messages": [{"id": "g-folded-ct"}]})
+        return httpx.Response(200, json=msg)
+
+    http = ReadOnlyHttpClient(
+        StaticTokenProvider("tok-1"),
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    result = GmailMailboxConnector(ACCOUNT, http).fetch_mailbox()
+    assert result.mailbox.value[0].body.content == "Café"
+
+
 def test_gmail_connector_uses_date_header_for_sent_time() -> None:
     delivered = datetime(2026, 12, 14, 1, 0, tzinfo=UTC)
     msg = {

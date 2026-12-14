@@ -1,5 +1,6 @@
 import base64
 import binascii
+import re
 from datetime import UTC, datetime
 from email.errors import HeaderParseError
 from email.header import decode_header, make_header
@@ -109,13 +110,17 @@ def _parse_timestamps(
     return sent_at, received_at
 
 
+_FOLDED_HEADER_RE = re.compile(r"\r?\n[ \t]+")
+
+
 def _part_charset(part: dict[str, Any]) -> str:
     content_type = _extract_headers(part).get("content-type")
     if not content_type:
         return "utf-8"
+    unfolded = _FOLDED_HEADER_RE.sub(" ", content_type)
     try:
         probe = EmailMessage()
-        probe["Content-Type"] = content_type
+        probe["Content-Type"] = unfolded
         charset = probe.get_content_charset()
     except (HeaderParseError, TypeError, ValueError):
         return "utf-8"
