@@ -68,13 +68,14 @@ def test_build_connector_from_env_requires_credentials_without_leaking_values() 
 
 
 def test_load_dataset_from_env_rejects_missing_data_dir() -> None:
-    with pytest.raises(ConfigurationError, match="TERRACOTTA_DATA_DIR"):
+    missing_path = "/nonexistent/terracotta-data-dir"
+    with pytest.raises(ConfigurationError, match="TERRACOTTA_DATA_DIR") as exc_info:
         load_dataset_from_env(
             {
                 "TERRACOTTA_MAILBOX_SOURCE": "gmail",
                 "TERRACOTTA_OWNER_EMAIL": "eleanor@ashbrookgc.com",
                 "TERRACOTTA_GMAIL_ACCESS_TOKEN": "tok-1",
-                "TERRACOTTA_DATA_DIR": "/nonexistent/terracotta-data-dir",
+                "TERRACOTTA_DATA_DIR": missing_path,
             },
             client=httpx.Client(
                 transport=httpx.MockTransport(
@@ -82,6 +83,7 @@ def test_load_dataset_from_env_rejects_missing_data_dir() -> None:
                 )
             ),
         )
+    assert missing_path not in str(exc_info.value)
 
 
 def test_load_dataset_from_env_graph_end_to_end_with_api(

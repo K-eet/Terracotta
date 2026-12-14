@@ -269,7 +269,7 @@ def load_dataset_from_env(
         data_dir = Path(data_dir_raw)
         if not data_dir.is_dir():
             raise ConfigurationError(
-                f"TERRACOTTA_DATA_DIR does not exist or is not a directory: {data_dir}"
+                "TERRACOTTA_DATA_DIR does not exist or is not a directory"
             )
         if (data_dir / "crm_export.json").exists():
             crm = read_export(data_dir, "crm_export.json", CRMExport)
