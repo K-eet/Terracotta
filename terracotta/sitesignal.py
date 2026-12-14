@@ -1,3 +1,4 @@
+import json
 from contextlib import closing
 from pathlib import Path
 from sqlite3 import connect
@@ -52,9 +53,21 @@ class Handoff(HandoffRecord):
         return self
 
 
+def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key!r}")
+        result[key] = value
+    return result
+
+
 def import_handoff(source: Path, database: Path) -> int:
     """Record new accounts and their drafts in one local transaction."""
-    handoff = Handoff.model_validate_json(source.read_bytes())
+    payload = json.loads(
+        source.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_keys
+    )
+    handoff = Handoff.model_validate(payload)
     database.parent.mkdir(parents=True, exist_ok=True)
     added = 0
     with closing(connect(database)) as db, db:

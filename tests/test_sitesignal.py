@@ -102,3 +102,29 @@ def test_import_rejects_invalid_file_before_opening_database(
     assert raised.value.code == 1
     assert error in capsys.readouterr().err
     assert not db_path.exists()
+
+
+@pytest.mark.parametrize(
+    ("key", "first_value", "last_value"),
+    [("schema_version", "2", "1"), ("status", '"sent"', '"draft"')],
+)
+def test_import_rejects_duplicate_json_keys_before_opening_database(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    key: str,
+    first_value: str,
+    last_value: str,
+) -> None:
+    payload = FIXTURE.read_text(encoding="utf-8")
+    field = f'"{key}": {last_value}'
+    invalid = tmp_path / "invalid.json"
+    invalid.write_text(
+        payload.replace(field, f'"{key}": {first_value}, {field}', 1), encoding="utf-8"
+    )
+    db_path = tmp_path / "ledger.sqlite3"
+    with pytest.raises(SystemExit) as raised:
+        main([str(invalid), "--db", str(db_path)])
+
+    assert raised.value.code == 1
+    assert f"duplicate JSON key: {key!r}" in capsys.readouterr().err
+    assert not db_path.exists()
