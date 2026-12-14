@@ -249,6 +249,18 @@ _SLOT_QUESTION = re.compile(
     r"(?:does|would) (?:that|this|the slot) work)\b",
     re.IGNORECASE,
 )
+_MEETING_PROPOSAL = re.compile(r"^are you (?:free|available) (?:on )?", re.IGNORECASE)
+
+
+def _proposed_meeting_time(text: str, sent: date) -> datetime | None:
+    prefix = _MEETING_PROPOSAL.match(text)
+    if prefix is None or not text.endswith("?"):
+        return None
+    slot = text[prefix.end() : -1]
+    if not _BARE_MEETING_SLOT.fullmatch(slot):
+        return None
+    meeting = _meeting_time(slot, sent)
+    return meeting[0] if meeting is not None and meeting[1] else None
 
 
 def _confirmed_meeting_time(text: str, sent: date) -> tuple[datetime, bool] | None:
@@ -290,6 +302,7 @@ class Intent:
     meeting_date_conflict: bool = False
     reschedules_meeting: bool = False
     has_separate_question: bool = False
+    proposed_meeting: datetime | None = None
 
 
 def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
@@ -365,4 +378,5 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
         reschedules_meeting=bool(
             _RESCHEDULE.search(text) or _RESCHEDULE_REQUEST.search(text)
         ),
+        proposed_meeting=_proposed_meeting_time(text, sent),
     )

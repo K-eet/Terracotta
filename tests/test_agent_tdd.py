@@ -722,6 +722,28 @@ def test_reply_after_cancellation(
             ),
             (False, True),
         )
+    ]
+    + [
+        ("no_invite", False, "not_yet", "proposal", rep_replies, recap)
+        for rep_replies, recap in product(
+            (False, True),
+            (
+                "rep_answers_proposal",
+                "rep_other_slot",
+                "rep_mismatched_proposal",
+                "rep_confirms_with_question",
+            ),
+        )
+    ]
+    + [
+        (history, False, "not_yet", accepts, True, recap)
+        for (history, recap), accepts in product(
+            (
+                ("no_invite", "prospect_recap_question"),
+                ("new_slot", "rep_reschedules"),
+            ),
+            ("different", "undated"),
+        )
     ],
 )
 def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
@@ -786,6 +808,15 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
         reply = "Could you send an agenda?"
     if recap == "prospect_combined":
         reply = "Confirmed for Tuesday 18 December at 10:00. " + reply
+    if recap in {
+        "rep_answers_proposal",
+        "rep_other_slot",
+        "rep_mismatched_proposal",
+        "rep_confirms_with_question",
+    }:
+        reply = "Are you free Friday 18 December at 10:00?"
+        if recap == "rep_confirms_with_question":
+            reply += " Could you send an agenda?"
     box.value.append(
         template.model_copy(
             update={
@@ -822,8 +853,18 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     if recap and recap != "prospect_combined":
         weekday = "Friday" if recap == "rep_matching" else "Tuesday"
         confirmation = f"Confirmed for {weekday} 18 December at 10:00."
+        if recap in {"rep_answers_proposal", "rep_confirms_with_question"}:
+            confirmation = "Confirmed for Friday 18 December at 10:00."
+        elif recap == "rep_other_slot":
+            confirmation = "Confirmed for Saturday 19 December at 10:00."
         if recap == "rep_combined":
             confirmation += " Could you send an agenda?"
+        elif recap == "prospect_recap_question":
+            confirmation += " Could you send the slides?"
+        elif recap == "rep_reschedules":
+            confirmation = (
+                "Confirmed, I've rescheduled to Tuesday 18 December at 10:00."
+            )
         box.value.append(
             template.model_copy(
                 update={
@@ -840,19 +881,29 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     if time_passes == "before_acceptance":
         sent += timedelta(days=3)
     (before,) = assess(data, as_of=sent.date(), rules=Rules())
-    assert before.next_action.action == (
-        "follow_up" if rep_replies or outreach_only else "reply"
-    )
+    if recap == "rep_answers_proposal":
+        assert before.meeting_disposition == "upcoming"
+        assert before.extracted.meeting == datetime(2026, 12, 18, 10)
+        assert before.next_action.action == "update_crm_stage"
+    else:
+        assert before.next_action.action == (
+            "follow_up"
+            if (rep_replies or outreach_only) and recap != "prospect_recap_question"
+            else "reply"
+        )
 
     start = {
         "undated": None,
         "original": original,
         "different": different,
         "unrelated": unrelated,
+        "proposal": GraphTime(
+            dateTime=datetime(2026, 12, 18, 10, tzinfo=UTC), timeZone="UTC"
+        ),
     }[accepts]
     calendar_event("meetingAccepted", start)
     (after,) = assess(data, as_of=sent.date(), rules=Rules())
-    if outreach_only:
+    if outreach_only or recap == "rep_answers_proposal":
         assert start is not None
         assert after.status == "meeting_booked"
         assert after.extracted.meeting == start.dateTime
@@ -867,6 +918,7 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     if (
         pending_slot is not None
         and not reschedules
+        and recap != "rep_reschedules"
         and time_passes == "not_yet"
         and accepts in {"undated", pending_slot}
     ):
@@ -905,7 +957,7 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
         (
             [
                 ("inbox", "Could you send an agenda?"),
-                ("inbox", "Confirmed for Tuesday 18 December at 10:00."),
+                ("sentitems", "Confirmed for Tuesday 18 December at 10:00."),
             ],
             "reply",
         ),

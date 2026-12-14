@@ -301,12 +301,17 @@ class _PendingInvite:
     start: datetime | None
 
 
+@dataclass(frozen=True)
+class _LiveReply:
+    proposed_meeting: datetime | None = None
+
+
 @dataclass
 class _ThreadState:
     intent: Intent = field(default_factory=lambda: Intent("live"))
     changed_on: date = date.min
     unanswered: int = 0
-    has_live_prospect_reply: bool = False
+    live_prospect_reply: _LiveReply | None = None
     evidence: list[Evidence] = field(default_factory=list)
     calendar_booking: bool = False
     pending_invite: _PendingInvite | None = None
@@ -375,7 +380,7 @@ class _ThreadState:
         ):
             return False
         self.pending_invite = None
-        self.has_live_prospect_reply = False
+        self.live_prospect_reply = None
         self.booking_cancelled = True
         self.cancelled_starts.append(start or current_start)
         return True
@@ -398,7 +403,7 @@ class _ThreadState:
     def _ignores_acceptance(
         self, start: datetime | None, pending: _PendingInvite | None
     ) -> bool:
-        if self.has_live_prospect_reply:
+        if self.live_prospect_reply is not None:
             return pending is None
         current_start = self._current_start()
         if start is None:
@@ -422,13 +427,26 @@ class _ThreadState:
 
     def _record_intent(self, intent: Intent, item: _Message) -> bool:
         message = item.message
+        reply = self.live_prospect_reply
         if (
-            self.has_live_prospect_reply
+            reply is not None
             and not message.meetingMessageType
-            and (item.outbound or intent.meeting_date_conflict)
+            and (
+                item.outbound
+                or (intent.meeting_date_conflict and not intent.has_separate_question)
+            )
+            and not (
+                item.outbound
+                and intent.extracted.meeting is not None
+                and reply.proposed_meeting is not None
+                and _same_meeting_start(
+                    intent.extracted.meeting, reply.proposed_meeting
+                )
+            )
         ):
-            if not item.outbound and intent.reschedules_meeting:
+            if intent.reschedules_meeting:
                 self.pending_invite = None
+                self.live_prospect_reply = _LiveReply()
             return True
         if (
             self.booking_cancelled
@@ -477,10 +495,12 @@ class _ThreadState:
         self.booking_cancelled = False
         self.intent = intent
         if intent.kind != "live":
-            self.has_live_prospect_reply = False
+            self.live_prospect_reply = None
         elif not item.outbound:
-            self.has_live_prospect_reply = (
-                not intent.meeting_date_conflict or intent.has_separate_question
+            self.live_prospect_reply = (
+                _LiveReply(intent.proposed_meeting)
+                if not intent.meeting_date_conflict or intent.has_separate_question
+                else None
             )
         if intent.kind != "ooo":
             self.unanswered = 0
