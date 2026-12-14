@@ -14,6 +14,11 @@ def test_generated_types_match_python_schema() -> None:
 
 def test_loads_real_dataset(dataset: Dataset) -> None:
     assert dataset.team.lender.today == date(2026, 12, 13)
+    assert dataset.team.lender.bank_holidays == (
+        date(2026, 12, 25),
+        date(2026, 12, 28),
+        date(2027, 1, 1),
+    )
     assert len(dataset.mailbox.mailboxes) == len(dataset.team.users) == 10
     assert sum(len(mailbox.value) for mailbox in dataset.mailbox.mailboxes) == 627
     assert len(dataset.thread_ids) == 250
@@ -33,11 +38,7 @@ def test_rule_defaults() -> None:
         rules.suppress_months,
         rules.ooo_retry_working_days,
     ) == (7, 3, 2, 90, 12, 1)
-    assert rules.bank_holidays == (
-        date(2026, 12, 25),
-        date(2026, 12, 28),
-        date(2027, 1, 1),
-    )
+    assert not rules.bank_holidays
 
 
 def test_demo_endpoint_uses_real_dataset() -> None:

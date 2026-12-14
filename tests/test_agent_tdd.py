@@ -33,7 +33,8 @@ def test_real_label(
         for label in dev_labels
         if label.status == status and label.next_action.action == action
     )
-    results = assess(dataset, as_of=dataset.team.lender.today, rules=Rules())
+    rules = Rules(bank_holidays=dataset.team.lender.bank_holidays)
+    results = assess(dataset, as_of=dataset.team.lender.today, rules=rules)
     assert len(results) == len(dataset.thread_ids) == 250
     assert {thread.thread_id for thread in results} == dataset.thread_ids
     actual = {thread.thread_id: thread for thread in results}
@@ -260,8 +261,9 @@ def test_ineligible_signals_do_not_reactivate(
     assert thread.extracted.reactivation_signal is None
 
 
-def test_england_and_wales_working_days() -> None:
-    assert add_working_days(date(2026, 12, 24), 4, rules=Rules()) == date(2027, 1, 4)
+def test_england_and_wales_working_days(dataset: Dataset) -> None:
+    rules = Rules(bank_holidays=dataset.team.lender.bank_holidays)
+    assert add_working_days(date(2026, 12, 24), 4, rules=rules) == date(2027, 1, 4)
 
 
 @pytest.mark.parametrize(
@@ -282,7 +284,11 @@ def test_simulated_send_transitions_and_terminal_statuses(
 ) -> None:
     label = next(label for label in dev_labels if label.next_action.action == action)
     sent_at = datetime(2026, 12, 24, 12, tzinfo=UTC)
-    rules = Rules(follow_up_working_days=4, max_unanswered_touches=8)
+    rules = Rules(
+        follow_up_working_days=4,
+        max_unanswered_touches=8,
+        bank_holidays=dataset.team.lender.bank_holidays,
+    )
     send = SimulatedSend(
         thread_id=label.thread_id,
         owner_id=label.owner_id,

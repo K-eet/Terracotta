@@ -38,13 +38,16 @@ class Repository(Protocol):
 
 
 class SQLiteRepository:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, default_rules: Rules | None = None) -> None:
         self.path = path
+        self.default_rules = default_rules
 
     def get_rules(self) -> Rules:
         with closing(self._connect()) as db:
             row = db.execute("SELECT payload FROM rules WHERE id = 1").fetchone()
-        return Rules.model_validate_json(row[0]) if row is not None else Rules()
+        if row is not None:
+            return Rules.model_validate_json(row[0])
+        return self.default_rules.model_copy() if self.default_rules else Rules()
 
     def save_rules(self, rules: Rules) -> None:
         with closing(self._connect()) as db, db:

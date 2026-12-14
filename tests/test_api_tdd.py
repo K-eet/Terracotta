@@ -1,6 +1,6 @@
 from collections.abc import Iterator, Sequence
 from contextlib import closing
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from sqlite3 import connect
 
@@ -131,7 +131,7 @@ def test_colliding_graph_conversation_ids_keep_mailbox_contexts_separate(
         assert [item.source_id for item in thread.evidence] == [
             box.value[0].id for box in boxes if box.user_id == thread.owner_id
         ]
-        context = main._build_context(thread)
+        context = main._build_context(thread, as_of=data.team.lender.today)
         assert [message.message_id for message in context.messages] == [
             item.source_id for item in thread.evidence
         ]
@@ -220,6 +220,68 @@ def test_unresolved_match_cannot_be_drafted_or_approved(
     assert_status(
         client.patch(path, json={"owner_id": owner.user_id, "state": "approved"}), 409
     )
+
+
+def test_api_uses_alternate_date_and_holiday_calendar(
+    dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box = data.mailbox.mailboxes[0]
+    sent_folder = next(f.id for f in box.mailFolders if f.wellKnownName == "sentitems")
+    outbound = next(
+        m
+        for m in box.value
+        if m.parentFolderId == sent_folder and m.meetingMessageType is None
+    )
+    outbound.body.content = "Would you like to discuss financing?"
+    outbound.sentDateTime = datetime(2027, 2, 1, 12, tzinfo=UTC)
+    future = outbound.model_copy(
+        update={"id": "future", "sentDateTime": datetime(2027, 2, 12, 12, tzinfo=UTC)}
+    )
+    box.value = [outbound, future]
+    data.mailbox.mailboxes = [box]
+    data.team.lender.bank_holidays = (date(2027, 2, 2),)
+    monkeypatch.setattr(main, "get_dataset", lambda: data)
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(tmp_path / "clock.sqlite3"))
+    now = datetime(2027, 2, 11, 14, tzinfo=UTC)
+    monkeypatch.setitem(app.dependency_overrides, main.get_wall_time, lambda: now)
+    main.cached_assessments.cache_clear()
+    try:
+        with TestClient(app) as client:
+            monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-01-31")
+            assert client.get("/api/demo").json()["thread_count"] == 0
+            assert client.get("/api/threads").json() == []
+
+            monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-01")
+            assert client.get("/api/demo").json()["as_of"] == "2027-02-01"
+            assert client.get("/api/rules").json()["bank_holidays"] == ["2027-02-02"]
+            (thread,) = client.get("/api/threads").json()
+            assert thread["next_action"]["due_date"] == "2027-02-11"
+            queue = f"/api/queue/{box.user_id}"
+            assert client.get(queue).json() == []
+
+            monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-11")
+            assert client.get(queue).json() == [thread]
+            context = main._build_context(
+                ThreadAssessment.model_validate(thread), as_of=now.date()
+            )
+            assert [message.message_id for message in context.messages] == [outbound.id]
+            draft_path = f"/api/threads/{thread['thread_id']}/draft"
+            assert_status(
+                client.post(draft_path, params={"owner_id": box.user_id}), 200
+            )
+            assert_status(
+                client.patch(
+                    draft_path, json={"owner_id": box.user_id, "state": "approved"}
+                ),
+                200,
+            )
+            (send,) = SQLiteRepository(
+                tmp_path / "clock.sqlite3"
+            ).list_simulated_sends()
+            assert send.sent_at == now
+    finally:
+        main.cached_assessments.cache_clear()
 
 
 def test_pipeline_supports_owner_and_status_filters(
@@ -483,7 +545,9 @@ def test_simulated_approval_with_real_assessor(
             assert baseline["thread_id"] not in {
                 thread["thread_id"] for thread in client.get(queue).json()
             }
-            rules = Rules(follow_up_working_days=10)
+            rules = Rules.model_validate(client.get("/api/rules").json()).model_copy(
+                update={"follow_up_working_days": 10}
+            )
             assert_status(
                 client.put("/api/rules", json=rules.model_dump(mode="json")), 200
             )
@@ -969,7 +1033,7 @@ def test_draft_context_uses_original_subject_and_strips_quoted_history(
             reason="Booked",
         ),
     )
-    context = get_thread_context_source()(thread)
+    context = get_thread_context_source(dataset.team.lender.today)(thread)
 
     assert context.subject == "Ashbrook Growth Capital <> Kindra"
     assert context.contact_name == "Luca Mancini"

@@ -2,7 +2,8 @@
   "lender": {
     "name": "Ashbrook Growth Capital",
     "domain": "ashbrookgc.com",
-    "today": "2026-12-13"
+    "today": "2026-12-13",
+    "bank_holidays": ["2026-12-25", "2026-12-28", "2027-01-01"]
   },
   "users": [
     {

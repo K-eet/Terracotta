@@ -9,6 +9,7 @@ import pytest
 
 from scripts import export_predictions as export_cli
 from scripts.export_predictions import export_predictions
+from terracotta.agent import assess
 from terracotta.contracts import NextAction, Rules, ThreadAssessment
 from terracotta.dataset import DATA_DIR, Dataset
 from tests.conftest import Label
@@ -143,7 +144,7 @@ def test_main_exports_only_with_complete_thread_coverage(
     ) -> list[ThreadAssessment]:
         assert data == dataset
         assert as_of == dataset.team.lender.today
-        assert rules == Rules()
+        assert rules == Rules(bank_holidays=dataset.team.lender.bank_holidays)
         thread_ids = sorted(data.thread_ids)
         if mismatch == "missing":
             thread_ids.pop()
@@ -165,3 +166,40 @@ def test_main_exports_only_with_complete_thread_coverage(
             assert {
                 row["thread_id"] for row in csv.DictReader(handle)
             } == dataset.thread_ids
+
+
+def test_cli_accepts_alternate_date_and_calendar(
+    dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    as_of = min(
+        message.sentDateTime.date()
+        for box in dataset.mailbox.mailboxes
+        for message in box.value
+    )
+    json_path = tmp_path / "predictions.json"
+
+    def with_calendar(
+        data: Dataset, *, as_of: date, rules: Rules
+    ) -> list[ThreadAssessment]:
+        assert rules.bank_holidays == (date(2027, 2, 2),)
+        return assess(data, as_of=as_of, rules=rules)
+
+    monkeypatch.setattr(export_cli, "assess", with_calendar)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "export_predictions",
+            "--as-of",
+            as_of.isoformat(),
+            "--bank-holidays",
+            "2027-02-02",
+            "--json",
+            str(json_path),
+            "--csv",
+            str(tmp_path / "predictions.csv"),
+        ],
+    )
+    export_cli.main()
+    assert set(json.loads(json_path.read_text())) == dataset.thread_ids_at(as_of)
+    assert 0 < len(dataset.thread_ids_at(as_of)) < len(dataset.thread_ids)
