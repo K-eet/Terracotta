@@ -39,39 +39,12 @@ def assess(
     ]
     lender_domain = dataset.team.lender.domain.lower()
     thread_ids = dataset.thread_ids_by_mailbox()
-    threads: dict[tuple[str, str], list[_Message]] = defaultdict(list)
-    for box in dataset.mailbox.mailboxes:
-        folders = {folder.id: folder.wellKnownName for folder in box.mailFolders}
-        for message in box.value:
-            if message.sentDateTime.date() <= as_of:
-                folder = folders.get(message.parentFolderId)
-                outbound = folder == "sentitems" or (
-                    folder is None
-                    and _domain(message.from_.emailAddress.address) == lender_domain
-                )
-                threads[box.user_id, message.conversationId].append(
-                    _Message(message, outbound)
-                )
-    keys_by_id = {
-        (owner, identifier): (owner, raw)
-        for (owner, raw), identifier in thread_ids.items()
-    }
-    sends_by_thread: dict[tuple[str, str], list[_SimulatedMessage]] = defaultdict(list)
-    for index, send in enumerate(simulated_sends):
-        if send.sent_at.date() > as_of or (send.kind == "new_intro" and not send.to_email):
-            continue
-        is_intro = send.conversation_id.startswith("intro:")
-        source_id = send.conversation_id.removeprefix("intro:")
-        key = (send.owner_id, source_id)
-        if key not in thread_ids:
-            key = keys_by_id.get(key, key)
-        owner, raw = key
-        conversation_id = f"intro:{raw}" if is_intro else raw
-        sends_by_thread[owner, conversation_id].append(_SimulatedMessage(send, index))
+    threads = _mail_threads(dataset, as_of, lender_domain)
+    sends_by_thread = _simulated_threads(simulated_sends, thread_ids, as_of)
 
     results = []
     for key in sorted(threads, key=thread_ids.__getitem__):
-        owner_id, _ = key
+        owner_id, conversation_id = key
         thread_id = thread_ids[key]
         messages = threads[key]
         messages.sort(
@@ -91,7 +64,7 @@ def assess(
             if isinstance(item, _SimulatedMessage):
                 state.consume_simulated(item)
             else:
-                state.consume(item, message_text(item.message))
+                state.consume(item, item.text)
         status, action = _next_action(
             state,
             as_of,
@@ -103,27 +76,24 @@ def assess(
                 action="review_match", due_date=as_of, reason=review_reason
             )
         original = ThreadAssessment(
-                thread_id=thread_id,
-                owner_id=owner_id,
-                company_id=company.company_id if company else None,
-                company_name=company.name if company else None,
-                company_domain=company.domain if company else domain,
-                contact_email=contact,
-                status=status,
-                next_action=action,
-                evidence=state.evidence,
-                extracted=state.intent.extracted,
-                confidence="high"
-                if state.intent.confident and not review_reason
-                else "low",
+            thread_id=thread_id,
+            owner_id=owner_id,
+            company_id=company.company_id if company else None,
+            company_name=company.name if company else None,
+            company_domain=company.domain if company else domain,
+            contact_email=contact,
+            status=status,
+            next_action=action,
+            evidence=state.evidence,
+            extracted=state.intent.extracted,
+            confidence="high"
+            if state.intent.confident and not review_reason
+            else "low",
         )
         results.append(original)
         intro_id = f"intro:{thread_id}"
         intro_sends = sorted(
-            (
-                item
-                for item in sends_by_thread.get((owner_id, f"intro:{key[1]}"), ())
-            ),
+            sends_by_thread.get((owner_id, f"intro:{conversation_id}"), ()),
             key=lambda item: item.sent_at,
         )
         introduction = next(
@@ -164,6 +134,7 @@ def add_working_days(start: date, days: int, *, rules: Rules) -> date:
 class _Message:
     message: GraphMessage
     outbound: bool
+    text: str
 
     @property
     def sent_at(self) -> datetime:
@@ -180,8 +151,70 @@ class _SimulatedMessage:
         return self.send.sent_at
 
 
+def _mail_threads(
+    dataset: Dataset, as_of: date, lender_domain: str
+) -> dict[tuple[str, str], list[_Message]]:
+    threads: dict[tuple[str, str], list[_Message]] = defaultdict(list)
+    for box in dataset.mailbox.mailboxes:
+        folders = {folder.id: folder.wellKnownName for folder in box.mailFolders}
+        for message in box.value:
+            if message.sentDateTime.date() > as_of:
+                continue
+            folder = folders.get(message.parentFolderId)
+            outbound = folder == "sentitems" or (
+                folder is None
+                and _domain(message.from_.emailAddress.address) == lender_domain
+            )
+            threads[box.user_id, message.conversationId].append(
+                _Message(message, outbound, message_text(message))
+            )
+    return threads
+
+
+def _simulated_threads(
+    sends: Sequence[SimulatedSend], thread_ids: dict[tuple[str, str], str], as_of: date
+) -> dict[tuple[str, str], list[_SimulatedMessage]]:
+    keys_by_public_id = {
+        (owner_id, thread_id): (owner_id, conversation_id)
+        for (owner_id, conversation_id), thread_id in thread_ids.items()
+    }
+    threads: dict[tuple[str, str], list[_SimulatedMessage]] = defaultdict(list)
+    for index, send in enumerate(sends):
+        if send.sent_at.date() > as_of or (
+            send.kind == "new_intro" and not send.to_email
+        ):
+            continue
+        source_id = send.conversation_id.removeprefix("intro:")
+        key = (send.owner_id, source_id)
+        if key not in thread_ids:
+            key = keys_by_public_id.get(key, key)
+        owner_id, raw_id = key
+        conversation_id = (
+            f"intro:{raw_id}" if source_id != send.conversation_id else raw_id
+        )
+        threads[owner_id, conversation_id].append(_SimulatedMessage(send, index))
+    return threads
+
+
 def _domain(email: str) -> str:
     return email.lower().rpartition("@")[2]
+
+
+def _external_participants(messages: list[_Message], lender_domain: str) -> set[str]:
+    participants = set()
+    for item in messages:
+        message = item.message
+        if message.meetingMessageType:
+            continue
+        if not item.outbound and is_delivery_failure(message, item.text):
+            continue
+        recipients = message.toRecipients if item.outbound else [message.from_]
+        for recipient in recipients:
+            email = recipient.emailAddress.address.strip().lower()
+            local, _, domain = email.rpartition("@")
+            if local and domain and domain != lender_domain:
+                participants.add(email)
+    return participants
 
 
 class _CRMIndex:
@@ -197,22 +230,7 @@ class _CRMIndex:
     def match(
         self, messages: list[_Message], owner_id: str, lender_domain: str
     ) -> tuple[str | None, Company | None, str | None, str | None]:
-        participants = set()
-        for item in messages:
-            if item.message.meetingMessageType:
-                continue
-            if not item.outbound and is_delivery_failure(
-                item.message, message_text(item.message)
-            ):
-                continue
-            recipients = (
-                item.message.toRecipients if item.outbound else [item.message.from_]
-            )
-            for recipient in recipients:
-                email = recipient.emailAddress.address.strip().lower()
-                local, _, domain = email.rpartition("@")
-                if local and domain and domain != lender_domain:
-                    participants.add(email)
+        participants = _external_participants(messages, lender_domain)
         if not participants:
             return None, None, None, None
 
@@ -225,8 +243,7 @@ class _CRMIndex:
             domains = {
                 company.domain.strip().lower()
                 for email in candidates
-                for company in self.by_contact.get(email)
-                or self.by_domain.get(_domain(email), [])
+                for company in self._companies_for(email)
             }
             return (
                 None,
@@ -236,7 +253,7 @@ class _CRMIndex:
             )
 
         (email,) = candidates
-        companies = self.by_contact.get(email) or self.by_domain.get(_domain(email), [])
+        companies = self._companies_for(email)
         owned = [company for company in companies if company.owner_id == owner_id]
         distinct = {
             (company.company_id, company.name, company.domain): company
@@ -250,6 +267,9 @@ class _CRMIndex:
                 "Multiple CRM companies fit the contact; confirm the company.",
             )
         return email, next(iter(distinct.values()), None), _domain(email), None
+
+    def _companies_for(self, email: str) -> list[Company]:
+        return self.by_contact.get(email) or self.by_domain.get(_domain(email), [])
 
 
 @dataclass

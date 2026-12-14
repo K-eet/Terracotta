@@ -176,6 +176,11 @@ class Team(BaseModel):
     vc_firms: list[VCFirm]
 
 
+def _qualified_thread_id(owner_id: str, conversation_id: str) -> str:
+    parts = (owner_id, conversation_id)
+    return "~" + ".".join(urlsafe_b64encode(part.encode()).decode() for part in parts)
+
+
 class Dataset(BaseModel):
     mailbox: MailboxExport
     crm: CRMExport
@@ -195,11 +200,7 @@ class Dataset(BaseModel):
             (owner_id, conversation_id): (
                 conversation_id
                 if len(owner_ids) == 1 and not conversation_id.startswith("~")
-                else "~"
-                + ".".join(
-                    urlsafe_b64encode(part.encode()).decode()
-                    for part in (owner_id, conversation_id)
-                )
+                else _qualified_thread_id(owner_id, conversation_id)
             )
             for conversation_id, owner_ids in owners.items()
             for owner_id in owner_ids

@@ -211,19 +211,14 @@ def _require_resolved_match(thread: ThreadAssessment) -> None:
 
 
 def _stored_thread_id(thread: ThreadAssessment) -> str:
-    prefix, _, parent_id = thread.thread_id.partition(":")
-    is_intro = prefix == "intro" and bool(parent_id)
-    public_id = parent_id if is_intro else thread.thread_id
-    return next(
-        (
-            f"intro:{conversation_id}" if is_intro else conversation_id
-            for (owner_id, conversation_id), thread_id in get_dataset()
-            .thread_ids_by_mailbox()
-            .items()
-            if (owner_id, thread_id) == (thread.owner_id, public_id)
-        ),
-        thread.thread_id,
-    )
+    parent_id = thread.thread_id.removeprefix("intro:")
+    is_intro = parent_id != thread.thread_id
+    for (owner_id, conversation_id), public_id in (
+        get_dataset().thread_ids_by_mailbox().items()
+    ):
+        if owner_id == thread.owner_id and public_id == parent_id:
+            return f"intro:{conversation_id}" if is_intro else conversation_id
+    return thread.thread_id
 
 
 @app.get("/api/health")
