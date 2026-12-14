@@ -254,6 +254,21 @@ export async function demoRequest(
   const drafts = read<Record<string, Draft>>("terracotta-demo-drafts", {});
   const sends = read<Record<string, Draft>>("terracotta-demo-sends", {});
   const rules = read<Rules>("terracotta-demo-rules", defaults);
+  for (const thread of threads) {
+    const id = thread.thread_id;
+    const stored = drafts[id];
+    if (!stored) continue;
+    const draft = stored.kind
+      ? stored
+      : { ...stored, ...draftEnvelope(thread) };
+    drafts[id] = draft;
+    if (
+      draft.state === "approved" &&
+      !sends[id] &&
+      (draft.kind === "reply" || (draft.kind === "new_intro" && draft.to_email))
+    )
+      sends[id] = draft;
+  }
   const assessments = threads.flatMap((thread) => {
     const sent = sends[thread.thread_id];
     if (sent?.kind === "new_intro" && sent.to_email) {
@@ -362,7 +377,6 @@ export async function demoRequest(
       throw new ApiError(422, "Draft body must not be blank");
     drafts[id] = {
       ...stored,
-      ...(!stored.kind ? draftEnvelope(thread) : {}),
       state: review.state,
       body,
     };
@@ -370,9 +384,9 @@ export async function demoRequest(
       if (drafts[id].kind === "new_intro" && !drafts[id].to_email)
         throw new ApiError(422, "Referred contact email not matched");
       sends[id] = drafts[id];
-      localStorage.setItem("terracotta-demo-sends", JSON.stringify(sends));
     }
   }
+  localStorage.setItem("terracotta-demo-sends", JSON.stringify(sends));
   localStorage.setItem("terracotta-demo-drafts", JSON.stringify(drafts));
   return drafts[id];
 }

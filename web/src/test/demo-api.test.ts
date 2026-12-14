@@ -104,3 +104,57 @@ it("keeps the referral and adds a separate awaiting-reply thread", async () => {
     evidence: [{ excerpt: expect.stringContaining("Edited message") }],
   });
 });
+
+it.each([
+  ["sample-1", "U01", "sample-1", "rhaddad@noviapay.com"],
+  ["sample-4", "U01", "intro:sample-4", "alex@rooken.tech"],
+])(
+  "restores a legacy approval for %s even after generating another draft",
+  async (id, ownerId, sentThread, recipient) => {
+    const draftPath = "/api/threads/" + id + "/draft";
+    const threadPath = "/api/threads/" + sentThread;
+    localStorage.setItem(
+      "terracotta-demo-drafts",
+      JSON.stringify({
+        [id]: {
+          thread_id: id,
+          owner_id: ownerId,
+          state: "approved",
+          subject: "Re: Earlier message",
+          body: "Legacy approved body.",
+        },
+      }),
+    );
+    const assertRestored = async () => {
+      const thread = (await demoRequest(threadPath)) as ThreadAssessment;
+      expect(thread.status).toBe("awaiting_reply");
+      expect(thread.contact_email).toBe(recipient);
+      expect(thread.evidence.at(-1)?.excerpt).toContain(
+        "Legacy approved body.",
+      );
+    };
+    await assertRestored();
+    await demoRequest(draftPath, { method: "POST" });
+    await assertRestored();
+  },
+);
+
+it("does not restore a simulated send from a legacy approval on a parked thread", async () => {
+  const id = "sample-6";
+  const path = "/api/threads/" + id;
+  const parked = await demoRequest(path);
+  localStorage.setItem(
+    "terracotta-demo-drafts",
+    JSON.stringify({
+      [id]: {
+        thread_id: id,
+        owner_id: "U03",
+        state: "approved",
+        subject: "Re: Earlier message",
+        body: "Legacy parked body.",
+      },
+    }),
+  );
+  expect(await demoRequest(path)).toEqual(parked);
+  expect(await demoRequest(path + "/draft")).toMatchObject({ kind: "note" });
+});
