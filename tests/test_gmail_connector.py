@@ -349,6 +349,39 @@ def test_gmail_connector_decodes_non_utf8_charset() -> None:
     assert result.mailbox.value[0].body.content == "Café meeting confirmed."
 
 
+def test_gmail_connector_uses_date_header_for_sent_time() -> None:
+    delivered = datetime(2026, 12, 14, 1, 0, tzinfo=UTC)
+    msg = {
+        "id": "g-delayed",
+        "threadId": "thr-delayed",
+        "labelIds": ["INBOX"],
+        "internalDate": str(int(delivered.timestamp() * 1000)),
+        "payload": {
+            "mimeType": "text/plain",
+            "headers": [
+                {"name": "From", "value": "luca@kindra.co"},
+                {"name": "To", "value": "eleanor@ashbrookgc.com"},
+                {"name": "Date", "value": "Sun, 13 Dec 2026 23:30:00 +0000"},
+            ],
+            "body": {"data": _b64("Sent on the 13th, delivered on the 14th.")},
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/messages"):
+            return httpx.Response(200, json={"messages": [{"id": "g-delayed"}]})
+        return httpx.Response(200, json=msg)
+
+    http = ReadOnlyHttpClient(
+        StaticTokenProvider("tok-1"),
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    result = GmailMailboxConnector(ACCOUNT, http).fetch_mailbox()
+    synced = result.mailbox.value[0]
+    assert synced.sentDateTime == datetime(2026, 12, 13, 23, 30, tzinfo=UTC)
+    assert synced.receivedDateTime == delivered
+
+
 def test_gmail_thread_identity_and_assessment_pipeline() -> None:
     def fetch_box(account: MailboxAccount, items: list[dict[str, Any]]) -> Any:
         by_id = {item["id"]: item for item in items}

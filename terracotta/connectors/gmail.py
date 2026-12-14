@@ -82,22 +82,32 @@ def _extract_headers(payload: dict[str, Any]) -> dict[str, str]:
     return headers
 
 
-def _parse_timestamp(raw: dict[str, Any], date_header: str | None) -> datetime | None:
+def _parse_timestamps(
+    raw: dict[str, Any], date_header: str | None
+) -> tuple[datetime, datetime] | None:
+    received: datetime | None = None
     internal_date = raw.get("internalDate")
     if isinstance(internal_date, (str, int)):
         try:
             millis = int(internal_date)
-            return datetime.fromtimestamp(millis / 1000.0, tz=UTC)
+            received = datetime.fromtimestamp(millis / 1000.0, tz=UTC)
         except (ValueError, OverflowError, OSError):
-            pass
+            received = None
 
+    sent: datetime | None = None
     if date_header:
         try:
             parsed = parsedate_to_datetime(date_header)
         except (TypeError, ValueError):
-            return None
-        return _to_utc(parsed)
-    return None
+            sent = None
+        else:
+            sent = _to_utc(parsed)
+
+    sent_at = sent or received
+    received_at = received or sent
+    if sent_at is None or received_at is None:
+        return None
+    return sent_at, received_at
 
 
 def _part_charset(part: dict[str, Any]) -> str:
@@ -204,9 +214,10 @@ def _parse_gmail_message(raw: Any) -> tuple[GraphMessage | None, SkippedMessage 
     if not from_list:
         return None, SkippedMessage(msg_id_str, "Missing or invalid From header")
 
-    timestamp = _parse_timestamp(raw, headers.get("date"))
-    if timestamp is None:
+    timestamps = _parse_timestamps(raw, headers.get("date"))
+    if timestamps is None:
         return None, SkippedMessage(msg_id_str, "Missing or invalid message timestamp")
+    sent_at, received_at = timestamps
 
     try:
         body = _extract_body(payload, raw.get("snippet"))
@@ -223,8 +234,8 @@ def _parse_gmail_message(raw: Any) -> tuple[GraphMessage | None, SkippedMessage 
         "parentFolderId": parent_folder,
         "subject": subject,
         "body": body,
-        "sentDateTime": timestamp,
-        "receivedDateTime": timestamp,
+        "sentDateTime": sent_at,
+        "receivedDateTime": received_at,
         "sender": from_list[0],
         "from": from_list[0],
         "toRecipients": _parse_addresses(headers.get("to")),
