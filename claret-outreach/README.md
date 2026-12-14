@@ -70,4 +70,12 @@ Write predictions keyed by `conversationId`:
 
 A list of `{"thread_id", "status", "due_date"}` objects or a CSV also works. Without a second argument it scores against `labels_dev.json`. The original brief anticipated judge-supplied labels for all 210 other threads; this repository's held-out sample covers 60 of them. **Predict every thread**: a missing labelled thread counts as wrong. Use `--require-complete` to reject an incomplete mailbox export.
 
-The score is status accuracy. Due-date agreement is printed for information only. A rule that only checks who sent the last message scores about 60%.
+The score measures status agreement on the synthetic fixture, not action
+safety or draft quality. Due-date agreement is informational; the held-out
+labels do not include due dates. A baseline that uses only last-message
+direction scores:
+
+| Split | Last-message direction baseline |
+| --- | --- |
+| Development | 19/40 = 47.5% |
+| Held-out | 37/60 = 61.7% |
