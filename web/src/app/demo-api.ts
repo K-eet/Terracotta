@@ -338,7 +338,10 @@ export async function demoRequest(
         (!url.searchParams.get("status") ||
           t.status === url.searchParams.get("status")),
     );
-  const id = decodeURIComponent(path.split("/")[3] || "");
+  const id =
+    path === "/api/thread" || path === "/api/thread/draft"
+      ? (url.searchParams.get("thread_id") ?? "")
+      : decodeURIComponent(path.split("/")[3] || "");
   const thread = assessments.find((t) => t.thread_id === id);
   if (!thread)
     throw new ApiError(404, "This sample conversation does not exist.");

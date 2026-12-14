@@ -4,6 +4,25 @@ import type { Draft, Rules, ThreadAssessment } from "../contracts.generated";
 
 beforeEach(() => localStorage.clear());
 
+it("preserves a slash-containing thread ID in query-based detail and draft requests", async () => {
+  const thread = (await demoRequest(
+    "/api/threads/sample-1",
+  )) as ThreadAssessment;
+  const id = "tenant:outlook:mailbox/AA+%2F=/draft";
+  const key = new URLSearchParams({ thread_id: id });
+  try {
+    thread.thread_id = id;
+    expect(await demoRequest("/api/thread?" + key)).toEqual(thread);
+    key.set("owner_id", thread.owner_id);
+    const url = "/api/thread/draft?" + key;
+    const draft = await demoRequest(url, { method: "POST" });
+    expect(draft).toMatchObject({ thread_id: id, state: "pending" });
+    expect(await demoRequest(url)).toEqual(draft);
+  } finally {
+    thread.thread_id = "sample-1";
+  }
+});
+
 async function approveSample(id = "sample-1", ownerId = "U01") {
   await demoRequest("/api/threads/" + id + "/draft?owner_id=" + ownerId, {
     method: "POST",

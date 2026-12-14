@@ -227,20 +227,44 @@ it("links to the new conversation after referral approval", async () => {
   expect(screen.getByText("Referred")).toBeVisible();
 });
 
-it("loads an encoded intro route without encoding it twice", async () => {
-  const fetchThread = vi.fn(async (url: string) => {
-    if (url === "/api/threads/intro%3Athread%3D")
-      return Response.json({ ...thread, thread_id: "intro:thread=" });
-    if (url === "/api/owners") return Response.json([]);
-    if (url.includes("/draft?")) return Response.json(null);
-    return Response.json({ detail: "Thread not found" }, { status: 404 });
-  });
-  vi.stubGlobal("fetch", fetchThread);
-  render(
-    <ThreadPage params={Promise.resolve({ threadId: "intro%3Athread%3D" })} />,
-  );
-  expect(await screen.findByText("Not now")).toBeVisible();
-});
+it.each([
+  ["AAQk-thread=", "/api/threads/AAQk-thread%3D", ""],
+  ["intro:thread=", "/api/threads/intro%3Athread%3D", ""],
+  [
+    "tenant:outlook:mailbox:AA+%2F=",
+    "/api/threads/tenant%3Aoutlook%3Amailbox%3AAA%2B%252F%3D",
+    "",
+  ],
+  [
+    "tenant:outlook:mailbox/AA+%2F=/draft",
+    "/api/thread",
+    "thread_id=tenant%3Aoutlook%3Amailbox%2FAA%2B%252F%3D%2Fdraft",
+  ],
+] as const)(
+  "opens and drafts against the exact ID %s",
+  async (id, path, key) => {
+    const detailUrl = path + (key ? "?" + key : "");
+    const draftUrl =
+      path + "/draft?" + (key ? key + "&" : "") + "owner_id=" + thread.owner_id;
+    const fetchThread = vi.fn(async (url: string) => {
+      if (url === detailUrl) return Response.json({ ...thread, thread_id: id });
+      if (url === "/api/owners") return Response.json([]);
+      if (url === draftUrl) return Response.json(null);
+      return Response.json({ detail: "Thread not found" }, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchThread);
+    render(
+      <ThreadPage
+        params={Promise.resolve({ threadId: encodeURIComponent(id) })}
+      />,
+    );
+    expect(await screen.findByText("Not now")).toBeVisible();
+    expect(
+      await screen.findByRole("button", { name: "Generate draft" }),
+    ).toBeVisible();
+    expect(fetchThread).toHaveBeenCalledWith(draftUrl, expect.anything());
+  },
+);
 
 it("lets a reviewer regenerate a stale draft before approving it", async () => {
   localStorage.clear();
