@@ -280,6 +280,27 @@ def test_gmail_connector_skips_drafts_trash_and_malformed_messages() -> None:
     ]
 
 
+def test_gmail_connector_handles_malformed_rfc2047_header() -> None:
+    msg = _gmail_message(
+        "g-bad-hdr",
+        "thr-hdr",
+        subject="=?utf-8?b?!!!bad?=",
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/messages"):
+            return httpx.Response(200, json={"messages": [{"id": "g-bad-hdr"}]})
+        return httpx.Response(200, json=msg)
+
+    http = ReadOnlyHttpClient(
+        StaticTokenProvider("tok-1"),
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    result = GmailMailboxConnector(ACCOUNT, http).fetch_mailbox()
+    assert len(result.mailbox.value) == 1
+    assert result.mailbox.value[0].subject == "=?utf-8?b?!!!bad?="
+
+
 def test_gmail_thread_identity_and_assessment_pipeline() -> None:
     def fetch_box(account: MailboxAccount, items: list[dict[str, Any]]) -> Any:
         by_id = {item["id"]: item for item in items}

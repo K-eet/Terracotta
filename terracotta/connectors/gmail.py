@@ -1,6 +1,7 @@
 import base64
 import binascii
 from datetime import UTC, datetime
+from email.errors import HeaderParseError
 from email.header import decode_header, make_header
 from email.utils import getaddresses, parsedate_to_datetime
 from typing import Any
@@ -42,7 +43,7 @@ def _to_utc(value: datetime) -> datetime:
 def _decode_header_text(value: str) -> str:
     try:
         return str(make_header(decode_header(value))).strip()
-    except (ValueError, LookupError):
+    except (HeaderParseError, ValueError, LookupError, UnicodeDecodeError):
         return value.strip()
 
 
