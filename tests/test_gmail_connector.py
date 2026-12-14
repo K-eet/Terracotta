@@ -217,7 +217,18 @@ def test_gmail_connector_skips_drafts_trash_and_malformed_messages() -> None:
                             },
                         }
                     ],
-                }
+                },
+                {
+                    "mimeType": "text/plain",
+                    "filename": "notes.txt",
+                    "headers": [
+                        {
+                            "name": "Content-Disposition",
+                            "value": "attachment; filename=notes.txt",
+                        }
+                    ],
+                    "body": {"data": _b64("Attachment text that should be ignored")},
+                },
             ],
         },
     }

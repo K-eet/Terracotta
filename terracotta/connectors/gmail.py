@@ -113,9 +113,20 @@ def _decode_base64url(data: str) -> str:
     return raw_bytes.decode("utf-8", errors="replace")
 
 
+def _is_attachment(part: dict[str, Any]) -> bool:
+    filename = part.get("filename")
+    if isinstance(filename, str) and filename.strip():
+        return True
+    headers = _extract_headers(part)
+    disposition = headers.get("content-disposition", "").strip().lower()
+    return disposition.startswith("attachment")
+
+
 def _walk_mime_parts(
     part: dict[str, Any], *, plain: list[str], html: list[str]
 ) -> None:
+    if _is_attachment(part):
+        return
     mime_type = str(part.get("mimeType") or "").lower()
     body = part.get("body")
     if isinstance(body, dict) and isinstance(body.get("data"), str):
