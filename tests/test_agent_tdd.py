@@ -446,6 +446,60 @@ def test_late_acceptance_does_not_reinstate_a_cancelled_meeting(
     assert booked.next_action.action == "update_crm_stage"
 
 
+def test_dated_acceptance_can_replace_an_undated_booking_after_cancellation(
+    dataset: Dataset,
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box = data.mailbox.mailboxes[0]
+    data.mailbox.mailboxes = [box]
+    sent = datetime(2026, 12, 10, 10, tzinfo=UTC)
+    invite = box.value[0].model_copy(
+        update={
+            "meetingMessageType": "meetingRequest",
+            "sentDateTime": sent,
+            "startDateTime": None,
+        }
+    )
+    start = GraphTime(dateTime=datetime(2026, 12, 14, 14, tzinfo=UTC), timeZone="UTC")
+    cancellation = invite.model_copy(
+        update={
+            "id": "cancellation",
+            "meetingMessageType": "meetingCancelled",
+            "sentDateTime": sent + timedelta(minutes=1),
+            "startDateTime": start,
+        }
+    )
+    acceptance = invite.model_copy(
+        update={
+            "id": "old-acceptance",
+            "meetingMessageType": "meetingAccepted",
+            "sentDateTime": sent + timedelta(minutes=2),
+            "startDateTime": start,
+        }
+    )
+    box.value = [invite, cancellation, acceptance]
+    (cancelled,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert cancelled.meeting_disposition == "cancelled"
+    assert cancelled.next_action.action == "review_cancellation"
+
+    replacement_start = start.dateTime + timedelta(days=1)
+    box.value.append(
+        acceptance.model_copy(
+            update={
+                "id": "replacement-acceptance",
+                "sentDateTime": sent + timedelta(minutes=3),
+                "startDateTime": start.model_copy(
+                    update={"dateTime": replacement_start}
+                ),
+            }
+        )
+    )
+    (booked,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert booked.meeting_disposition == "upcoming"
+    assert booked.extracted.meeting == replacement_start
+    assert booked.next_action.action == "update_crm_stage"
+
+
 @pytest.mark.parametrize(
     "ineligible", ["old", "lender_facility", "headcount_change", "other"]
 )

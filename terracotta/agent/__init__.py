@@ -303,6 +303,7 @@ class _ThreadState:
     evidence: list[Evidence] = field(default_factory=list)
     calendar_booking: bool = False
     booking_cancelled: bool = False
+    cancelled_start: datetime | None = None
 
     def meeting_disposition(self, as_of: date) -> MeetingDisposition | None:
         if self.intent.kind != "booked":
@@ -331,7 +332,11 @@ class _ThreadState:
     def consume(self, item: _Message, text: str) -> None:
         message = item.message
         intent = read_intent(message, text, outbound=item.outbound)
-        current_start = self.intent.extracted.meeting
+        current_start = (
+            self.cancelled_start
+            if self.booking_cancelled
+            else self.intent.extracted.meeting
+        )
         if intent is None:
             if not item.outbound or message.meetingMessageType:
                 return
@@ -353,6 +358,7 @@ class _ThreadState:
             ):
                 return
             self.booking_cancelled = True
+            self.cancelled_start = cancelled_start or current_start
         else:
             if (
                 self.booking_cancelled
@@ -383,6 +389,7 @@ class _ThreadState:
             elif message.meetingMessageType in BOOKING_EVENT_TYPES:
                 self.calendar_booking = True
             self.booking_cancelled = False
+            self.cancelled_start = None
             if intent.kind == "booked" and self.intent.kind == "booked":
                 if intent.extracted.meeting is None:
                     intent.extracted.meeting = self.intent.extracted.meeting
