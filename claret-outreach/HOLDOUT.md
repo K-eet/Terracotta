@@ -23,16 +23,23 @@ that file.
 The annotator was instructed not to open `terracotta/`, `api/`, `scripts/`,
 `tests/`, `web/`, or `ARCHITECTURE.md`, or run the agent or exporter before
 freezing the labels. The annotator attests to following that protocol and not
-calling an external LLM or using a script to infer statuses. Git records the
-label freeze at `9e3473e` before the evaluation was published; it cannot verify
-which files the annotator read or whether the agent had been run, since the
-classifier already existed in the parent commit.
+calling an external LLM or using a script to infer statuses. The original
+branch froze the labels at `9e3473e`; the same held-out label file landed on
+main in squash commit `8f4a0d2`. The original commit is not a mainline ancestor.
+Git cannot verify which files the annotator read or whether the agent had been
+run, since the classifier already existed before the freeze.
 
 The annotator is the same kind of AI coding agent as the one used to build
 Terracotta's rule-based classifier. Both applied the “our message is last”
 tie-break for ambiguous ordinary dialogue. Their errors are likely correlated,
 so this second-opinion agreement is weaker evidence than agreement with an
 independent human annotator; the labels are not ground truth.
+
+The 60 held-out threads come from the same synthetic mailbox as dev and
+include 15 one-message threads labelled `awaiting_reply`. The scorer measures
+status agreement, not whether the follow-up action is safe or appropriate.
+The held-out labels have no due dates and do not validate draft quality;
+independent human adjudication and real-mailbox validation remain out of scope.
 
 The table doesn't state how to resolve overlapping definitions. An
 acknowledgement does not erase a deferral or a referral, and a substantive

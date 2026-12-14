@@ -35,11 +35,17 @@ def test_evaluation_reports_real_export_and_baseline_on_each_set() -> None:
     assert run.stdout.count("Macro F1:") == 4
     assert run.stdout.count("Confusion (rows = truth, columns = prediction):") == 4
     assert run.stdout.count("Status misses:") == 2
-    assert [
+    accuracy = [
         line for line in run.stdout.splitlines() if line.startswith("STATUS ACCURACY:")
-    ] == [
+    ]
+    assert accuracy == [
         "STATUS ACCURACY: 40/40 = 100.0%",
         "STATUS ACCURACY: 19/40 = 47.5%",
         "STATUS ACCURACY: 60/60 = 100.0%",
         "STATUS ACCURACY: 37/60 = 61.7%",
     ]
+    readme = (DATA_DIR / "README.md").read_text(encoding="utf-8").splitlines()
+    assert (
+        f"| Development | {accuracy[1].removeprefix('STATUS ACCURACY: ')} |" in readme
+    )
+    assert f"| Held-out | {accuracy[3].removeprefix('STATUS ACCURACY: ')} |" in readme
