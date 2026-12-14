@@ -4,20 +4,39 @@ Terracotta reads the bundled synthetic hackathon dataset by default (`TERRACOTTA
 
 To run the agent against a real inbox instead, set `TERRACOTTA_MAILBOX_SOURCE` to `graph` (Microsoft Outlook / Exchange Online) or `gmail`. Both connectors implement the read-only `MailboxConnector` protocol (`terracotta/connectors/base.py`) and map provider responses into the existing `Mailbox` / `GraphMessage` model (`terracotta/dataset.py`).
 
-## Start or recover without credentials
+## Smoke-test without provider credentials
 
-Install dependencies from the repository root with `make install`. An explicit
-live source fails closed when credentials are missing or invalid; it does not
-substitute synthetic data. To return to the bundled fixture, stop the current
-launcher and run:
+From the repository root, after `make install`, start with the synthetic mailbox.
+These commands do not contact Graph or Gmail:
 
 ```sh
 TERRACOTTA_MAILBOX_SOURCE=synthetic make dev
 ```
 
-The workspace banner and `GET /api/demo` identify the source. A default
-synthetic run uses no mailbox credentials. The standalone browser sample is
-illustrative and is labeled separately.
+In a second terminal, check readiness and define a source check you can reuse
+after switching providers:
+
+```sh
+curl --fail --silent --show-error http://127.0.0.1:8000/api/health
+check_source() {
+  curl --fail --silent --show-error http://127.0.0.1:8000/api/demo |
+    python3 -c '
+import json
+import sys
+
+actual = json.load(sys.stdin).get("source")
+expected = sys.argv[1]
+if actual != expected:
+    sys.exit(f"Expected source {expected!r}, got {actual!r}")
+print(f"source: {actual}")
+' "$1"
+}
+check_source synthetic
+```
+
+Expect `{"status":"ok"}` and `source: synthetic`. The bundled fixture contains
+250 conversations, but a count does not establish which source is running.
+The UI opens at http://127.0.0.1:3000. Stop the launcher with Ctrl+C before changing sources.
 
 ## Read-only guarantees
 
@@ -45,8 +64,8 @@ Gmail's `threadId` is mapped into `GraphMessage.conversationId` so `Dataset.thre
    - `offline_access`
    Do **not** add `Mail.Send` or `Mail.ReadWrite`. Grant admin consent if your tenant requires it.
 4. For a desktop/CLI Authorization Code + PKCE client (no client secret needed), register a redirect URI under **Authentication -> Add a platform -> Mobile and desktop applications**. For a confidential web client instead, create a client secret under **Certificates & secrets**.
-5. Complete the OAuth 2.0 Authorization Code (with PKCE) flow against `https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/authorize` and exchange the code at `https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/token` for an access token and refresh token.
-6. Set environment variables (never commit tokens):
+5. Follow Microsoft's [authorization-code flow with PKCE](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) to obtain a refresh token with the delegated scopes above. Terracotta does not perform that initial browser consent flow for you.
+6. In a dedicated local shell, replace the quoted placeholders and set these variables. Never commit tokens or paste them in tickets or logs:
 
 ```sh
 export TERRACOTTA_MAILBOX_SOURCE=graph
@@ -54,10 +73,10 @@ export TERRACOTTA_OWNER_EMAIL=you@example.com
 export TERRACOTTA_OWNER_ID=live_owner
 export TERRACOTTA_OWNER_NAME="Your Name"
 export TERRACOTTA_GRAPH_TENANT_ID=common            # or your Entra tenant ID
-export TERRACOTTA_GRAPH_CLIENT_ID=<app-client-id>
-export TERRACOTTA_GRAPH_REFRESH_TOKEN=<refresh-token>
+export TERRACOTTA_GRAPH_CLIENT_ID='<app-client-id>'
+export TERRACOTTA_GRAPH_REFRESH_TOKEN='<refresh-token>'
 # Optional for confidential clients:
-export TERRACOTTA_GRAPH_CLIENT_SECRET=<client-secret>
+# export TERRACOTTA_GRAPH_CLIENT_SECRET='<client-secret>'
 # Optional sync window (ISO-8601 date or UTC datetime):
 export TERRACOTTA_SYNC_SINCE=2026-12-01
 ```
@@ -69,22 +88,57 @@ For quick one-off testing with a short-lived token, you may set `TERRACOTTA_GRAP
 1. In **Google Cloud Console**, create or select a project and enable the **Gmail API** (**APIs & Services -> Library -> Gmail API**).
 2. Open **Google Auth Platform** to configure **Branding**, **Audience** (**External** for personal Gmail or **Internal** for Google Workspace), and **Data Access** (add the read-only scope `https://www.googleapis.com/auth/gmail.readonly`). If using **External** in **Testing** mode, add your mailbox address under **Audience -> Test users**. Note that **External** apps in **Testing** mode issue refresh tokens that **expire after 7 days**, and `gmail.readonly` is a restricted scope requiring Google verification for production publishing.
 3. Under **Google Auth Platform -> Clients -> Create client**, create a **Desktop app** (or Web application with a localhost redirect URI) OAuth client and note both the Client ID and Client Secret (Google's token endpoint requires `client_secret` on `grant_type=refresh_token` for both Desktop and Web clients).
-4. Complete the OAuth 2.0 Authorization Code flow with `access_type=offline` and `prompt=consent` against `https://accounts.google.com/o/oauth2/v2/auth` and exchange the code at `https://oauth2.googleapis.com/token` for an access token and refresh token.
-5. Set environment variables (never commit tokens):
+4. Follow Google's [desktop app flow](https://developers.google.com/identity/protocols/oauth2/native-app) or [web server flow](https://developers.google.com/identity/protocols/oauth2/web-server). Request offline access (`access_type=offline`) and consent (`prompt=consent`) to obtain a refresh token for the read-only scope above.
+5. In a dedicated local shell, replace the quoted placeholders and set these variables. Never commit tokens or paste them in tickets or logs:
 
 ```sh
 export TERRACOTTA_MAILBOX_SOURCE=gmail
 export TERRACOTTA_OWNER_EMAIL=you@example.com
 export TERRACOTTA_OWNER_ID=live_owner
 export TERRACOTTA_OWNER_NAME="Your Name"
-export TERRACOTTA_GMAIL_CLIENT_ID=<oauth-client-id>
-export TERRACOTTA_GMAIL_CLIENT_SECRET=<oauth-client-secret>
-export TERRACOTTA_GMAIL_REFRESH_TOKEN=<refresh-token>
+export TERRACOTTA_GMAIL_CLIENT_ID='<oauth-client-id>'
+export TERRACOTTA_GMAIL_CLIENT_SECRET='<oauth-client-secret>'
+export TERRACOTTA_GMAIL_REFRESH_TOKEN='<refresh-token>'
 # Optional sync window (ISO-8601 date or UTC datetime):
 export TERRACOTTA_SYNC_SINCE=2026-12-01
 ```
 
 As with Graph, `TERRACOTTA_GMAIL_ACCESS_TOKEN` can be used alone for a short-lived token without refresh.
+
+## Launch the selected connector and return to synthetic
+
+From the repository root, in the shell where you set the provider variables:
+
+```sh
+make dev
+```
+
+Repeat the readiness request in the second terminal, then run
+`check_source graph` or `check_source gmail` to require the source you selected.
+Do not share mailbox contents. If the connector is misconfigured, the launcher
+reports the readiness failure instead of silently switching to synthetic data.
+
+`make dev` waits for `/api/health` before it starts the web app. Running ASGI
+directly does not perform the launcher preflight: the server can answer
+`/openapi.json` before the first data-dependent request triggers mailbox loading.
+Successful loads are cached per API process; restart after changing settings.
+
+To return to the bundled data, stop the launcher with Ctrl+C, close the shell
+with provider credentials, and run from the repository root in a fresh shell:
+
+```sh
+TERRACOTTA_MAILBOX_SOURCE=synthetic make dev
+```
+
+In the second terminal, repeat the readiness request and run `check_source synthetic`.
+The workspace banner also identifies the source.
+
+For the frontend-only sample, run `make install` from the repository root and
+stop `make dev` or any existing Next.js dev server for this checkout first:
+
+```sh
+NEXT_PUBLIC_TERRACOTTA_DEMO=1 npm --prefix web run dev
+```
 
 ## Optional CRM and signal enrichment
 
@@ -98,4 +152,4 @@ All connector tests currently run against faked HTTP responses (`httpx.MockTrans
 - Live Microsoft Graph `/me/mailFolders/inbox/messages` and `/me/mailFolders/sentitems/messages` pagination (`@odata.nextLink`), `$filter`, and real Exchange Online payloads (including inline images, Windows timezone names such as `GMT Standard Time`, shared mailboxes, and Graph throttling headers).
 - Live Gmail `users/me/messages` query filtering (`after:`), `nextPageToken` pagination, rate-limit behavior, and complex real-world MIME trees (forwarded digests, S/MIME, calendar `.ics` invites, and bounced DSN messages).
 - Agent classification accuracy on real-world email phrasing outside the synthetic Claret Capital benchmark (which remains 40/40 dev and 60/60 held-out).
-- Multi-user authentication, session-bound owner scoping, and persistent incremental sync (the API currently loads the mailbox once via `get_dataset()` on startup).
+- Multi-user authentication, session-bound owner scoping, and persistent incremental sync.
