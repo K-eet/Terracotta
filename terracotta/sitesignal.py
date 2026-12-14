@@ -1,7 +1,7 @@
 import json
 from contextlib import closing
 from pathlib import Path
-from sqlite3 import connect
+from sqlite3 import Connection, connect
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -78,30 +78,49 @@ def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
+def has_ledger_schema(db: Connection) -> bool:
+    schema = {
+        " ".join(sql.split())
+        for (sql,) in db.execute(
+            "SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'"
+        )
+    }
+    if schema and schema != {" ".join(sql.split()) for sql in LEDGER_SCHEMA}:
+        raise ValueError(
+            "destination is not an empty SQLite database or a SiteSignal ledger"
+        )
+    return bool(schema)
+
+
+def inspect_existing_ledger(database: Path) -> None:
+    try:
+        with database.open("rb") as file:
+            header = file.read(20)
+    except FileNotFoundError:
+        return
+
+    # A WAL reader can write the shared-memory index even in mode=ro.
+    if header.startswith(b"SQLite format 3\x00") and 2 in header[18:20]:
+        raise ValueError("destination uses WAL mode; choose a separate non-WAL ledger")
+    with closing(connect(f"{database.absolute().as_uri()}?mode=ro", uri=True)) as db:
+        has_ledger_schema(db)
+
+
 def import_handoff(source: Path, database: Path) -> int:
     """Record new accounts and their drafts in one local transaction."""
     payload = json.loads(
         source.read_text(encoding="utf-8"), object_pairs_hook=reject_duplicate_keys
     )
     handoff = Handoff.model_validate(payload)
+    inspect_existing_ledger(database)
     database.parent.mkdir(parents=True, exist_ok=True)
     added = 0
     with closing(connect(database)) as db, db:
         db.execute("PRAGMA foreign_keys = ON")
         db.execute("BEGIN IMMEDIATE")
-        schema = {
-            " ".join(sql.split())
-            for (sql,) in db.execute(
-                "SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*'"
-            )
-        }
-        if not schema:
+        if not has_ledger_schema(db):
             for statement in LEDGER_SCHEMA:
                 db.execute(statement)
-        elif schema != {" ".join(sql.split()) for sql in LEDGER_SCHEMA}:
-            raise ValueError(
-                "destination is not an empty SQLite database or a SiteSignal ledger"
-            )
         for account in handoff.accounts:
             inserted = db.execute(
                 """INSERT INTO accounts (id, company_number, company_name, rank, score)

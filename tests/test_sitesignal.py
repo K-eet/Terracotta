@@ -1,5 +1,7 @@
 import json
 import sqlite3
+import subprocess
+import sys
 from contextlib import closing
 from pathlib import Path
 
@@ -60,6 +62,56 @@ def test_import_refuses_foreign_database_with_matching_table_names(
         "not an empty SQLite database or a SiteSignal ledger" in capsys.readouterr().err
     )
     assert foreign_db.read_bytes() == before
+
+
+@pytest.mark.parametrize("mode", ["wal", "wal-without-shm", "rollback"])
+def test_import_refuses_foreign_database_without_touching_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], mode: str
+) -> None:
+    foreign_db = tmp_path / "foreign.sqlite3"
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import os
+import sqlite3
+import sys
+
+db = sqlite3.connect(sys.argv[1])
+if sys.argv[2].startswith("wal"):
+    db.execute("PRAGMA journal_mode = WAL")
+db.execute("CREATE TABLE foreign_data (payload BLOB)")
+db.executemany("INSERT INTO foreign_data VALUES (zeroblob(4096))", [()] * 8)
+db.commit()
+if sys.argv[2] == "rollback":
+    db.execute("PRAGMA cache_size = 1")
+    db.execute("UPDATE foreign_data SET payload = randomblob(4096)")
+os._exit(0)
+""",
+            str(foreign_db),
+            mode,
+        ],
+        check=True,
+    )
+    journal = foreign_db.with_suffix(".sqlite3-journal")
+    wal = foreign_db.with_suffix(".sqlite3-wal")
+    shm = foreign_db.with_suffix(".sqlite3-shm")
+    if mode == "rollback":
+        assert journal.read_bytes().startswith(bytes.fromhex("d9d505f920a163d7"))
+    else:
+        assert wal.stat().st_size > 0
+        assert shm.stat().st_size > 0
+        if mode == "wal-without-shm":
+            shm.unlink()
+    before = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+
+    with pytest.raises(SystemExit) as raised:
+        main([str(FIXTURE), "--db", str(foreign_db)])
+
+    assert raised.value.code == 1
+    assert "Import failed:" in capsys.readouterr().err
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == before
 
 
 def test_import_tracks_fixture_accounts_and_drafts_without_sending(
