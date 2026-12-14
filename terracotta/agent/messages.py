@@ -292,6 +292,10 @@ def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
     return Intent("booked", Extracted(meeting=meeting))
 
 
+def is_delivery_failure(message: GraphMessage, text: str) -> bool:
+    return bool(_BOUNCE.search(message.subject) or _BOUNCE.search(text))
+
+
 def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent | None:
     sent = message.sentDateTime.date()
     if message.meetingMessageType in BOOKING_EVENT_TYPES:
@@ -301,7 +305,7 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
         return None
     if outbound:
         return _confirmed_meeting_intent(text, sent)
-    if _BOUNCE.search(message.subject) or _BOUNCE.search(text):
+    if is_delivery_failure(message, text):
         return Intent("bounce")
     if _OOO.search(message.subject) or _OOO.search(text):
         returning = _ooo_return_date(text, sent)

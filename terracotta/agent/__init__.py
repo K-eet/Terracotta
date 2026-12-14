@@ -9,6 +9,7 @@ from heapq import merge
 from terracotta.agent.messages import (
     BOOKING_EVENT_TYPES,
     Intent,
+    is_delivery_failure,
     message_text,
     read_intent,
 )
@@ -199,6 +200,10 @@ class _CRMIndex:
         participants = set()
         for item in messages:
             if item.message.meetingMessageType:
+                continue
+            if not item.outbound and is_delivery_failure(
+                item.message, message_text(item.message)
+            ):
                 continue
             recipients = (
                 item.message.toRecipients if item.outbound else [item.message.from_]

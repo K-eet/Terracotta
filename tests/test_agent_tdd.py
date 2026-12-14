@@ -149,6 +149,25 @@ def test_inbox_auto_messages_are_not_human_replies(
     }
 
 
+def test_external_delivery_failure_sender_is_not_a_contact_candidate(
+    dataset: Dataset, dev_labels: list[Label]
+) -> None:
+    data = dataset.model_copy(deep=True)
+    label = next(
+        label for label in dev_labels if label.next_action.action == "fix_address"
+    )
+    box = next(box for box in data.mailbox.mailboxes if box.user_id == label.owner_id)
+    box.value = [m for m in box.value if m.conversationId == label.thread_id]
+    bounce = next(m for m in box.value if m.subject.startswith("Undeliverable:"))
+    bounce.from_.emailAddress.address = "postmaster@external.test"
+    data.mailbox.mailboxes = [box]
+    data.crm.companies = []
+    (thread,) = assess(data, as_of=data.team.lender.today, rules=Rules())
+    assert thread.contact_email == label.contact_email
+    assert thread.status == "bounced_ooo"
+    assert thread.next_action.action == "fix_address"
+
+
 def test_calendar_event_is_evidence_for_booked_meeting(
     dataset: Dataset, dev_labels: list[Label]
 ) -> None:
