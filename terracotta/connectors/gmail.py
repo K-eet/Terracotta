@@ -3,6 +3,7 @@ import binascii
 from datetime import UTC, datetime
 from email.errors import HeaderParseError
 from email.header import decode_header, make_header
+from email.message import Message as EmailMessage
 from email.utils import getaddresses, parsedate_to_datetime
 from typing import Any
 
@@ -99,7 +100,17 @@ def _parse_timestamp(raw: dict[str, Any], date_header: str | None) -> datetime |
     return None
 
 
-def _decode_base64url(data: str) -> str:
+def _part_charset(part: dict[str, Any]) -> str:
+    content_type = _extract_headers(part).get("content-type")
+    if not content_type:
+        return "utf-8"
+    probe = EmailMessage()
+    probe["Content-Type"] = content_type
+    charset = probe.get_content_charset()
+    return charset or "utf-8"
+
+
+def _decode_base64url(data: str, *, charset: str = "utf-8") -> str:
     cleaned = data.strip()
     if not cleaned:
         return ""
@@ -110,7 +121,10 @@ def _decode_base64url(data: str) -> str:
         )
     except (binascii.Error, UnicodeEncodeError, ValueError):
         raise _MalformedBodyError("Invalid base64url message body") from None
-    return raw_bytes.decode("utf-8", errors="replace")
+    try:
+        return raw_bytes.decode(charset, errors="replace")
+    except LookupError:
+        return raw_bytes.decode("utf-8", errors="replace")
 
 
 def _is_attachment(part: dict[str, Any]) -> bool:
@@ -130,12 +144,13 @@ def _walk_mime_parts(
     mime_type = str(part.get("mimeType") or "").lower()
     body = part.get("body")
     if isinstance(body, dict) and isinstance(body.get("data"), str):
+        charset = _part_charset(part)
         if mime_type == "text/plain":
-            decoded = _decode_base64url(body["data"])
+            decoded = _decode_base64url(body["data"], charset=charset)
             if decoded.strip():
                 plain.append(decoded)
         elif mime_type == "text/html":
-            decoded = _decode_base64url(body["data"])
+            decoded = _decode_base64url(body["data"], charset=charset)
             if decoded.strip():
                 html.append(decoded)
 

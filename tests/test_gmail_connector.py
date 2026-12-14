@@ -312,6 +312,43 @@ def test_gmail_connector_handles_malformed_rfc2047_header() -> None:
     assert result.mailbox.value[0].subject == "=?utf-8?b?!!!bad?="
 
 
+def test_gmail_connector_decodes_non_utf8_charset() -> None:
+    latin1_data = (
+        base64.urlsafe_b64encode("Café meeting confirmed.".encode("iso-8859-1"))
+        .decode("ascii")
+        .rstrip("=")
+    )
+    msg = {
+        "id": "g-latin1",
+        "threadId": "thr-latin1",
+        "labelIds": ["INBOX"],
+        "internalDate": str(
+            int(datetime(2026, 12, 11, 12, 0, tzinfo=UTC).timestamp() * 1000)
+        ),
+        "payload": {
+            "mimeType": "text/plain",
+            "headers": [
+                {"name": "From", "value": "luca@kindra.co"},
+                {"name": "To", "value": "eleanor@ashbrookgc.com"},
+                {"name": "Content-Type", "value": 'text/plain; charset="iso-8859-1"'},
+            ],
+            "body": {"data": latin1_data},
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/messages"):
+            return httpx.Response(200, json={"messages": [{"id": "g-latin1"}]})
+        return httpx.Response(200, json=msg)
+
+    http = ReadOnlyHttpClient(
+        StaticTokenProvider("tok-1"),
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    result = GmailMailboxConnector(ACCOUNT, http).fetch_mailbox()
+    assert result.mailbox.value[0].body.content == "Café meeting confirmed."
+
+
 def test_gmail_thread_identity_and_assessment_pipeline() -> None:
     def fetch_box(account: MailboxAccount, items: list[dict[str, Any]]) -> Any:
         by_id = {item["id"]: item for item in items}
