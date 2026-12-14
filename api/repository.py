@@ -66,7 +66,10 @@ class SQLiteRepository:
     def check_ready(self) -> None:
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
-            db.rollback()
+            try:
+                db.execute("INSERT INTO rules (payload) VALUES (NULL)")
+            finally:
+                db.rollback()
 
     def get_rules(self) -> Rules:
         with closing(self._connect()) as db:
