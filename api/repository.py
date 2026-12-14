@@ -152,6 +152,16 @@ class SQLiteRepository:
                 draft = stored.model_copy(update={"body": body, "state": review.state})
                 self._write_draft(db, draft, record.created_as_of)
             if draft.state == "approved" and draft.kind != "note":
+                if (
+                    draft.kind == "new_intro"
+                    and db.execute(
+                        "SELECT 1 FROM simulated_sends WHERE thread_id = ? AND owner_id = ? "
+                        "AND json_extract(payload, '$.kind') = 'new_intro' "
+                        "AND json_extract(payload, '$.to_email') = ? COLLATE NOCASE",
+                        (thread_id, draft.owner_id, draft.to_email),
+                    ).fetchone()
+                ):
+                    return draft
                 send = SimulatedSend(
                     thread_id=thread_id,
                     owner_id=draft.owner_id,

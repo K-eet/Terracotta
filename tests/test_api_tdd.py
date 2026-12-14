@@ -807,6 +807,15 @@ def test_referral_approval_starts_new_thread(
         (send,) = SQLiteRepository(db).list_simulated_sends()
         assert send.model_dump()["kind"] == "new_intro"
         assert send.model_dump()["to_email"] == recipient
+        assert_status(client.post(f"{path}/draft", params=params), 200)
+        assert_status(
+            client.patch(
+                f"{path}/draft",
+                json={**params, "state": "approved", "body": "Retry with edited copy"},
+            ),
+            200,
+        )
+        assert SQLiteRepository(db).list_simulated_sends() == (send,)
         assert_status(client.post(f"/api/threads/{intro_id}/draft", params=params), 200)
 
 
