@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "accounts": [
+    {
+      "id": "companies-house:00000012",
+      "company_number": "00000012",
+      "company_name": "Example Site Prospect Ltd",
+      "rank": 1,
+      "score": 93.5,
+      "draft": {
+        "id": "companies-house:00000012:first-outreach",
+        "status": "draft",
+        "subject": "A site sourcing question for Example Site Prospect Ltd",
+        "body": "Hi [name],\n\nIn the Companies House snapshot I reviewed, Example Site Prospect Ltd (company no. 00000012) has 1 outstanding charge registered.\n\nWould you be open to a 15-minute call about how you track potential development sites?\n\n[signature]"
+      }
+    },
+    {
+      "id": "companies-house:SC000023",
+      "company_number": "SC000023",
+      "company_name": "Example North Prospect Ltd",
+      "rank": 2,
+      "score": 81.0,
+      "draft": {
+        "id": "companies-house:SC000023:first-outreach",
+        "status": "draft",
+        "subject": "A site sourcing question for Example North Prospect Ltd",
+        "body": "Hi [name],\n\nI'm reaching out to Example North Prospect Ltd (company no. SC000023).\n\nWould you be open to a 15-minute call about how you track potential development sites?\n\n[signature]"
+      }
+    }
+  ]
+}

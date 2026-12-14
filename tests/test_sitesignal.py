@@ -1,0 +1,86 @@
+import json
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+
+from scripts.import_sitesignal import main
+
+FIXTURE = Path(__file__).with_name("sitesignal-handoff-v1.json")
+
+
+def test_import_tracks_fixture_accounts_and_drafts_without_sending(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db_path = tmp_path / "ledger.sqlite3"
+    args = [str(FIXTURE), "--db", str(db_path)]
+    main(args)
+    assert "Imported 2 new account(s) and 2 unsent draft(s)" in capsys.readouterr().out
+
+    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    with closing(sqlite3.connect(db_path)) as db:
+        accounts = db.execute(
+            "SELECT id, company_number, company_name, rank, score FROM accounts ORDER BY rank"
+        ).fetchall()
+        drafts = db.execute(
+            """SELECT d.id, d.account_id, d.status, d.subject, d.body
+               FROM outreach_drafts d JOIN accounts a ON d.account_id = a.id
+               ORDER BY a.rank"""
+        ).fetchall()
+        tables = db.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"
+        ).fetchall()
+    assert accounts == [
+        (a["id"], a["company_number"], a["company_name"], a["rank"], a["score"])
+        for a in payload["accounts"]
+    ]
+    assert drafts == [
+        (a["draft"]["id"], a["id"], "draft", a["draft"]["subject"], a["draft"]["body"])
+        for a in payload["accounts"]
+    ]
+    assert tables == [("accounts",), ("outreach_drafts",)]
+
+    before = db_path.read_bytes()
+    main(args)
+    assert "Imported 0 new account(s) and 0 unsent draft(s)" in capsys.readouterr().out
+    assert db_path.read_bytes() == before
+
+
+def test_later_import_preserves_existing_records(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db_path = tmp_path / "ledger.sqlite3"
+    main([str(FIXTURE), "--db", str(db_path)])
+    before = db_path.read_bytes()
+    capsys.readouterr()
+
+    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    payload["accounts"][0]["score"] = 99.0
+    payload["accounts"][0]["draft"]["body"] = "Different draft"
+    updated = tmp_path / "updated.json"
+    updated.write_text(json.dumps(payload), encoding="utf-8")
+    main([str(updated), "--db", str(db_path)])
+    assert "Imported 0 new account(s) and 0 unsent draft(s)" in capsys.readouterr().out
+    assert db_path.read_bytes() == before
+
+
+@pytest.mark.parametrize("error", ["schema_version", "status", "duplicate"])
+def test_import_rejects_invalid_file_before_opening_database(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], error: str
+) -> None:
+    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    if error == "schema_version":
+        payload["schema_version"] = 2
+    elif error == "status":
+        payload["accounts"][1]["draft"]["status"] = "sent"
+    else:
+        payload["accounts"][1] = {**payload["accounts"][0], "rank": 2}
+    invalid = tmp_path / "invalid.json"
+    invalid.write_text(json.dumps(payload), encoding="utf-8")
+    db_path = tmp_path / "ledger.sqlite3"
+    with pytest.raises(SystemExit) as raised:
+        main([str(invalid), "--db", str(db_path)])
+    assert raised.value.code == 1
+    assert error in capsys.readouterr().err
+    assert not db_path.exists()
