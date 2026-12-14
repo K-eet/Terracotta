@@ -72,10 +72,22 @@ original provider thread ID in storage.
 | GET `/api/threads` | Team pipeline; optional `owner_id` and `status` filters |
 | GET `/api/threads/{thread_id}` | Assessment with message/signal evidence; 404 if unknown |
 | GET `/api/conflicts` | Company domains with more than one distinct mailbox owner |
-| GET, PUT `/api/rules` | Load or replace the rule set |
+| GET, PUT `/api/rules` | Load the rule set or update only the supplied fields |
 | GET `/api/threads/{thread_id}/draft?owner_id=…` | Saved draft or `null` for the thread owner; 403 for another owner and 404 for unknown thread |
 | POST `/api/threads/{thread_id}/draft?owner_id=…` | Generate and save a pending draft; 403 for another owner |
 | PATCH `/api/threads/{thread_id}/draft` | `DraftReview` payload to edit, approve or dismiss; approval stores a simulated send and returns the updated draft; 403 for another owner |
+
+To change just the calendar in the local API-backed workspace:
+
+```sh
+curl -fsS -X PUT http://127.0.0.1:8000/api/rules \
+  -H 'Content-Type: application/json' \
+  -d '{"bank_holidays":["2026-12-21"]}'
+```
+
+Omitted rules retain their saved values. An empty holiday array clears the
+calendar, and an empty object leaves all rules unchanged. Timing values must
+be positive integers; unknown fields and invalid calendar dates return 422.
 
 The local owner ID is for synthetic demo scoping, not authentication. Before
 connecting a real mailbox or deploying with real data, bind owner IDs to

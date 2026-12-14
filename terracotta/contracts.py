@@ -1,5 +1,5 @@
 from datetime import UTC, date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
@@ -33,14 +33,33 @@ class ResponseModel(BaseModel):
     model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
 
+PositiveInteger = Annotated[int, Field(ge=1, strict=True)]
+
+
 class Rules(ResponseModel):
-    follow_up_working_days: int = Field(default=7, ge=1)
-    max_unanswered_touches: int = Field(default=3, ge=1)
-    reply_working_days: int = Field(default=2, ge=1)
-    park_days: int = Field(default=90, ge=1)
-    suppress_months: int = Field(default=12, ge=1)
-    ooo_retry_working_days: int = Field(default=1, ge=1)
+    follow_up_working_days: PositiveInteger = 7
+    max_unanswered_touches: PositiveInteger = 3
+    reply_working_days: PositiveInteger = 2
+    park_days: PositiveInteger = 90
+    suppress_months: PositiveInteger = 12
+    ooo_retry_working_days: PositiveInteger = 1
     bank_holidays: tuple[date, ...] = ()
+
+
+class RulesUpdate(Rules):
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("bank_holidays", mode="before")
+    @classmethod
+    def parse_calendar(cls, value: object) -> tuple[date, ...]:
+        if not isinstance(value, list) or any(
+            not isinstance(day, str) for day in value
+        ):
+            raise ValueError("Bank holidays must be an array of YYYY-MM-DD dates")
+        parsed = tuple(date.fromisoformat(day) for day in value)
+        if any(day.isoformat() != raw for day, raw in zip(parsed, value, strict=True)):
+            raise ValueError("Bank holidays must use YYYY-MM-DD")
+        return parsed
 
 
 class NextAction(BaseModel):

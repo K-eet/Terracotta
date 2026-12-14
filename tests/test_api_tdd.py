@@ -350,6 +350,42 @@ def test_timing_updates_only_change_calendar_if_set(
         assert cleared.json()["bank_holidays"] == []
 
 
+def test_calendar_update_keeps_previously_saved_intervals(client: TestClient) -> None:
+    path = "/api/rules"
+    saved = client.put(
+        path, json={"follow_up_working_days": 11, "reply_working_days": 5}
+    )
+    assert_status(saved, 200)
+
+    holidays = ["2026-12-21"]
+    calendar = client.put(path, json={"bank_holidays": holidays})
+    assert_status(calendar, 200)
+    expected = {**saved.json(), "bank_holidays": holidays}
+    assert calendar.json() == expected
+    assert client.put(path, json={}).json() == expected
+    assert client.get(path).json() == expected
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"reply_working_days": True},
+        {"reply_working_days": "5"},
+        {"reply_working_day": 5},
+        {"bank_holidays": [0]},
+        {"bank_holidays": ["2026-12-21T00:00:00"]},
+    ],
+)
+def test_invalid_rule_updates_leave_saved_rules_unchanged(
+    client: TestClient, payload: dict[str, object]
+) -> None:
+    path = "/api/rules"
+    saved = client.get(path).json()
+
+    assert_status(client.put(path, json=payload), 422)
+    assert client.get(path).json() == saved
+
+
 def test_pipeline_supports_owner_and_status_filters(
     client: TestClient, dataset: Dataset
 ) -> None:

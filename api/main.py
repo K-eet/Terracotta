@@ -26,6 +26,7 @@ from terracotta.contracts import (
     DraftReview,
     Owner,
     Rules,
+    RulesUpdate,
     SimulatedSend,
     Status,
     ThreadAssessment,
@@ -377,11 +378,10 @@ def get_rules(repository: RepositoryDep) -> Rules:
 
 
 @app.put("/api/rules")
-def put_rules(rules: Rules, repository: RepositoryDep) -> Rules:
-    if "bank_holidays" not in rules.model_fields_set:
-        rules = rules.model_copy(
-            update={"bank_holidays": repository.get_rules().bank_holidays}
-        )
+def put_rules(update: RulesUpdate, repository: RepositoryDep) -> Rules:
+    rules = repository.get_rules().model_copy(
+        update=update.model_dump(exclude_unset=True)
+    )
     repository.save_rules(rules)
     return rules
 
