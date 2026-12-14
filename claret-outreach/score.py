@@ -96,7 +96,7 @@ def add_row(out, thread_id, row, where):
 
 def load_csv_predictions(path):
     predictions = {}
-    with path.open(encoding="utf-8", newline="") as handle:
+    with path.open(encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle, strict=True)
         fields = reader.fieldnames or []
         if len(fields) != len(set(fields)) or not {"thread_id", "status"} <= set(fields):

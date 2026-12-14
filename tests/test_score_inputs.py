@@ -135,14 +135,16 @@ def test_missing_predictions_are_counted_wrong_unless_strict(
     assert "249 missing thread ID(s)" in strict.stderr
 
 
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])
 def test_csv_ignores_text_next_action_but_scores_flat_date(
-    tmp_path: Path, dev_labels: list[Label]
+    tmp_path: Path, dev_labels: list[Label], encoding: str
 ) -> None:
     label = dev_labels[0]
     path = tmp_path / "predictions.csv"
     path.write_text(
         "thread_id,status,due_date,next_action\n"
-        f"{label.thread_id},{label.status},{label.next_action.due_date},follow_up\n"
+        f"{label.thread_id},{label.status},{label.next_action.due_date},follow_up\n",
+        encoding=encoding,
     )
     run = _score(path)
     assert run.returncode == 0, run.stderr
