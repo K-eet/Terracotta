@@ -735,7 +735,10 @@ def test_colliding_referral_uses_owner_scoped_storage_for_intro_and_follow_up(
                 query = {"thread_id": thread_id} if use_query else {}
                 if include_owner:
                     query.update(params)
-                return client.request(method, path, params=query, json=body)
+                response: Response = client.request(
+                    method, path, params=query, json=body
+                )
+                return response
 
             response = request("POST", public_id, "/draft", include_owner=True)
             assert_status(response, 200)
