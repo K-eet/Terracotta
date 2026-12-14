@@ -1,7 +1,7 @@
 import re
 from calendar import monthrange
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Sequence, Set
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from heapq import merge
@@ -9,6 +9,7 @@ from heapq import merge
 from terracotta.agent.messages import (
     BOOKING_EVENT_TYPES,
     Intent,
+    is_delivery_failure,
     message_text,
     read_intent,
 )
@@ -30,40 +31,22 @@ def assess(
     rules: Rules,
     simulated_sends: Sequence[SimulatedSend] = (),
 ) -> list[ThreadAssessment]:
-    companies_by_contact = {
-        contact.email.lower(): company
-        for company in reversed(dataset.crm.companies)
-        for contact in company.contacts
-    }
-    companies_by_domain = {
-        company.domain.lower(): company for company in reversed(dataset.crm.companies)
-    }
+    crm = _CRMIndex(dataset.crm.companies)
     signals = [
         signal
         for signal in dataset.signals.signals
         if signal.type in {"funding_round", "finance_hire"} and signal.date <= as_of
     ]
     lender_domain = dataset.team.lender.domain.lower()
-    threads: dict[str, list[_Message]] = defaultdict(list)
-    for box in dataset.mailbox.mailboxes:
-        folders = {folder.id: folder.wellKnownName for folder in box.mailFolders}
-        for message in box.value:
-            if message.sentDateTime.date() <= as_of:
-                folder = folders.get(message.parentFolderId)
-                outbound = folder == "sentitems" or (
-                    folder is None
-                    and _domain(message.from_.emailAddress.address) == lender_domain
-                )
-                threads[message.conversationId].append(
-                    _Message(message, box.user_id, outbound)
-                )
-    sends_by_thread: dict[str, list[_SimulatedMessage]] = defaultdict(list)
-    for index, send in enumerate(simulated_sends):
-        if send.sent_at.date() <= as_of and (send.kind != "new_intro" or send.to_email):
-            sends_by_thread[send.conversation_id].append(_SimulatedMessage(send, index))
+    thread_ids = dataset.thread_ids_by_mailbox()
+    threads = _mail_threads(dataset, as_of, lender_domain)
+    sends_by_thread = _simulated_threads(simulated_sends, as_of)
 
     results = []
-    for thread_id, messages in sorted(threads.items()):
+    for key in sorted(threads, key=thread_ids.__getitem__):
+        owner_id, conversation_id = key
+        thread_id = thread_ids[key]
+        messages = threads[key]
         messages.sort(
             key=lambda item: (
                 item.message.sentDateTime,
@@ -71,32 +54,30 @@ def assess(
                 item.message.id,
             )
         )
-        contact = _contact_email(messages, lender_domain)
-        domain = _domain(contact) if contact else None
-        company = companies_by_contact.get(contact or "") or companies_by_domain.get(
-            domain or ""
+        contact, company, domain, review_reason = crm.match(
+            messages, owner_id, lender_domain
         )
         state = _ThreadState()
-        sends = sorted(
-            (
-                item
-                for item in sends_by_thread.get(thread_id, ())
-                if item.send.owner_id == messages[0].owner_id
-            ),
-            key=lambda item: item.sent_at,
-        )
+        sends = sorted(sends_by_thread[key], key=lambda item: item.sent_at)
         mail_events: Sequence[_Message | _SimulatedMessage] = messages
         for item in merge(mail_events, sends, key=lambda item: item.sent_at):
             if isinstance(item, _SimulatedMessage):
                 state.consume_simulated(item)
             else:
-                state.consume(item, message_text(item.message))
+                state.consume(item, item.text)
         status, action = _next_action(
-            state, as_of, rules, _reactivation(state, signals, domain, company)
+            state,
+            as_of,
+            rules,
+            None if review_reason else _reactivation(state, signals, domain, company),
         )
+        if review_reason:
+            action = NextAction(
+                action="review_match", due_date=as_of, reason=review_reason
+            )
         original = ThreadAssessment(
             thread_id=thread_id,
-            owner_id=messages[0].owner_id,
+            owner_id=owner_id,
             company_id=company.company_id if company else None,
             company_name=company.name if company else None,
             company_domain=company.domain if company else domain,
@@ -105,16 +86,14 @@ def assess(
             next_action=action,
             evidence=state.evidence,
             extracted=state.intent.extracted,
-            confidence="high" if state.intent.confident else "low",
+            confidence="high"
+            if state.intent.confident and not review_reason
+            else "low",
         )
         results.append(original)
         intro_id = f"intro:{thread_id}"
         intro_sends = sorted(
-            (
-                item
-                for item in sends_by_thread.get(intro_id, ())
-                if item.send.owner_id == original.owner_id
-            ),
+            sends_by_thread.get((owner_id, f"intro:{conversation_id}"), ()),
             key=lambda item: item.sent_at,
         )
         introduction = next(
@@ -154,8 +133,8 @@ def add_working_days(start: date, days: int, *, rules: Rules) -> date:
 @dataclass(frozen=True)
 class _Message:
     message: GraphMessage
-    owner_id: str
     outbound: bool
+    text: str
 
     @property
     def sent_at(self) -> datetime:
@@ -172,22 +151,128 @@ class _SimulatedMessage:
         return self.send.sent_at
 
 
+def _mail_threads(
+    dataset: Dataset, as_of: date, lender_domain: str
+) -> dict[tuple[str, str], list[_Message]]:
+    threads: dict[tuple[str, str], list[_Message]] = defaultdict(list)
+    for box in dataset.mailbox.mailboxes:
+        folders = {folder.id: folder.wellKnownName for folder in box.mailFolders}
+        for message in box.value:
+            if message.sentDateTime.date() > as_of:
+                continue
+            folder = folders.get(message.parentFolderId)
+            outbound = folder == "sentitems" or (
+                folder is None
+                and _domain(message.from_.emailAddress.address) == lender_domain
+            )
+            threads[box.user_id, message.conversationId].append(
+                _Message(message, outbound, message_text(message))
+            )
+    return threads
+
+
+def _simulated_threads(
+    sends: Sequence[SimulatedSend], as_of: date
+) -> dict[tuple[str, str], list[_SimulatedMessage]]:
+    threads: dict[tuple[str, str], list[_SimulatedMessage]] = defaultdict(list)
+    for index, send in enumerate(sends):
+        if send.sent_at.date() > as_of or (
+            send.kind == "new_intro" and not send.to_email
+        ):
+            continue
+        threads[send.owner_id, send.conversation_id].append(
+            _SimulatedMessage(send, index)
+        )
+    return threads
+
+
 def _domain(email: str) -> str:
     return email.lower().rpartition("@")[2]
 
 
-def _contact_email(messages: list[_Message], lender_domain: str) -> str | None:
+_DELIVERY_SYSTEM_LOCAL_PARTS = {"mailer-daemon", "postmaster"}
+
+
+def _external_participants(
+    messages: list[_Message], lender_domain: str, known_contacts: Set[str]
+) -> set[str]:
+    participants = set()
     for item in messages:
-        if item.outbound:
-            for recipient in item.message.toRecipients:
-                email = recipient.emailAddress.address.lower()
-                if "@" in email and _domain(email) != lender_domain:
-                    return email
-    for item in messages:
-        email = item.message.from_.emailAddress.address.lower()
-        if not item.outbound and "@" in email and _domain(email) != lender_domain:
-            return email
-    return None
+        message = item.message
+        if message.meetingMessageType:
+            continue
+        recipients = message.toRecipients if item.outbound else [message.from_]
+        for recipient in recipients:
+            email = recipient.emailAddress.address.strip().lower()
+            local, _, domain = email.rpartition("@")
+            if not local or not domain or domain == lender_domain:
+                continue
+            if (
+                not item.outbound
+                and local in _DELIVERY_SYSTEM_LOCAL_PARTS
+                and email not in known_contacts
+                and is_delivery_failure(message, item.text)
+            ):
+                continue
+            participants.add(email)
+    return participants
+
+
+class _CRMIndex:
+    def __init__(self, companies: list[Company]) -> None:
+        self.by_contact: dict[str, list[Company]] = defaultdict(list)
+        self.by_domain: dict[str, list[Company]] = defaultdict(list)
+        for company in companies:
+            if domain := company.domain.strip().lower():
+                self.by_domain[domain].append(company)
+            for contact in company.contacts:
+                self.by_contact[contact.email.strip().lower()].append(company)
+
+    def match(
+        self, messages: list[_Message], owner_id: str, lender_domain: str
+    ) -> tuple[str | None, Company | None, str | None, str | None]:
+        participants = _external_participants(
+            messages, lender_domain, self.by_contact.keys()
+        )
+        if not participants:
+            return None, None, None, None
+
+        exact = participants & self.by_contact.keys()
+        by_domain = {
+            email for email in participants if _domain(email) in self.by_domain
+        }
+        candidates = exact or by_domain or participants
+        if len(candidates) != 1:
+            domains = {
+                company.domain.strip().lower()
+                for email in candidates
+                for company in self._companies_for(email)
+            }
+            return (
+                None,
+                None,
+                next(iter(domains)) if len(domains) == 1 else None,
+                "Multiple external contacts fit the thread; confirm the contact.",
+            )
+
+        (email,) = candidates
+        companies = self._companies_for(email)
+        owned = [company for company in companies if company.owner_id == owner_id]
+        distinct = {
+            (company.company_id, company.name, company.domain): company
+            for company in owned or companies
+        }
+        if len(distinct) > 1:
+            return (
+                email,
+                None,
+                _domain(email),
+                "Multiple CRM companies fit the contact; confirm the company.",
+            )
+        return email, next(iter(distinct.values()), None), _domain(email), None
+
+    def _companies_for(self, email: str) -> list[Company]:
+        return self.by_contact.get(email) or self.by_domain.get(_domain(email), [])
 
 
 @dataclass

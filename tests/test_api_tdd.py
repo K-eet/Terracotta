@@ -18,8 +18,10 @@ from api.main import (
     get_thread_context_source,
 )
 from api.repository import SQLiteRepository
+from terracotta.agent import assess
 from terracotta.contracts import (
     Draft,
+    DraftReview,
     Evidence,
     NextAction,
     Rules,
@@ -107,6 +109,117 @@ def test_owner_queue_due_today_or_earlier_sorted_overdue_first(
     response = client.get(f"/api/queue/{dataset.team.users[0].user_id}")
     assert_status(response, 200)
     assert [row["thread_id"] for row in response.json()] == ["oldest", "newer", "today"]
+
+
+def test_colliding_graph_conversation_ids_keep_mailbox_contexts_separate(
+    dataset: Dataset, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = dataset.model_copy(deep=True)
+    boxes = data.mailbox.mailboxes[:2]
+    data.mailbox.mailboxes = boxes
+    conversation_id = boxes[0].value[0].conversationId
+    for box in boxes:
+        box.value = box.value[:1]
+        box.value[0].conversationId = conversation_id
+    monkeypatch.setattr(main, "get_dataset", lambda: data)
+
+    threads = assess(data, as_of=data.team.lender.today, rules=Rules())
+    assert len(threads) == len(data.thread_ids) == 2
+    assert {thread.thread_id for thread in threads} == data.thread_ids
+    assert conversation_id not in data.thread_ids
+    for thread in threads:
+        assert [item.source_id for item in thread.evidence] == [
+            box.value[0].id for box in boxes if box.user_id == thread.owner_id
+        ]
+        context = main._build_context(thread)
+        assert [message.message_id for message in context.messages] == [
+            item.source_id for item in thread.evidence
+        ]
+
+
+def test_collision_preserves_saved_drafts_and_touches(
+    dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = dataset.model_copy(deep=True)
+    first, second = data.mailbox.mailboxes[:2]
+    for box in (first, second):
+        sent = next(f.id for f in box.mailFolders if f.wellKnownName == "sentitems")
+        box.value = [
+            next(
+                m
+                for m in box.value
+                if m.parentFolderId == sent and not m.meetingMessageType
+            )
+        ]
+    raw_id = first.value[0].conversationId
+    second.value[0].conversationId = raw_id
+    data.mailbox.mailboxes = [first, second]
+    db = tmp_path / "legacy.sqlite3"
+    repository = SQLiteRepository(db)
+    draft = Draft(
+        thread_id=raw_id,
+        owner_id=first.user_id,
+        subject="Follow-up",
+        body="Earlier draft",
+    )
+    repository.save_draft(draft)
+    repository.save_review(
+        raw_id,
+        DraftReview(owner_id=first.user_id, state="approved"),
+        first.value[0].sentDateTime + timedelta(minutes=1),
+    )
+    repository.save_draft(draft.model_copy(update={"body": "Pending draft"}))
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(db))
+    monkeypatch.setattr(main, "get_dataset", lambda: data)
+    main.cached_assessments.cache_clear()
+    try:
+        with TestClient(app) as client:
+            threads = {t["owner_id"]: t for t in client.get("/api/threads").json()}
+            original = threads[first.user_id]
+            other = threads[second.user_id]
+            assert any(e["excerpt"] == "Earlier draft" for e in original["evidence"])
+            assert all(e["excerpt"] != "Earlier draft" for e in other["evidence"])
+            path = f"/api/threads/{original['thread_id']}/draft"
+            saved = client.get(path, params={"owner_id": first.user_id})
+            assert_status(saved, 200)
+            assert saved.json()["thread_id"] == original["thread_id"]
+            assert saved.json()["body"] == "Pending draft"
+            assert (
+                client.get(
+                    f"/api/threads/{other['thread_id']}/draft",
+                    params={"owner_id": second.user_id},
+                ).json()
+                is None
+            )
+    finally:
+        main.cached_assessments.cache_clear()
+
+
+def test_unresolved_match_cannot_be_drafted_or_approved(
+    client: TestClient, dataset: Dataset
+) -> None:
+    owner = dataset.team.users[0]
+    path = "/api/threads/today/draft"
+    assert_status(client.post(path, params={"owner_id": owner.user_id}), 200)
+    assessments = app.dependency_overrides[get_assessment_source]
+
+    def unresolved() -> main.AssessmentSource:
+        def read(rules: Rules) -> list[ThreadAssessment]:
+            threads: list[ThreadAssessment] = assessments()(rules)
+            threads[0].next_action = NextAction(
+                action="review_match",
+                due_date=threads[0].next_action.due_date,
+                reason="Confirm the contact.",
+            )
+            return threads
+
+        return read
+
+    app.dependency_overrides[get_assessment_source] = unresolved
+    assert_status(client.post(path, params={"owner_id": owner.user_id}), 409)
+    assert_status(
+        client.patch(path, json={"owner_id": owner.user_id, "state": "approved"}), 409
+    )
 
 
 def test_pipeline_supports_owner_and_status_filters(
@@ -565,6 +678,114 @@ def test_referral_approval_starts_new_thread(
         assert send.model_dump()["kind"] == "new_intro"
         assert send.model_dump()["to_email"] == recipient
         assert_status(client.post(f"/api/threads/{intro_id}/draft", params=params), 200)
+
+
+@pytest.mark.parametrize("use_query", [False, True], ids=["path", "query"])
+def test_colliding_referral_uses_owner_scoped_storage_for_intro_and_follow_up(
+    dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, use_query: bool
+) -> None:
+    data = dataset.model_copy(deep=True)
+    referral = next(
+        thread
+        for thread in assess(data, as_of=data.team.lender.today, rules=Rules())
+        if thread.next_action.action == "add_contact_and_start_thread"
+        and thread.extracted.referred_contact
+        and thread.extracted.referred_contact.email
+    )
+    raw_id = referral.thread_id
+    owner = next(
+        box for box in data.mailbox.mailboxes if box.user_id == referral.owner_id
+    )
+    other = next(box for box in data.mailbox.mailboxes if box.user_id != owner.user_id)
+    owner.value = [
+        message for message in owner.value if message.conversationId == raw_id
+    ]
+    other.value = [
+        next(message for message in other.value if not message.meetingMessageType)
+    ]
+    other.value[0].conversationId = raw_id
+    data.mailbox.mailboxes = [owner, other]
+    ids = data.thread_ids_by_mailbox()
+    public_id = ids[owner.user_id, raw_id]
+    assert public_id != raw_id
+    intro_id = f"intro:{public_id}"
+    db = tmp_path / "colliding-referral.sqlite3"
+    repository = SQLiteRepository(db)
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(db))
+    monkeypatch.setattr(main, "get_dataset", lambda: data)
+    main.cached_assessments.cache_clear()
+    params = {"owner_id": owner.user_id}
+    approval = {**params, "state": "approved"}
+    try:
+        with TestClient(app) as client:
+
+            def request(
+                method: str,
+                thread_id: str,
+                resource: str = "",
+                *,
+                include_owner: bool = False,
+                body: dict[str, str] | None = None,
+            ) -> Response:
+                path = (
+                    f"/api/thread{resource}"
+                    if use_query
+                    else f"/api/threads/{thread_id}{resource}"
+                )
+                query = {"thread_id": thread_id} if use_query else {}
+                if include_owner:
+                    query.update(params)
+                response: Response = client.request(
+                    method, path, params=query, json=body
+                )
+                return response
+
+            response = request("POST", public_id, "/draft", include_owner=True)
+            assert_status(response, 200)
+            draft = Draft.model_validate(response.json())
+            assert draft.kind == "new_intro"
+            repository.save_draft(
+                draft.model_copy(
+                    update={"thread_id": raw_id, "to_email": "wrong@example.com"}
+                )
+            )
+            assert_status(request("PATCH", public_id, "/draft", body=approval), 422)
+            assert repository.list_simulated_sends() == ()
+            assert_status(request("POST", public_id, "/draft", include_owner=True), 200)
+            approved = request("PATCH", public_id, "/draft", body=approval)
+            assert_status(approved, 200)
+            assert approved.json()["thread_id"] == public_id
+
+            intro = request("GET", intro_id)
+            assert_status(intro, 200)
+            assert intro.json()["contact_email"] == draft.to_email
+            assert_status(request("GET", f"intro:{ids[other.user_id, raw_id]}"), 404)
+            follow_up = request("POST", intro_id, "/draft", include_owner=True)
+            assert_status(follow_up, 200)
+            assert follow_up.json()["kind"] == "reply"
+            assert follow_up.json()["to_email"] == draft.to_email
+            assert follow_up.json()["subject"] == f"Re: {draft.subject}"
+            assert (
+                request("GET", intro_id, "/draft", include_owner=True).json()
+                == follow_up.json()
+            )
+            approved = request("PATCH", intro_id, "/draft", body=approval)
+            assert_status(approved, 200)
+            assert approved.json()["thread_id"] == intro_id
+            assert [
+                (send.owner_id, send.thread_id, send.kind)
+                for send in repository.list_simulated_sends()
+            ] == [
+                (owner.user_id, raw_id, "new_intro"),
+                (owner.user_id, f"intro:{raw_id}", "reply"),
+            ]
+            updated = request("GET", intro_id)
+            assert_status(updated, 200)
+            assert follow_up.json()["body"][:500] in {
+                item["excerpt"] for item in updated.json()["evidence"]
+            }
+    finally:
+        main.cached_assessments.cache_clear()
 
 
 def test_referral_approval_requires_a_recipient(

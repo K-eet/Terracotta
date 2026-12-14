@@ -101,6 +101,36 @@ it.each(["approve", "dismiss"] as const)(
   },
 );
 
+it("shows a match review instead of a draft for an ambiguous contact", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) =>
+      Response.json(
+        url === "/api/owners"
+          ? []
+          : makeThread({
+              confidence: "low",
+              next_action: {
+                action: "review_match",
+                due_date: "2026-12-13",
+                reason: "Confirm the contact.",
+              },
+            }),
+      ),
+    ),
+  );
+  render(
+    <ThreadPage params={Promise.resolve({ threadId: thread.thread_id })} />,
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Review match" }),
+  ).toBeVisible();
+  expect(screen.getByText("Confirm the contact.")).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: /generate draft/i }),
+  ).not.toBeInTheDocument();
+});
+
 it("loads the owner's saved draft on thread open", async () => {
   vi.stubGlobal(
     "fetch",

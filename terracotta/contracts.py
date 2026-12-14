@@ -23,6 +23,7 @@ Action = Literal[
     "close_and_suppress",
     "fix_address",
     "retry_after_return",
+    "review_match",
 ]
 DraftState = Literal["pending", "approved", "dismissed"]
 DraftKind = Literal["reply", "new_intro", "note"]

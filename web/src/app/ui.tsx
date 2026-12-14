@@ -32,6 +32,7 @@ export const actionLabels: Record<
   close_and_suppress: "Close & suppress",
   fix_address: "Fix email address",
   retry_after_return: "Retry after return",
+  review_match: "Review match",
 };
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   if (process.env.NEXT_PUBLIC_TERRACOTTA_DEMO === "1") {

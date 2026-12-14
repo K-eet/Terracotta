@@ -44,7 +44,7 @@ export type Extracted = {
 };
 
 export type NextAction = {
-  "action": "follow_up" | "close_or_try_other_contact" | "reply" | "update_crm_stage" | "park_until" | "re_engage" | "add_contact_and_start_thread" | "close_and_suppress" | "fix_address" | "retry_after_return";
+  "action": "follow_up" | "close_or_try_other_contact" | "reply" | "update_crm_stage" | "park_until" | "re_engage" | "add_contact_and_start_thread" | "close_and_suppress" | "fix_address" | "retry_after_return" | "review_match";
   "due_date": string;
   "reason": string;
 };

@@ -401,7 +401,9 @@ function Review({ threadId }: { threadId: string }) {
             )}
           </section>
         </div>
-        <DraftEditor thread={t} onApproved={thread.retry} />
+        {t.next_action.action !== "review_match" && (
+          <DraftEditor thread={t} onApproved={thread.retry} />
+        )}
       </div>
     </>
   );
