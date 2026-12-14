@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Shell from "./shell";
-import "@devin/ds-kit/styles.css";
 import "./styles.css";
 
 export const metadata: Metadata = {
@@ -11,13 +10,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="en"
-      className="light"
-      style={{ colorScheme: "light" }}
-      suppressHydrationWarning
-    >
-      <body className="light" suppressHydrationWarning>
+    <html lang="en" style={{ colorScheme: "light" }}>
+      <body>
         <Shell>{children}</Shell>
       </body>
     </html>

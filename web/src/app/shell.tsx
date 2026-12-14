@@ -3,7 +3,6 @@
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { setTheme, TooltipProvider, useTheme } from "@devin/ds-kit";
 import { reloadPage } from "./browser-navigation";
 import DemoSummary, {
   DemoSummaryProvider,
@@ -39,10 +38,6 @@ function savePresentation(enabled: boolean) {
 function Workspace({ children }: { children: ReactNode }) {
   const source = useDemoSummary().data?.source;
   const isDemo = source === "synthetic" || source === "sample";
-  const theme = useTheme();
-  useEffect(() => {
-    if (theme !== "light") setTheme("light");
-  }, [theme]);
   const path = usePathname();
   const presentation = useSyncExternalStore(
     subscribePresentation,
@@ -63,7 +58,7 @@ function Workspace({ children }: { children: ReactNode }) {
     savePresentation(!presentation);
   }
   return (
-    <TooltipProvider>
+    <>
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
@@ -157,7 +152,7 @@ function Workspace({ children }: { children: ReactNode }) {
           <span>Made for the human behind the pipeline.</span>
         </footer>
       </div>
-    </TooltipProvider>
+    </>
   );
 }
 
