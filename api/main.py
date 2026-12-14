@@ -31,7 +31,7 @@ from terracotta.contracts import (
     ThreadMessage,
 )
 from terracotta.dataset import Dataset, DatasetLoadError, TeamMember, load_dataset
-from terracotta.drafting import draft
+from terracotta.drafting import draft, with_draft_envelope
 
 app = FastAPI(title="Terracotta")
 DEFAULT_DB = Path(__file__).resolve().parents[1] / ".data" / "terracotta.sqlite3"
@@ -316,7 +316,10 @@ def get_draft(
 ) -> Draft | None:
     thread = _find_thread(thread_id, repository, assessments)
     _require_owner(thread, owner_id)
-    return repository.get_draft(thread_id, owner_id)
+    stored = repository.get_draft(thread_id, owner_id)
+    if stored is not None and stored.state != "approved":
+        return with_draft_envelope(stored, thread)
+    return stored
 
 
 @app.post("/api/threads/{thread_id}/draft")
@@ -381,7 +384,7 @@ def review_draft(
         else datetime.combine(today, now.timetz())
     )
     try:
-        reviewed = repository.save_review(thread_id, review, sent_at)
+        reviewed = repository.save_review(thread_id, review, sent_at, thread=thread)
     except DraftAlreadySent:
         raise HTTPException(status_code=409, detail="Draft already sent") from None
     except InvalidDraftApproval as error:

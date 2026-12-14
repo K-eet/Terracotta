@@ -4,7 +4,14 @@ from pathlib import Path
 from sqlite3 import Connection, connect
 from typing import Protocol
 
-from terracotta.contracts import Draft, DraftReview, Rules, SimulatedSend
+from terracotta.contracts import (
+    Draft,
+    DraftReview,
+    Rules,
+    SimulatedSend,
+    ThreadAssessment,
+)
+from terracotta.drafting import with_draft_envelope
 
 
 class DraftAlreadySent(Exception):
@@ -25,7 +32,12 @@ class Repository(Protocol):
     def save_draft(self, draft: Draft) -> None: ...
 
     def save_review(
-        self, thread_id: str, review: DraftReview, sent_at: datetime
+        self,
+        thread_id: str,
+        review: DraftReview,
+        sent_at: datetime,
+        *,
+        thread: ThreadAssessment | None = None,
     ) -> Draft | None: ...
 
     def list_simulated_sends(self) -> tuple[SimulatedSend, ...]: ...
@@ -60,13 +72,20 @@ class SQLiteRepository:
             )
 
     def save_review(
-        self, thread_id: str, review: DraftReview, sent_at: datetime
+        self,
+        thread_id: str,
+        review: DraftReview,
+        sent_at: datetime,
+        *,
+        thread: ThreadAssessment | None = None,
     ) -> Draft | None:
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             stored = self._read_draft(db, thread_id, review.owner_id)
             if stored is None:
                 return None
+            if thread is not None and stored.state != "approved":
+                stored = with_draft_envelope(stored, thread)
             body = stored.body if review.body is None else review.body
             if review.state == "approved":
                 if not body.strip():
@@ -158,7 +177,12 @@ class SupabaseRepository:
         raise NotImplementedError("Supabase adapter is not configured")
 
     def save_review(
-        self, thread_id: str, review: DraftReview, sent_at: datetime
+        self,
+        thread_id: str,
+        review: DraftReview,
+        sent_at: datetime,
+        *,
+        thread: ThreadAssessment | None = None,
     ) -> Draft | None:
         raise NotImplementedError("Supabase adapter is not configured")
 

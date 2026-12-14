@@ -1,6 +1,8 @@
 from collections.abc import Iterator, Sequence
+from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
+from sqlite3 import connect
 
 import pytest
 from fastapi.testclient import TestClient
@@ -323,6 +325,18 @@ def test_simulated_approval_with_real_assessor(
             assert updated["next_action"] == baseline["next_action"]
 
 
+def save_legacy_draft(db: Path, draft: Draft) -> None:
+    with closing(connect(db)) as connection, connection:
+        connection.execute(
+            "UPDATE drafts SET payload = ? WHERE thread_id = ? AND owner_id = ?",
+            (
+                draft.model_dump_json(exclude={"kind", "to_email"}),
+                draft.thread_id,
+                draft.owner_id,
+            ),
+        )
+
+
 @pytest.mark.parametrize(
     "action",
     ["park_until", "fix_address", "close_and_suppress", "close_or_try_other_contact"],
@@ -348,6 +362,28 @@ def test_approval_without_email_keeps_thread_and_does_not_record_send(
         assert SQLiteRepository(db).list_simulated_sends() == ()
 
 
+def test_legacy_parked_draft_is_approved_without_sending(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = tmp_path / "parked.sqlite3"
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(db))
+    with TestClient(app) as client:
+        thread = next(
+            t
+            for t in client.get("/api/threads", params={"status": "not_now"}).json()
+            if t["next_action"]["action"] == "park_until"
+        )
+        path = f"/api/threads/{thread['thread_id']}/draft"
+        params = {"owner_id": thread["owner_id"]}
+        pending = client.post(path, params=params)
+        assert_status(pending, 200)
+        save_legacy_draft(db, Draft.model_validate(pending.json()))
+        approval = client.patch(path, json={**params, "state": "approved"})
+        assert_status(approval, 200)
+        assert approval.json()["kind"] == "note"
+        assert SQLiteRepository(db).list_simulated_sends() == ()
+
+
 @pytest.mark.parametrize("body", ["", " \n\t", None])
 def test_review_rejects_blank_draft_body(
     body: str | None, client: TestClient, dataset: Dataset, tmp_path: Path
@@ -366,8 +402,9 @@ def test_review_rejects_blank_draft_body(
     assert repo.list_simulated_sends() == ()
 
 
+@pytest.mark.parametrize("legacy", [False, True])
 def test_referral_approval_starts_new_thread(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    legacy: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     db = tmp_path / "referral.sqlite3"
     monkeypatch.setenv("TERRACOTTA_DB_PATH", str(db))
@@ -384,11 +421,17 @@ def test_referral_approval_starts_new_thread(
         response = client.post(f"{path}/draft", params=params)
         assert_status(response, 200)
         drafted = response.json()
+        if legacy:
+            save_legacy_draft(
+                db, Draft.model_validate({**drafted, "subject": "Re: Prior outreach"})
+            )
         review = client.patch(f"{path}/draft", json={**params, "state": "approved"})
         assert_status(review, 200)
         assert client.get(path).json() == baseline
         assert drafted["to_email"] == recipient != baseline["contact_email"]
         assert not drafted["subject"].lower().startswith("re:")
+        assert review.json()["subject"] == drafted["subject"]
+        assert review.json()["to_email"] == recipient
         intro_id = f"intro:{thread_id}"
         intro = client.get(f"/api/threads/{intro_id}")
         assert_status(intro, 200)
@@ -404,9 +447,25 @@ def test_referral_approval_starts_new_thread(
 
 
 def test_referral_approval_requires_a_recipient(
-    client: TestClient, dataset: Dataset, tmp_path: Path
+    client: TestClient,
+    dataset: Dataset,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     owner_id = dataset.team.users[0].user_id
+    referral = ThreadAssessment(
+        thread_id="today",
+        owner_id=owner_id,
+        status="referred",
+        next_action=NextAction(
+            action="add_contact_and_start_thread",
+            due_date=dataset.team.lender.today,
+            reason="Referral without email",
+        ),
+    )
+    monkeypatch.setitem(
+        app.dependency_overrides, get_assessment_source, lambda: lambda _: [referral]
+    )
     repo = SQLiteRepository(tmp_path / "test.sqlite3")
     pending = Draft(
         thread_id="today",

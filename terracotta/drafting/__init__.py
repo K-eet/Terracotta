@@ -96,6 +96,21 @@ def draft(
     signature = owner.signature.strip()
     if signature and not body.endswith(signature):
         body = f"{body}\n\n{signature}".lstrip()
+    subject = context.subject.strip() or "Following up"
+    if not subject.lower().startswith("re:"):
+        subject = f"Re: {subject}"
+    return with_draft_envelope(
+        Draft(
+            thread_id=thread.thread_id,
+            owner_id=owner.user_id,
+            subject=subject,
+            body=body,
+        ),
+        thread,
+    )
+
+
+def with_draft_envelope(draft: Draft, thread: ThreadAssessment) -> Draft:
     action = thread.next_action.action
     kind: DraftKind
     if action == "add_contact_and_start_thread":
@@ -110,14 +125,7 @@ def draft(
     else:
         kind = "reply"
         to_email = thread.contact_email
-        subject = context.subject.strip() or "Following up"
-        if not subject.lower().startswith("re:"):
-            subject = f"Re: {subject}"
-    return Draft(
-        thread_id=thread.thread_id,
-        owner_id=owner.user_id,
-        subject=subject,
-        body=body,
-        kind=kind,
-        to_email=to_email,
+        subject = draft.subject
+    return draft.model_copy(
+        update={"kind": kind, "to_email": to_email, "subject": subject}
     )
