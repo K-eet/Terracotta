@@ -77,6 +77,7 @@ def assess(
             action = NextAction(
                 action="review_match", due_date=as_of, reason=match.review_reason
             )
+        has_status_evidence = state.intent.confident or status == "awaiting_reply"
         original = ThreadAssessment(
             thread_id=thread_id,
             owner_id=owner_id,
@@ -88,9 +89,7 @@ def assess(
             next_action=action,
             evidence=state.evidence,
             extracted=state.intent.extracted,
-            confidence="high"
-            if match.exact and (state.intent.confident or status == "awaiting_reply")
-            else "low",
+            confidence="high" if match.exact_contact and has_status_evidence else "low",
         )
         results.append(original)
         intro_id = f"intro:{thread_id}"
@@ -225,7 +224,7 @@ class _CRMMatch:
     contact: str | None = None
     company: Company | None = None
     domain: str | None = None
-    exact: bool = False
+    exact_contact: bool = False
     review_reason: str | None = None
 
 
@@ -281,7 +280,7 @@ class _CRMIndex:
             contact=email,
             company=next(iter(distinct.values()), None),
             domain=_domain(email),
-            exact=bool(exact),
+            exact_contact=bool(exact),
         )
 
     def _companies_for(self, email: str) -> list[Company]:

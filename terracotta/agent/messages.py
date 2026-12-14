@@ -285,7 +285,6 @@ def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
     if not weekday_matches:
         return Intent(
             "live",
-            confident=False,
             meeting_date_conflict=True,
             reschedules_meeting=bool(_RESCHEDULE.search(text)),
         )
