@@ -542,17 +542,23 @@ def test_late_acceptance_does_not_replace_a_new_invite(
 
 
 @pytest.mark.parametrize(
-    ("reply", "reinvite", "disposition"),
+    ("reply", "reinvite", "reply_after_start", "disposition"),
     [
-        ("Thanks, noted.", False, "cancelled"),
-        ("Can we try another day?", False, None),
-        ("Can we try another day?", True, None),
-        ("I can't make it. Are you free Monday instead?", True, None),
-        ("Could you send an agenda?", True, "upcoming"),
+        ("Thanks, noted.", False, False, "cancelled"),
+        ("Can we try another day?", False, False, None),
+        ("Can we try another day?", True, False, None),
+        ("I can't make it. Are you free Monday instead?", True, False, None),
+        ("If I can't make it, I'll let you know.", True, False, "upcoming"),
+        ("Could you send an agenda?", True, False, "upcoming"),
+        ("Could you send the slides?", True, True, None),
     ],
 )
 def test_reply_after_cancellation(
-    dataset: Dataset, reply: str, reinvite: bool, disposition: str | None
+    dataset: Dataset,
+    reply: str,
+    reinvite: bool,
+    reply_after_start: bool,
+    disposition: str | None,
 ) -> None:
     data = dataset.model_copy(deep=True)
     box = data.mailbox.mailboxes[0]
@@ -593,18 +599,24 @@ def test_reply_after_cancellation(
             )
         )
         response.sentDateTime += timedelta(minutes=1)
+    if reply_after_start:
+        response.sentDateTime += timedelta(days=2)
     box.value.append(response)
 
-    (thread,) = assess(data, as_of=sent.date(), rules=Rules())
-    assert thread.meeting_disposition == disposition
+    as_of = response.sentDateTime.date()
+    (thread,) = assess(data, as_of=as_of, rules=Rules())
     if disposition == "cancelled":
+        assert thread.meeting_disposition == "cancelled"
         assert thread.next_action.action == "review_cancellation"
         assert [item.source_id for item in thread.evidence] == [
             invite.id,
             cancellation.id,
         ]
-    elif disposition is None:
+    else:
+        assert thread.meeting_disposition is None
         assert thread.status == "live"
+        assert thread.next_action.action == "reply"
+        assert thread.evidence[-1].source_id == response.id
         late_acceptance = invite.model_copy(
             update={
                 "id": "late-acceptance",
@@ -613,24 +625,14 @@ def test_reply_after_cancellation(
             }
         )
         box.value.append(late_acceptance)
-        (after_acceptance,) = assess(data, as_of=sent.date(), rules=Rules())
-        assert after_acceptance == thread
-    else:
-        assert thread.evidence[-1].source_id == response.id
-        box.value.append(
-            invite.model_copy(
-                update={
-                    "id": "reinvite-acceptance",
-                    "meetingMessageType": "meetingAccepted",
-                    "sentDateTime": response.sentDateTime + timedelta(minutes=1),
-                }
-            )
-        )
-        (after_acceptance,) = assess(data, as_of=sent.date(), rules=Rules())
-        assert after_acceptance.meeting_disposition == "upcoming"
-        assert after_acceptance.next_action.action == "update_crm_stage"
-        assert response.id in [item.source_id for item in after_acceptance.evidence]
-        assert after_acceptance.evidence[-1].source_id == "reinvite-acceptance"
+        (after_acceptance,) = assess(data, as_of=as_of, rules=Rules())
+        if disposition == "upcoming":
+            assert after_acceptance.meeting_disposition == "upcoming"
+            assert after_acceptance.next_action.action == "update_crm_stage"
+            assert response.id in [item.source_id for item in after_acceptance.evidence]
+            assert after_acceptance.evidence[-1].source_id == late_acceptance.id
+        else:
+            assert after_acceptance == thread
 
 
 def test_dated_acceptance_can_replace_an_undated_booking_after_cancellation(

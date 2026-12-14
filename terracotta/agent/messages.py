@@ -230,8 +230,11 @@ _LIVE = re.compile(
     r"\?|\b(?:happy to (?:chat|talk)|let's talk|come back to you)\b", re.IGNORECASE
 )
 _RESCHEDULE = re.compile(
-    r"\b(?:reschedul(?:e[ds]?|ing)|mov(?:e[ds]?|ing)|"
-    r"try another (?:day|time)|(?:can['’]t|cannot) make it)\b",
+    r"\b(?:reschedul(?:e[ds]?|ing)|mov(?:e[ds]?|ing))\b", re.IGNORECASE
+)
+_RESCHEDULE_REQUEST = re.compile(
+    r"(?:^|[.!?]\s+)(?:i (?:can['’]t|cannot) make it(?=[.!?]|$)|"
+    r"(?:can|could) we try another (?:day|time)\b)",
     re.IGNORECASE,
 )
 _BARE_CONFIRMATION = {"confirmed.", "that works."}
@@ -354,5 +357,7 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
     return _confirmed_meeting_intent(text, sent) or Intent(
         "live",
         confident=bool(_LIVE.search(text)),
-        reschedules_meeting=bool(_RESCHEDULE.search(text)),
+        reschedules_meeting=bool(
+            _RESCHEDULE.search(text) or _RESCHEDULE_REQUEST.search(text)
+        ),
     )

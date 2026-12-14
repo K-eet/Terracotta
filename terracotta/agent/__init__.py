@@ -302,7 +302,7 @@ class _ThreadState:
     unanswered: int = 0
     evidence: list[Evidence] = field(default_factory=list)
     calendar_booking: bool = False
-    calendar_reinvite: bool = False
+    reinvited_start: datetime | None = None
     booking_cancelled: bool = False
     cancelled_starts: list[datetime | None] = field(default_factory=list)
 
@@ -358,6 +358,11 @@ class _ThreadState:
             self.unanswered += 1
         elif intent.kind == "cancelled":
             cancelled_start = intent.extracted.meeting
+            if self.reinvited_start is not None and (
+                cancelled_start is None
+                or _same_meeting_start(cancelled_start, self.reinvited_start)
+            ):
+                self.reinvited_start = None
             if self.intent.kind != "booked" or (
                 cancelled_start is not None
                 and current_start is not None
@@ -365,7 +370,6 @@ class _ThreadState:
             ):
                 return
             self.booking_cancelled = True
-            self.calendar_reinvite = False
             self.cancelled_starts.append(cancelled_start or current_start)
         else:
             if (
@@ -374,6 +378,7 @@ class _ThreadState:
                 and not intent.confident
             ):
                 return
+            accepts_reinvite = False
             if message.meetingMessageType == "meetingAccepted":
                 accepted_start = intent.extracted.meeting
                 if self.booking_cancelled and (
@@ -382,8 +387,15 @@ class _ThreadState:
                     or _same_meeting_start(accepted_start, current_start)
                 ):
                     return
+                accepts_reinvite = (
+                    accepted_start is not None
+                    and self.reinvited_start is not None
+                    and accepted_start.date() >= message.sentDateTime.date()
+                    and _same_meeting_start(accepted_start, self.reinvited_start)
+                )
                 if (
                     accepted_start is not None
+                    and not accepts_reinvite
                     and (
                         current_start is None
                         or not _same_meeting_start(accepted_start, current_start)
@@ -404,12 +416,15 @@ class _ThreadState:
                 "declined",
             }:
                 return
-            if (
-                self.calendar_reinvite
-                and intent.kind == "live"
-                and not intent.reschedules_meeting
-            ):
-                intent = self.intent
+            if message.meetingMessageType == "meetingRequest":
+                invited_start = intent.extracted.meeting
+                self.reinvited_start = (
+                    invited_start
+                    if invited_start is not None and self._was_cancelled(invited_start)
+                    else None
+                )
+            elif intent.kind != "live" or intent.reschedules_meeting:
+                self.reinvited_start = None
             if intent.kind != "booked":
                 self.calendar_booking = False
             elif message.meetingMessageType in BOOKING_EVENT_TYPES:
@@ -422,19 +437,8 @@ class _ThreadState:
                 if intent.extracted.meeting is None:
                     intent.extracted.meeting = self.intent.extracted.meeting
                     intent.confident = self.intent.confident
-            elif intent.kind != "ooo":
+            elif intent.kind != "ooo" and not accepts_reinvite:
                 self.evidence.clear()
-            next_start = intent.extracted.meeting
-            if message.meetingMessageType == "meetingRequest":
-                self.calendar_reinvite = next_start is not None and self._was_cancelled(
-                    next_start
-                )
-            elif (
-                next_start is None
-                or current_start is None
-                or not _same_meeting_start(next_start, current_start)
-            ):
-                self.calendar_reinvite = False
             self.booking_cancelled = False
             self.intent = intent
             if intent.kind != "ooo":
