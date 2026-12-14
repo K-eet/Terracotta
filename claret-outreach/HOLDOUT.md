@@ -1,4 +1,4 @@
-# Blind held-out sample
+# Held-out sample protocol
 
 Run from the repository root:
 
@@ -14,13 +14,25 @@ thread IDs within each stratum by SHA-256 of
 `terracotta-holdout-v1:<thread_id>`. The seed is fixed. Message text, dev
 statuses, and agent predictions play no part in sample selection.
 
-An AI coding agent, not a human or the client, read the raw conversations in
-`mailbox.json` and annotated them using only the status table in
-`02_Claret_Capital_Outreach_Agent.md`. The annotator was blind to Terracotta's
-agent code and outputs; it did not call an external LLM or use a script to
-infer statuses. These are independent second-opinion labels, not ground truth.
-The freeze is the first commit adding `claret-outreach/labels_heldout.json`
-(`git log --diff-filter=A -- claret-outreach/labels_heldout.json`).
+An AI coding agent, not a human or the client, annotated the raw conversations
+using the brief's status table as the rubric. The protocol also allowed the
+dataset README and exports, `labels_dev.json` for dev IDs and the label schema,
+and `score.py`. It did not hide the dev statuses, reasons, or next actions in
+that file.
+
+The annotator was instructed not to open `terracotta/`, `api/`, `scripts/`,
+`tests/`, `web/`, or `ARCHITECTURE.md`, or run the agent or exporter before
+freezing the labels. The annotator attests to following that protocol and not
+calling an external LLM or using a script to infer statuses. Git records the
+label freeze at `9e3473e` before the evaluation was published; it cannot verify
+which files the annotator read or whether the agent had been run, since the
+classifier already existed in the parent commit.
+
+The annotator is the same kind of AI coding agent as the one used to build
+Terracotta's rule-based classifier. Both applied the “our message is last”
+tie-break for ambiguous ordinary dialogue. Their errors are likely correlated,
+so this second-opinion agreement is weaker evidence than agreement with an
+independent human annotator; the labels are not ground truth.
 
 The table doesn't state how to resolve overlapping definitions. An
 acknowledgement does not erase a deferral or a referral, and a substantive
