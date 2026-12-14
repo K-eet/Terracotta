@@ -9,6 +9,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 vi.mock("../app/demo-summary", () => ({
   default: () => null,
   DemoSummaryProvider: ({ children }: { children: ReactNode }) => children,
+  useDemoSummary: () => ({ data: undefined }),
 }));
 
 afterEach(() => {

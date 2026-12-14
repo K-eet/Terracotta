@@ -43,7 +43,12 @@ const excluded = makeThread({
   company_name: "Beacon",
   status: "declined",
 });
-const summary = { as_of: "2026-12-13", thread_count: 2, owner_count: 2 };
+const summary = {
+  as_of: "2026-12-13",
+  source: "synthetic",
+  thread_count: 2,
+  owner_count: 2,
+};
 const rewindSummary = { ...summary, as_of: "2026-12-10" };
 const overdueThread = {
   ...excluded,

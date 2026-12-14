@@ -171,6 +171,7 @@ def test_load_dataset_from_env_graph_end_to_end_with_api(
         client = TestClient(app)
         demo = client.get("/api/demo")
         assert demo.status_code == 200
+        assert demo.json()["source"] == "graph"
         assert demo.json()["thread_count"] == 1
         threads = client.get("/api/threads")
         assert threads.status_code == 200
@@ -296,3 +297,18 @@ def test_api_returns_503_when_live_connector_config_is_missing(
         assert "TERRACOTTA_OWNER_EMAIL" in response.json()["detail"]
     finally:
         get_dataset.cache_clear()
+
+
+def test_gmail_reports_all_refresh_credentials_when_none_are_configured() -> None:
+    with pytest.raises(ConfigurationError) as error:
+        build_connector_from_env(
+            {
+                "TERRACOTTA_MAILBOX_SOURCE": "gmail",
+                "TERRACOTTA_OWNER_EMAIL": "reviewer@example.invalid",
+            }
+        )
+
+    assert "TERRACOTTA_GMAIL_ACCESS_TOKEN" in str(error.value)
+    assert "TERRACOTTA_GMAIL_CLIENT_ID" in str(error.value)
+    assert "TERRACOTTA_GMAIL_REFRESH_TOKEN" in str(error.value)
+    assert "TERRACOTTA_GMAIL_CLIENT_SECRET" in str(error.value)

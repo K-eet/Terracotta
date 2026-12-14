@@ -46,6 +46,7 @@ def test_demo_endpoint_uses_real_dataset() -> None:
         response = client.get("/api/demo")
     assert response.status_code == 200
     assert response.json() == {
+        "source": "synthetic",
         "as_of": "2026-12-13",
         "thread_count": 250,
         "owner_count": 10,

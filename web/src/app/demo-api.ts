@@ -299,6 +299,7 @@ export async function demoRequest(
   });
   if (path === "/api/demo")
     return {
+      source: "sample",
       as_of: "2026-12-13",
       thread_count: threads.length,
       owner_count: owners.length,

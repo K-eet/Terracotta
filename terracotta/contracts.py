@@ -97,6 +97,7 @@ class Owner(BaseModel):
 
 
 class DemoSummary(BaseModel):
+    source: Literal["synthetic", "graph", "gmail", "sample"]
     as_of: date
     thread_count: int
     owner_count: int
