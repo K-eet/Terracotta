@@ -107,6 +107,7 @@ def load_predictions(path):
                 where = f"{p.name}:{reader.line_num}"
                 if None in row:
                     raise ValueError(f"{where}: unexpected extra CSV fields")
+                row.pop("next_action", None)
                 row["due_date"] = (row.get("due_date") or "").strip() or None
                 add_row(out, (row["thread_id"] or "").strip(), row, where)
         return out
