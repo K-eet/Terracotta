@@ -97,11 +97,9 @@ def _parse_timestamps(
     sent: datetime | None = None
     if date_header:
         try:
-            parsed = parsedate_to_datetime(date_header)
-        except (TypeError, ValueError):
+            sent = _to_utc(parsedate_to_datetime(date_header))
+        except (TypeError, ValueError, OverflowError, OSError):
             sent = None
-        else:
-            sent = _to_utc(parsed)
 
     sent_at = sent or received
     received_at = received or sent

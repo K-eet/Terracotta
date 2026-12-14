@@ -354,7 +354,9 @@ def test_gmail_connector_falls_back_to_utf8_on_unusable_charset() -> None:
         "id": "g-hex-charset",
         "threadId": "thr-hex",
         "labelIds": ["INBOX"],
-        "internalDate": str(int(datetime(2026, 12, 10, 9, 0, tzinfo=UTC).timestamp() * 1000)),
+        "internalDate": str(
+            int(datetime(2026, 12, 10, 9, 0, tzinfo=UTC).timestamp() * 1000)
+        ),
         "payload": {
             "mimeType": "text/plain",
             "headers": [
@@ -384,7 +386,9 @@ def test_gmail_connector_handles_malformed_mime_parameters() -> None:
         "id": "g-bad-mime",
         "threadId": "thr-mime",
         "labelIds": ["INBOX"],
-        "internalDate": str(int(datetime(2026, 12, 10, 9, 0, tzinfo=UTC).timestamp() * 1000)),
+        "internalDate": str(
+            int(datetime(2026, 12, 10, 9, 0, tzinfo=UTC).timestamp() * 1000)
+        ),
         "payload": {
             "mimeType": "text/plain",
             "headers": [
@@ -442,6 +446,41 @@ def test_gmail_connector_uses_date_header_for_sent_time() -> None:
     result = GmailMailboxConnector(ACCOUNT, http).fetch_mailbox()
     synced = result.mailbox.value[0]
     assert synced.sentDateTime == datetime(2026, 12, 13, 23, 30, tzinfo=UTC)
+    assert synced.receivedDateTime == delivered
+
+
+def test_gmail_connector_falls_back_to_internal_date_on_out_of_range_date_header() -> (
+    None
+):
+    delivered = datetime(2026, 12, 14, 1, 0, tzinfo=UTC)
+    msg = {
+        "id": "g-overflow-date",
+        "threadId": "thr-overflow",
+        "labelIds": ["INBOX"],
+        "internalDate": str(int(delivered.timestamp() * 1000)),
+        "payload": {
+            "mimeType": "text/plain",
+            "headers": [
+                {"name": "From", "value": "luca@kindra.co"},
+                {"name": "To", "value": "eleanor@ashbrookgc.com"},
+                {"name": "Date", "value": "Fri, 31 Dec 9999 23:30:00 -0500"},
+            ],
+            "body": {"data": _b64("Valid body with extreme Date header")},
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/messages"):
+            return httpx.Response(200, json={"messages": [{"id": "g-overflow-date"}]})
+        return httpx.Response(200, json=msg)
+
+    http = ReadOnlyHttpClient(
+        StaticTokenProvider("tok-1"),
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    result = GmailMailboxConnector(ACCOUNT, http).fetch_mailbox()
+    synced = result.mailbox.value[0]
+    assert synced.sentDateTime == delivered
     assert synced.receivedDateTime == delivered
 
 
