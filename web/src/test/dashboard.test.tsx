@@ -152,6 +152,32 @@ describe("team views", () => {
     expect(table.getByText("Overdue · 9 Dec 2026")).toBeVisible();
   });
 
+  it("counts only live conversations and upcoming bookings as active", async () => {
+    mockApi({
+      "/api/owners": owners,
+      "/api/threads": [
+        makeThread({ ...thread, status: "live" }),
+        ...(["upcoming", "past", "cancelled", "unknown"] as const).map(
+          (meeting_disposition) =>
+            makeThread({
+              thread_id: meeting_disposition,
+              status: "meeting_booked",
+              meeting_disposition,
+            }),
+        ),
+      ],
+    });
+    render(<TeamPage />);
+    const summary = within(
+      screen.getByText("active opportunities").parentElement!,
+    );
+    expect(await summary.findByText("2")).toBeVisible();
+    expect(screen.getByText("Upcoming meeting")).toBeVisible();
+    expect(screen.getByText("Past meeting")).toBeVisible();
+    expect(screen.getByText("Cancelled meeting")).toBeVisible();
+    expect(screen.getByText("Meeting date unknown")).toBeVisible();
+  });
+
   it("filters the pipeline by owner and status", async () => {
     mockApi({
       "/api/owners": owners,
@@ -174,6 +200,62 @@ describe("team views", () => {
     expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toContain(
       "/api/threads?owner_id=owner-1&status=awaiting_reply",
     );
+  });
+
+  it("counts only conversations matching pipeline text search", async () => {
+    mockApi({
+      "/api/owners": owners,
+      "/api/threads": [
+        makeThread({ thread_id: "acme", company_name: "Acme", status: "live" }),
+        makeThread({
+          thread_id: "acme-past",
+          company_name: "Acme Past",
+          status: "meeting_booked",
+          meeting_disposition: "past",
+        }),
+        makeThread({
+          thread_id: "beacon-upcoming",
+          company_name: "Beacon Upcoming",
+          status: "meeting_booked",
+          meeting_disposition: "upcoming",
+        }),
+        makeThread({
+          thread_id: "beacon",
+          company_name: "Beacon",
+          status: "not_now",
+          next_action: { ...thread.next_action, action: "re_engage" },
+        }),
+      ],
+    });
+    render(<TeamPage />);
+    const user = userEvent.setup();
+    const search = screen.getByRole("textbox", { name: "Search pipeline" });
+    await screen.findByText("Acme");
+
+    function expectCounts(
+      conversations: number,
+      active: number,
+      signals: number,
+    ) {
+      expect(
+        screen.getByText("conversations in view").previousElementSibling,
+      ).toHaveTextContent(new RegExp(`^${conversations}$`));
+      expect(
+        screen.getByText("active opportunities").previousElementSibling,
+      ).toHaveTextContent(new RegExp(`^${active}$`));
+      expect(
+        screen.getByText("re-engagement signals").previousElementSibling,
+      ).toHaveTextContent(new RegExp(`^${signals}$`));
+    }
+
+    expectCounts(4, 2, 1);
+    await user.type(search, "acme");
+    expect(screen.getByText("Acme")).toBeVisible();
+    expect(screen.queryByText("Beacon")).not.toBeInTheDocument();
+    expectCounts(2, 1, 0);
+    await user.type(search, "-missing");
+    expect(screen.getByText("No matching conversations")).toBeVisible();
+    expectCounts(0, 0, 0);
   });
 
   it("shows the same company and both teammate names in the conflicts view", async () => {

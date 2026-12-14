@@ -10,6 +10,7 @@ NOTE_ACTIONS = {
     "fix_address",
     "close_or_try_other_contact",
     "review_match",
+    "review_cancellation",
 }
 
 

@@ -11,6 +11,7 @@ export function makeThread(
     company_domain: null,
     contact_email: null,
     status: "awaiting_reply",
+    meeting_disposition: null,
     next_action: {
       action: "follow_up",
       due_date: "2026-12-10",
