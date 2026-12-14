@@ -46,6 +46,12 @@ that the drafting layer passes supplied context and includes the owner's
 signature in [drafts](../tests/test_drafting_tdd.py). These are executable
 checks of behavior, not proof that a human audited every AI contribution.
 
+The [connector integration tests](../tests/test_connector_integration.py)
+use mocked HTTP responses to exercise the optional read-only Outlook (Microsoft
+Graph) and Gmail paths. Neither connector has been run against a real mailbox.
+The [setup guide](MAILBOX_CONNECTORS.md#what-has-not-been-verified-against-a-real-mailbox)
+lists what still needs live verification.
+
 **60/60 means agreement with an AI labeller of the same general kind as the
 AI coding agent used to build the rules.** Both use the same rubric and
 the same tie-break for ambiguous ordinary dialogue. The splits use the same

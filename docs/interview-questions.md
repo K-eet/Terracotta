@@ -9,12 +9,13 @@
    overlap view. I have no measured client savings to claim.
    [Code: `get_queue` and `get_conflicts`.](../api/main.py)
 
-2. **What is live, and what is deliberately out of scope?**
+2. **What runs today, and what is deliberately out of scope?**
 
-   The full local app runs on synthetic exports. There is no live mailbox or
-   CRM, public deployment, or Outlook add-in. The separate browser demo
-   shows illustrative scenarios, not agent results.
-   [Code: `load_dataset`](../terracotta/dataset.py) and
+   The local app defaults to synthetic exports. Optional read-only
+   [Outlook and Gmail connectors](MAILBOX_CONNECTORS.md) exist, but neither has
+   been run against a real mailbox. There is no CRM write-back, public deployment,
+   or Outlook add-in. The browser-only demo is illustrative.
+   [Code: `load_dataset_from_env`](../terracotta/connectors/loader.py) and
    [`demoRequest`.](../web/src/app/demo-api.ts)
 
 3. **Why use rules instead of an LLM classifier?**
@@ -27,10 +28,12 @@
 
 4. **How do you keep two mailboxes from sharing draft state?**
 
-   The identity is mailbox owner plus Graph conversation ID. Public IDs are
-   qualified for collisions; SQLite keys drafts by the owner and original ID.
-   That is demo scoping, not authentication.
+   The identity is mailbox owner plus provider thread ID. Gmail maps
+   `threadId` into the same `conversationId` field Outlook uses. Public IDs
+   are qualified for collisions; SQLite keys drafts by owner and original ID.
+   The key does not include the provider or tenant and is not authentication.
    [Code: `Dataset.thread_ids_by_mailbox`](../terracotta/dataset.py),
+   [Gmail mapping](../terracotta/connectors/gmail.py),
    [`_stored_thread_id`](../api/main.py) and
    [`SQLiteRepository`.](../api/repository.py)
 
@@ -46,7 +49,8 @@
 6. **How do you avoid treating a proposal or auto-reply as a positive reply?**
 
    The parser strips quoted text, distinguishes bounces and OOO, and looks
-   for a Graph request/acceptance or a confirmed time rather than a proposal.
+   for a structured Graph request/acceptance (when available) or a confirmed
+   time rather than a proposal. Gmail does not supply those Graph meeting fields.
    A weekday/date mismatch can leave a text-only booking unconfirmed.
    [Code: `message_text`, `read_intent` and `_confirmed_meeting_time`.](../terracotta/agent/messages.py)
 
@@ -129,10 +133,11 @@
 
 15. **How would you put it in front of the ten-person team safely?**
 
-    Start with synthetic examples, then propose a read-only shadow pilot
-    with two owners after adding approved mailbox access and identity-based
-    authorization. Compare against human judgments before widening to the
-    other eight; keep sends and CRM updates manual.
-    [Code boundary: demo owner checks](../api/main.py);
+    Start with synthetic examples, then verify the Outlook connector on an
+    approved test mailbox before a two-owner shadow pilot in separate local
+    instances. Compare against human judgments. A shared rollout to the other
+    eight needs multi-mailbox loading and identity-based access on top of the
+    current one-mailbox API setup. Keep sends and CRM updates manual.
+    [Code: `load_dataset_from_env`](../terracotta/connectors/loader.py);
     [access gaps](../ARCHITECTURE.md) and
     [proposed rollout.](claret-client-note.md#proposed-rollout-not-a-record-of-client-activity)
