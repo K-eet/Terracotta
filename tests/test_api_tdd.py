@@ -136,6 +136,64 @@ def test_colliding_graph_conversation_ids_keep_mailbox_contexts_separate(
         ]
 
 
+def test_collision_preserves_saved_drafts_and_touches(
+    dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = dataset.model_copy(deep=True)
+    first, second = data.mailbox.mailboxes[:2]
+    for box in (first, second):
+        sent = next(f.id for f in box.mailFolders if f.wellKnownName == "sentitems")
+        box.value = [
+            next(
+                m
+                for m in box.value
+                if m.parentFolderId == sent and not m.meetingMessageType
+            )
+        ]
+    raw_id = first.value[0].conversationId
+    second.value[0].conversationId = raw_id
+    data.mailbox.mailboxes = [first, second]
+    db = tmp_path / "legacy.sqlite3"
+    repository = SQLiteRepository(db)
+    draft = Draft(
+        thread_id=raw_id,
+        owner_id=first.user_id,
+        subject="Follow-up",
+        body="Earlier draft",
+    )
+    repository.save_draft(draft)
+    repository.save_review(
+        raw_id,
+        main.DraftReview(owner_id=first.user_id, state="approved"),
+        first.value[0].sentDateTime + timedelta(minutes=1),
+    )
+    repository.save_draft(draft.model_copy(update={"body": "Pending draft"}))
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(db))
+    monkeypatch.setattr(main, "get_dataset", lambda: data)
+    main.cached_assessments.cache_clear()
+    try:
+        with TestClient(app) as client:
+            threads = {t["owner_id"]: t for t in client.get("/api/threads").json()}
+            original = threads[first.user_id]
+            other = threads[second.user_id]
+            assert any(e["excerpt"] == "Earlier draft" for e in original["evidence"])
+            assert all(e["excerpt"] != "Earlier draft" for e in other["evidence"])
+            path = f"/api/threads/{original['thread_id']}/draft"
+            saved = client.get(path, params={"owner_id": first.user_id})
+            assert_status(saved, 200)
+            assert saved.json()["thread_id"] == original["thread_id"]
+            assert saved.json()["body"] == "Pending draft"
+            assert (
+                client.get(
+                    f"/api/threads/{other['thread_id']}/draft",
+                    params={"owner_id": second.user_id},
+                ).json()
+                is None
+            )
+    finally:
+        main.cached_assessments.cache_clear()
+
+
 def test_unresolved_match_cannot_be_drafted_or_approved(
     client: TestClient, dataset: Dataset
 ) -> None:

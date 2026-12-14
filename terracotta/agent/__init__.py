@@ -51,10 +51,22 @@ def assess(
                 threads[box.user_id, message.conversationId].append(
                     _Message(message, outbound)
                 )
-    sends_by_thread: dict[str, list[_SimulatedMessage]] = defaultdict(list)
+    keys_by_id = {
+        (owner, identifier): (owner, raw)
+        for (owner, raw), identifier in thread_ids.items()
+    }
+    sends_by_thread: dict[tuple[str, str], list[_SimulatedMessage]] = defaultdict(list)
     for index, send in enumerate(simulated_sends):
-        if send.sent_at.date() <= as_of and (send.kind != "new_intro" or send.to_email):
-            sends_by_thread[send.conversation_id].append(_SimulatedMessage(send, index))
+        if send.sent_at.date() > as_of or (send.kind == "new_intro" and not send.to_email):
+            continue
+        is_intro = send.conversation_id.startswith("intro:")
+        source_id = send.conversation_id.removeprefix("intro:")
+        key = (send.owner_id, source_id)
+        if key not in thread_ids:
+            key = keys_by_id.get(key, key)
+        owner, raw = key
+        conversation_id = f"intro:{raw}" if is_intro else raw
+        sends_by_thread[owner, conversation_id].append(_SimulatedMessage(send, index))
 
     results = []
     for key in sorted(threads, key=thread_ids.__getitem__):
@@ -71,14 +83,7 @@ def assess(
         contact, company, review_reason = crm.match(messages, owner_id, lender_domain)
         domain = _domain(contact) if contact else None
         state = _ThreadState()
-        sends = sorted(
-            (
-                item
-                for item in sends_by_thread.get(thread_id, ())
-                if item.send.owner_id == owner_id
-            ),
-            key=lambda item: item.sent_at,
-        )
+        sends = sorted(sends_by_thread[key], key=lambda item: item.sent_at)
         mail_events: Sequence[_Message | _SimulatedMessage] = messages
         for item in merge(mail_events, sends, key=lambda item: item.sent_at):
             if isinstance(item, _SimulatedMessage):
@@ -115,8 +120,7 @@ def assess(
         intro_sends = sorted(
             (
                 item
-                for item in sends_by_thread.get(intro_id, ())
-                if item.send.owner_id == original.owner_id
+                for item in sends_by_thread.get((owner_id, f"intro:{key[1]}"), ())
             ),
             key=lambda item: item.sent_at,
         )

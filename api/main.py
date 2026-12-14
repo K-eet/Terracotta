@@ -210,6 +210,22 @@ def _require_resolved_match(thread: ThreadAssessment) -> None:
         raise HTTPException(status_code=409, detail=thread.next_action.reason)
 
 
+def _stored_thread_id(thread: ThreadAssessment) -> str:
+    prefix, _, parent_id = thread.thread_id.partition(":")
+    is_intro = prefix == "intro" and bool(parent_id)
+    public_id = parent_id if is_intro else thread.thread_id
+    return next(
+        (
+            f"intro:{conversation_id}" if is_intro else conversation_id
+            for (owner_id, conversation_id), thread_id in get_dataset()
+            .thread_ids_by_mailbox()
+            .items()
+            if (owner_id, thread_id) == (thread.owner_id, public_id)
+        ),
+        thread.thread_id,
+    )
+
+
 @app.get("/api/health")
 def health() -> dict[str, str]:
     get_dataset()
@@ -328,7 +344,8 @@ def get_draft(
 ) -> Draft | None:
     thread = _find_thread(thread_id, repository, assessments)
     _require_owner(thread, owner_id)
-    return repository.get_draft(thread_id, owner_id)
+    stored = repository.get_draft(_stored_thread_id(thread), owner_id)
+    return stored.model_copy(update={"thread_id": thread_id}) if stored else None
 
 
 @app.post("/api/threads/{thread_id}/draft")
@@ -344,10 +361,11 @@ def create_draft(
     thread = _find_thread(thread_id, repository, assessments)
     owner = _require_owner(thread, owner_id)
     _require_resolved_match(thread)
+    stored_id = _stored_thread_id(thread)
     sends = tuple(
         (index, send)
         for index, send in enumerate(repository.list_simulated_sends())
-        if (send.conversation_id, send.owner_id) == (thread_id, owner_id)
+        if (send.conversation_id, send.owner_id) == (stored_id, owner_id)
     )
     intro = next((send for _, send in sends if send.kind == "new_intro"), None)
     context = (
@@ -374,7 +392,7 @@ def create_draft(
         }
     )
     pending = draft_source(thread, context, owner)
-    repository.save_draft(pending)
+    repository.save_draft(pending.model_copy(update={"thread_id": stored_id}))
     return pending
 
 
@@ -400,7 +418,7 @@ def review_draft(
     expected_kind, expected_to_email = draft_target(thread)
     try:
         reviewed = repository.save_review(
-            thread_id,
+            _stored_thread_id(thread),
             review,
             sent_at,
             expected_kind=expected_kind,
@@ -412,4 +430,4 @@ def review_draft(
         raise HTTPException(status_code=422, detail=str(error)) from None
     if reviewed is None:
         raise HTTPException(status_code=404, detail="Draft not found")
-    return reviewed
+    return reviewed.model_copy(update={"thread_id": thread_id})
