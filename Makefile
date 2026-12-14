@@ -23,5 +23,4 @@ dev:
 	uv run --locked python -m scripts.dev
 
 eval:
-	uv run --locked python -m scripts.export_predictions
-	uv run --locked python claret-outreach/score.py predictions.json
+	uv run --locked python claret-outreach/evaluate.py

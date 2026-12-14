@@ -15,8 +15,8 @@ http://127.0.0.1:8000/openapi.json (API contracts). The API validates all
 required exports before the web server starts. An
 unavailable or invalid export yields a 503 naming the file, not its contents.
 Use `TERRACOTTA_DB_PATH` to override the repo-local SQLite path. `make eval` invokes
-the agent, exports both formats and calls the supplied
-scorer; it stops at the explicit agent stub until agent and export are implemented.
+the agent, exports predictions to a temporary directory, and scores both label sets
+alongside a last-message-direction baseline.
 
 ## Parallel workstreams
 
