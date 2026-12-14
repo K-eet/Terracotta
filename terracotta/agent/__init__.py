@@ -303,7 +303,7 @@ class _ThreadState:
     evidence: list[Evidence] = field(default_factory=list)
     calendar_booking: bool = False
     booking_cancelled: bool = False
-    cancelled_start: datetime | None = None
+    cancelled_starts: list[datetime | None] = field(default_factory=list)
 
     def meeting_disposition(self, as_of: date) -> MeetingDisposition | None:
         if self.intent.kind != "booked":
@@ -333,7 +333,7 @@ class _ThreadState:
         message = item.message
         intent = read_intent(message, text, outbound=item.outbound)
         current_start = (
-            self.cancelled_start
+            self.cancelled_starts[-1]
             if self.booking_cancelled
             else self.intent.extracted.meeting
         )
@@ -358,7 +358,7 @@ class _ThreadState:
             ):
                 return
             self.booking_cancelled = True
-            self.cancelled_start = cancelled_start or current_start
+            self.cancelled_starts.append(cancelled_start or current_start)
         else:
             if (
                 self.booking_cancelled
@@ -376,12 +376,14 @@ class _ThreadState:
                     return
                 if (
                     accepted_start is not None
-                    and self.cancelled_start is not None
                     and self.intent.kind == "booked"
-                    and _same_meeting_start(accepted_start, self.cancelled_start)
                     and (
                         current_start is None
                         or not _same_meeting_start(accepted_start, current_start)
+                    )
+                    and any(
+                        start is not None and _same_meeting_start(accepted_start, start)
+                        for start in self.cancelled_starts
                     )
                 ):
                     return

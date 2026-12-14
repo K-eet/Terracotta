@@ -454,7 +454,10 @@ def test_late_acceptance_does_not_reinstate_a_cancelled_meeting(
         assert booked.next_action.due_date == as_of
 
 
-def test_late_acceptance_does_not_replace_a_new_invite(dataset: Dataset) -> None:
+@pytest.mark.parametrize("second_cancellation", [False, True])
+def test_late_acceptance_does_not_replace_a_new_invite(
+    dataset: Dataset, second_cancellation: bool
+) -> None:
     data = dataset.model_copy(deep=True)
     box = data.mailbox.mailboxes[0]
     data.mailbox.mailboxes = [box]
@@ -480,21 +483,55 @@ def test_late_acceptance_does_not_replace_a_new_invite(dataset: Dataset) -> None
     replacement_cancelled = cancelled.model_copy(
         update={"id": "replacement-cancelled", "startDateTime": next_start}
     )
+    messages = [invite, cancelled, replacement]
+    if second_cancellation:
+        messages.append(replacement_cancelled)
+        next_start = GraphTime(dateTime=sent + timedelta(days=3), timeZone="UTC")
+        messages.append(
+            invite.model_copy(update={"id": "third", "startDateTime": next_start})
+        )
+    messages.append(late)
     box.value = [
         message.model_copy(update={"sentDateTime": sent + timedelta(minutes=i)})
-        for i, message in enumerate([invite, cancelled, replacement, late])
+        for i, message in enumerate(messages)
     ]
     (booked,) = assess(data, as_of=sent.date(), rules=Rules())
     assert booked.extracted.meeting == next_start.dateTime
     assert booked.meeting_disposition == "upcoming"
+    assert late.id not in [item.source_id for item in booked.evidence]
 
     box.value.append(
-        replacement_cancelled.model_copy(
-            update={"sentDateTime": sent + timedelta(minutes=4)}
+        cancelled.model_copy(
+            update={
+                "id": "final-cancellation",
+                "startDateTime": next_start,
+                "sentDateTime": sent + timedelta(minutes=len(messages)),
+            }
         )
     )
     (booked,) = assess(data, as_of=sent.date(), rules=Rules())
     assert booked.meeting_disposition == "cancelled"
+
+    box.value.extend(
+        [
+            invite.model_copy(
+                update={
+                    "id": "rebooked",
+                    "sentDateTime": sent + timedelta(minutes=len(messages) + 1),
+                }
+            ),
+            late.model_copy(
+                update={
+                    "id": "rebooked-acceptance",
+                    "sentDateTime": sent + timedelta(minutes=len(messages) + 2),
+                }
+            ),
+        ]
+    )
+    (booked,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert booked.extracted.meeting == first_start.dateTime
+    assert booked.meeting_disposition == "upcoming"
+    assert booked.evidence[-1].source_id == "rebooked-acceptance"
 
 
 @pytest.mark.parametrize(
