@@ -117,13 +117,18 @@ def _message_text(content: str, content_type: str) -> str:
 
 def _build_context(thread: ThreadAssessment) -> ThreadContext:
     data = get_dataset()
+    thread_ids = data.thread_ids_by_mailbox()
     mailbox = next(
         (box for box in data.mailbox.mailboxes if box.user_id == thread.owner_id),
         None,
     )
     messages = (
         sorted(
-            (msg for msg in mailbox.value if msg.conversationId == thread.thread_id),
+            (
+                msg
+                for msg in mailbox.value
+                if thread_ids[mailbox.user_id, msg.conversationId] == thread.thread_id
+            ),
             key=lambda msg: msg.sentDateTime,
         )
         if mailbox is not None
@@ -198,6 +203,11 @@ def _require_owner(thread: ThreadAssessment, owner_id: str) -> TeamMember:
             status_code=403, detail="Only the thread owner may manage drafts"
         )
     return owner
+
+
+def _require_resolved_match(thread: ThreadAssessment) -> None:
+    if thread.next_action.action == "review_match":
+        raise HTTPException(status_code=409, detail=thread.next_action.reason)
 
 
 @app.get("/api/health")
@@ -333,6 +343,7 @@ def create_draft(
 ) -> Draft:
     thread = _find_thread(thread_id, repository, assessments)
     owner = _require_owner(thread, owner_id)
+    _require_resolved_match(thread)
     sends = tuple(
         (index, send)
         for index, send in enumerate(repository.list_simulated_sends())
@@ -377,6 +388,8 @@ def review_draft(
 ) -> Draft:
     thread = _find_thread(thread_id, repository, assessments)
     _require_owner(thread, review.owner_id)
+    if review.state == "approved":
+        _require_resolved_match(thread)
     today = get_dataset().team.lender.today
     now = datetime.now(UTC)
     sent_at = (

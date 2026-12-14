@@ -1,11 +1,12 @@
 from datetime import UTC, date, datetime, timedelta
+from random import Random
 
 import pytest
 
 from terracotta.agent import add_working_days, assess
 from terracotta.agent.messages import read_intent
 from terracotta.contracts import Rules, SimulatedSend
-from terracotta.dataset import Dataset
+from terracotta.dataset import Address, Dataset, Recipient
 from tests.conftest import Label
 
 
@@ -51,6 +52,60 @@ def test_real_label(
             and item.source_id == label.extracted.reactivation_signal
             for item in thread.evidence
         )
+
+
+def test_crm_matching_is_invariant_to_row_order(dataset: Dataset) -> None:
+    as_of = dataset.team.lender.today
+    shuffled = dataset.model_copy(deep=True)
+    Random(42).shuffle(shuffled.crm.companies)
+    expected = assess(dataset, as_of=as_of, rules=Rules())
+    assert assess(shuffled, as_of=as_of, rules=Rules()) == expected
+    assert {
+        (item.owner_id, item.company_id)
+        for item in expected
+        if item.contact_email == "sebastian.mancini@nettly.com"
+    } == {("U02", "C058"), ("U03", "C292")}
+
+
+def test_contact_matching_uses_crm_evidence_and_reviews_ties(
+    dataset: Dataset, dev_labels: list[Label]
+) -> None:
+    data = dataset.model_copy(deep=True)
+    label = next(label for label in dev_labels if label.status == "awaiting_reply")
+    box = next(box for box in data.mailbox.mailboxes if box.user_id == label.owner_id)
+    outbound = next(
+        message for message in box.value if message.conversationId == label.thread_id
+    )
+    box.value = [outbound]
+    data.mailbox.mailboxes = [box]
+    outsider = Recipient(
+        emailAddress=Address(name="Unlisted", address="x@unknown.test")
+    )
+    outbound.toRecipients.insert(0, outsider)
+    (matched,) = assess(data, as_of=data.team.lender.today, rules=Rules())
+    assert matched.contact_email == label.contact_email
+    assert matched.company_id == label.company_id
+
+    company = next(c for c in data.crm.companies if c.company_id == label.company_id)
+    duplicate = company.model_copy(update={"company_id": "duplicate"})
+    data.crm.companies.append(duplicate)
+    (ambiguous_company,) = assess(data, as_of=data.team.lender.today, rules=Rules())
+    assert ambiguous_company.contact_email == label.contact_email
+    assert ambiguous_company.company_id is None
+    assert ambiguous_company.confidence == "low"
+    assert ambiguous_company.next_action.action == "review_match"
+    assert "confirm the company" in ambiguous_company.next_action.reason
+
+    other = next(c for c in data.crm.companies if c.domain != company.domain)
+    outsider.emailAddress.address = other.contacts[0].email
+    outbound.toRecipients.reverse()
+    (ambiguous_contact,) = assess(data, as_of=data.team.lender.today, rules=Rules())
+    assert ambiguous_contact.status == matched.status
+    assert ambiguous_contact.contact_email is None
+    assert ambiguous_contact.company_id is None
+    assert ambiguous_contact.confidence == "low"
+    assert ambiguous_contact.next_action.action == "review_match"
+    assert "confirm the contact" in ambiguous_contact.next_action.reason
 
 
 @pytest.mark.parametrize(

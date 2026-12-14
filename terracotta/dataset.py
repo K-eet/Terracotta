@@ -1,3 +1,5 @@
+from base64 import urlsafe_b64encode
+from collections import defaultdict
 from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal, TypeVar
@@ -182,10 +184,25 @@ class Dataset(BaseModel):
 
     @property
     def thread_ids(self) -> set[str]:
+        return set(self.thread_ids_by_mailbox().values())
+
+    def thread_ids_by_mailbox(self) -> dict[tuple[str, str], str]:
+        owners: dict[str, set[str]] = defaultdict(set)
+        for box in self.mailbox.mailboxes:
+            for message in box.value:
+                owners[message.conversationId].add(box.user_id)
         return {
-            message.conversationId
-            for box in self.mailbox.mailboxes
-            for message in box.value
+            (owner_id, conversation_id): (
+                conversation_id
+                if len(owner_ids) == 1 and not conversation_id.startswith("~")
+                else "~"
+                + ".".join(
+                    urlsafe_b64encode(part.encode()).decode()
+                    for part in (owner_id, conversation_id)
+                )
+            )
+            for conversation_id, owner_ids in owners.items()
+            for owner_id in owner_ids
         }
 
 

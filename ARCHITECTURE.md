@@ -22,7 +22,7 @@ alongside a last-message-direction baseline.
 
 | Workstream | Owns | Interface | Tests |
 | --- | --- | --- | --- |
-| Agent | `terracotta/agent/` | `assess(dataset, as_of=..., rules=...)` produces one `ThreadAssessment` per Graph conversation; `add_working_days(date, days, rules=...)` handles holiday dates | `tests/test_agent_tdd.py` |
+| Agent | `terracotta/agent/` | `assess(dataset, as_of=..., rules=...)` produces one `ThreadAssessment` per mailbox and Graph conversation; `add_working_days(date, days, rules=...)` handles holiday dates | `tests/test_agent_tdd.py` |
 | API and local storage | `api/`, `supabase/` | FastAPI `/api` routes below; `Repository` persists rules and owner-scoped drafts. SQLite is the default; Supabase is a stub. Test overrides inject the assessment and draft sources to avoid gating this work on other implementations. | `tests/test_api_tdd.py`, `tests/test_repository.py` |
 | Drafting | `terracotta/drafting/` | `draft(thread, context, owner, provider=...)` returns a pending `Draft`. API assembles `ThreadContext` (original subject, contact name and plain-text messages in chronological order with quoted history removed). Use the deterministic fake when the provider is omitted. | `tests/test_drafting_tdd.py` |
 | Web | `web/src/app/`, `web/src/test/` | Routes `/`, `/team`, `/conflicts`, `/threads/[threadId]`, and `/rules` for timing rules. Use the generated types and mock fetch until backend routes are implemented. | `web/src/test/dashboard.test.tsx`, `web/src/test/thread-review.test.tsx`, `web/src/test/rules.test.tsx` |
