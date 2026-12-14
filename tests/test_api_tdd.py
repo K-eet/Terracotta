@@ -680,8 +680,9 @@ def test_referral_approval_starts_new_thread(
         assert_status(client.post(f"/api/threads/{intro_id}/draft", params=params), 200)
 
 
+@pytest.mark.parametrize("use_query", [False, True], ids=["path", "query"])
 def test_colliding_referral_uses_owner_scoped_storage_for_intro_and_follow_up(
-    dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, use_query: bool
 ) -> None:
     data = dataset.model_copy(deep=True)
     referral = next(
@@ -717,8 +718,26 @@ def test_colliding_referral_uses_owner_scoped_storage_for_intro_and_follow_up(
     approval = {**params, "state": "approved"}
     try:
         with TestClient(app) as client:
-            draft_path = f"/api/threads/{public_id}/draft"
-            response = client.post(draft_path, params=params)
+
+            def request(
+                method: str,
+                thread_id: str,
+                resource: str = "",
+                *,
+                include_owner: bool = False,
+                body: dict[str, str] | None = None,
+            ) -> Response:
+                path = (
+                    f"/api/thread{resource}"
+                    if use_query
+                    else f"/api/threads/{thread_id}{resource}"
+                )
+                query = {"thread_id": thread_id} if use_query else {}
+                if include_owner:
+                    query.update(params)
+                return client.request(method, path, params=query, json=body)
+
+            response = request("POST", public_id, "/draft", include_owner=True)
             assert_status(response, 200)
             draft = Draft.model_validate(response.json())
             assert draft.kind == "new_intro"
@@ -727,30 +746,27 @@ def test_colliding_referral_uses_owner_scoped_storage_for_intro_and_follow_up(
                     update={"thread_id": raw_id, "to_email": "wrong@example.com"}
                 )
             )
-            assert_status(client.patch(draft_path, json=approval), 422)
+            assert_status(request("PATCH", public_id, "/draft", body=approval), 422)
             assert repository.list_simulated_sends() == ()
-            assert_status(client.post(draft_path, params=params), 200)
-            approved = client.patch(draft_path, json=approval)
+            assert_status(request("POST", public_id, "/draft", include_owner=True), 200)
+            approved = request("PATCH", public_id, "/draft", body=approval)
             assert_status(approved, 200)
             assert approved.json()["thread_id"] == public_id
 
-            intro_path = f"/api/threads/{intro_id}"
-            intro = client.get(intro_path)
+            intro = request("GET", intro_id)
             assert_status(intro, 200)
             assert intro.json()["contact_email"] == draft.to_email
-            assert_status(
-                client.get(f"/api/threads/intro:{ids[other.user_id, raw_id]}"), 404
-            )
-            follow_up = client.post(f"{intro_path}/draft", params=params)
+            assert_status(request("GET", f"intro:{ids[other.user_id, raw_id]}"), 404)
+            follow_up = request("POST", intro_id, "/draft", include_owner=True)
             assert_status(follow_up, 200)
             assert follow_up.json()["kind"] == "reply"
             assert follow_up.json()["to_email"] == draft.to_email
             assert follow_up.json()["subject"] == f"Re: {draft.subject}"
             assert (
-                client.get(f"{intro_path}/draft", params=params).json()
+                request("GET", intro_id, "/draft", include_owner=True).json()
                 == follow_up.json()
             )
-            approved = client.patch(f"{intro_path}/draft", json=approval)
+            approved = request("PATCH", intro_id, "/draft", body=approval)
             assert_status(approved, 200)
             assert approved.json()["thread_id"] == intro_id
             assert [
@@ -760,7 +776,7 @@ def test_colliding_referral_uses_owner_scoped_storage_for_intro_and_follow_up(
                 (owner.user_id, raw_id, "new_intro"),
                 (owner.user_id, f"intro:{raw_id}", "reply"),
             ]
-            updated = client.get(intro_path)
+            updated = request("GET", intro_id)
             assert_status(updated, 200)
             assert follow_up.json()["body"][:500] in {
                 item["excerpt"] for item in updated.json()["evidence"]
