@@ -22,6 +22,41 @@ For predictions at a different date or with a different calendar, run
 `uv run python -m scripts.export_predictions --as-of YYYY-MM-DD --bank-holidays YYYY-MM-DD`.
 The calendar argument accepts zero or more dates; omit it to use the dataset calendar.
 
+### SiteSignal handoff
+
+[SiteSignal](https://github.com/K-eet/SiteSignal) ranks prospects and exports
+the shortlist with one unsent first-outreach draft per account in its
+[version 1 handoff format](https://github.com/K-eet/SiteSignal/blob/main/terracotta-handoff.md).
+From the Terracotta repo root, import the supplied file:
+
+```sh
+uv run --locked python -m scripts.import_sitesignal path/to/sitesignal-export.json
+```
+
+For a synthetic example, pass [`tests/sitesignal-handoff-v1.json`](tests/sitesignal-handoff-v1.json)
+as the file. The command validates the entire file and records new entries in
+the `accounts` and `outreach_drafts` tables of the local SQLite ledger
+(`.data/sitesignal.sqlite3`, or the file specified with `--db`). Open the ledger
+in a SQLite viewer to inspect the tracked accounts, source ranks and draft text.
+Reimporting reports zero new records for IDs already present and does not
+overwrite their data. Ranks are from the file that first added each account.
+Replacing or swapping the ledger file while an import is running is unsupported.
+
+The importer refuses SQLite databases in WAL mode, including existing SiteSignal
+ledgers. To switch a **known SiteSignal ledger** back to rollback journal mode,
+close any SQLite viewers and other connections, then run:
+
+```sh
+sqlite3 PATH 'PRAGMA journal_mode=DELETE;'
+```
+
+Replace `PATH` with the ledger path. If SQLite reports `delete`, retry the import.
+Do not run this command on an unknown database; choose a separate ledger instead.
+
+This is a hypothetical sales workflow, not evidence of real customers or sent
+email. The import has no delivery or approval path and does not add mailbox
+threads or change the public synthetic demo.
+
 ### Standalone interactive sample
 
 Use **TV mode** in the top bar for larger, higher-contrast presentation text.
