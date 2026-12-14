@@ -389,8 +389,9 @@ def test_structured_cancellation_matches_text_confirmation_by_clock_time(
 
 
 @pytest.mark.parametrize("acceptance_has_start", [True, False])
+@pytest.mark.parametrize("replacement_has_start", [True, False])
 def test_late_acceptance_does_not_reinstate_a_cancelled_meeting(
-    dataset: Dataset, acceptance_has_start: bool
+    dataset: Dataset, acceptance_has_start: bool, replacement_has_start: bool
 ) -> None:
     data = dataset.model_copy(deep=True)
     box, invite = next(
@@ -437,13 +438,20 @@ def test_late_acceptance_does_not_reinstate_a_cancelled_meeting(
             "sentDateTime": invite.sentDateTime + timedelta(minutes=3),
             "startDateTime": start.model_copy(
                 update={"dateTime": start.dateTime + timedelta(days=1)}
-            ),
+            )
+            if replacement_has_start
+            else None,
         }
     )
     box.value.append(replacement)
     (booked,) = assess(data, as_of=as_of, rules=Rules())
-    assert booked.meeting_disposition == "upcoming"
-    assert booked.next_action.action == "update_crm_stage"
+    if replacement_has_start:
+        assert booked.meeting_disposition == "upcoming"
+        assert booked.next_action.action == "update_crm_stage"
+    else:
+        assert booked.meeting_disposition == "unknown"
+        assert booked.extracted.meeting is None
+        assert booked.next_action.due_date == as_of
 
 
 def test_dated_acceptance_can_replace_an_undated_booking_after_cancellation(

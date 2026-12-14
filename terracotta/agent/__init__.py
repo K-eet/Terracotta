@@ -388,14 +388,18 @@ class _ThreadState:
                 self.calendar_booking = False
             elif message.meetingMessageType in BOOKING_EVENT_TYPES:
                 self.calendar_booking = True
-            self.booking_cancelled = False
-            self.cancelled_start = None
-            if intent.kind == "booked" and self.intent.kind == "booked":
+            if (
+                intent.kind == "booked"
+                and self.intent.kind == "booked"
+                and not self.booking_cancelled
+            ):
                 if intent.extracted.meeting is None:
                     intent.extracted.meeting = self.intent.extracted.meeting
                     intent.confident = self.intent.confident
             elif intent.kind != "ooo":
                 self.evidence.clear()
+            self.booking_cancelled = False
+            self.cancelled_start = None
             self.intent = intent
             if intent.kind != "ooo":
                 self.unanswered = 0
