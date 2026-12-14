@@ -316,7 +316,7 @@ def test_draft_context_excludes_simulated_sends_after_demo_date(
         )
 
     contexts: list[ThreadContext] = []
-    draft_source = app.dependency_overrides[get_draft_source]()
+    draft_source: DraftSource = app.dependency_overrides[get_draft_source]()
 
     def capture(
         thread: ThreadAssessment, context: ThreadContext, owner: TeamMember
