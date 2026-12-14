@@ -150,24 +150,41 @@ class SQLiteRepository:
                 ):
                     raise DraftFromFuture()
                 draft = stored.model_copy(update={"body": body, "state": review.state})
-                self._write_draft(db, draft, record.created_as_of)
-            if draft.state == "approved" and draft.kind != "note":
-                if draft.kind == "new_intro":
-                    matching_referral = (
-                        "WHERE thread_id = ? AND owner_id = ? "
-                        "AND json_extract(payload, '$.kind') = 'new_intro' "
-                        "AND json_extract(payload, '$.to_email') = ? COLLATE NOCASE"
+            existing_send = None
+            if draft.state == "approved" and draft.kind == "new_intro":
+                matching_referral = (
+                    "WHERE thread_id = ? AND owner_id = ? "
+                    "AND json_extract(payload, '$.kind') = 'new_intro' "
+                    "AND json_extract(payload, '$.to_email') = ? COLLATE NOCASE"
+                )
+                target = (thread_id, draft.owner_id, draft.to_email)
+                row = db.execute(
+                    f"SELECT payload FROM simulated_sends {matching_referral} "
+                    "AND substr(json_extract(payload, '$.sent_at'), 1, 10) <= ? "
+                    "ORDER BY rowid LIMIT 1",
+                    (*target, sent_at.date().isoformat()),
+                ).fetchone()
+                if row is not None:
+                    existing_send = SimulatedSend.model_validate_json(row[0])
+                    if (draft.subject, draft.body) != (
+                        existing_send.subject,
+                        existing_send.body,
+                    ):
+                        raise DraftAlreadySent()
+                    draft = draft.model_copy(
+                        update={"to_email": existing_send.to_email}
                     )
-                    target = (thread_id, draft.owner_id, draft.to_email)
-                    if db.execute(
-                        f"SELECT 1 FROM simulated_sends {matching_referral} "
-                        "AND substr(json_extract(payload, '$.sent_at'), 1, 10) <= ?",
-                        (*target, sent_at.date().isoformat()),
-                    ).fetchone():
-                        return draft
+                else:
                     db.execute(
                         f"DELETE FROM simulated_sends {matching_referral}", target
                     )
+            if draft != stored:
+                self._write_draft(db, draft, record.created_as_of)
+            if (
+                draft.state == "approved"
+                and draft.kind != "note"
+                and existing_send is None
+            ):
                 send = SimulatedSend(
                     thread_id=thread_id,
                     owner_id=draft.owner_id,

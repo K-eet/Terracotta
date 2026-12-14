@@ -808,14 +808,25 @@ def test_referral_approval_starts_new_thread(
         assert send.model_dump()["kind"] == "new_intro"
         assert send.model_dump()["to_email"] == recipient
         assert_status(client.post(f"{path}/draft", params=params), 200)
-        assert_status(
-            client.patch(
-                f"{path}/draft",
-                json={**params, "state": "approved", "body": "Retry with edited copy"},
-            ),
-            200,
+        edited = client.patch(
+            f"{path}/draft",
+            json={**params, "state": "approved", "body": "Retry with edited copy"},
         )
+        assert_status(edited, 409)
+        assert edited.json() == {"detail": "Draft already sent"}
+        pending = client.get(f"{path}/draft", params=params).json()
+        assert pending["state"] == "pending"
+        assert pending["body"] == send.body
+
+        retry = client.patch(f"{path}/draft", json={**params, "state": "approved"})
+        assert_status(retry, 200)
+        assert retry.json() == review.json()
+        assert client.get(f"{path}/draft", params=params).json() == retry.json()
         assert SQLiteRepository(db).list_simulated_sends() == (send,)
+        assert (
+            client.get(f"/api/threads/{intro_id}").json()["evidence"][0]["excerpt"]
+            == retry.json()["body"][:500]
+        )
         assert_status(client.post(f"/api/threads/{intro_id}/draft", params=params), 200)
 
 
