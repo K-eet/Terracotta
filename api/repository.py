@@ -80,6 +80,18 @@ class SQLiteRepository:
             if stored is None:
                 return None
             body = stored.body if review.body is None else review.body
+            if stored.state == "approved":
+                if review.state != "approved" or body != stored.body:
+                    raise DraftAlreadySent()
+                if (
+                    stored.kind == "note"
+                    or db.execute(
+                        "SELECT 1 FROM simulated_sends "
+                        "WHERE thread_id = ? AND owner_id = ? AND is_current = 1",
+                        (thread_id, review.owner_id),
+                    ).fetchone()
+                ):
+                    return stored
             if review.state == "approved":
                 if expected_kind is not None and (
                     stored.kind != expected_kind
@@ -96,8 +108,6 @@ class SQLiteRepository:
                 if stored.kind == "new_intro" and not stored.to_email:
                     raise InvalidDraftApproval("Referred contact email not matched")
             if stored.state == "approved":
-                if review.state != "approved" or body != stored.body:
-                    raise DraftAlreadySent()
                 draft = stored
             else:
                 draft = stored.model_copy(update={"body": body, "state": review.state})

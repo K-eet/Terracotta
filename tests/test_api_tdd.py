@@ -274,6 +274,33 @@ def test_approved_drafts_allow_only_identical_approval_retries(
     assert repo.list_simulated_sends() == (sent,)
 
 
+def test_identical_approval_retry_after_reaching_the_touch_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = tmp_path / "retry.sqlite3"
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(db))
+    with TestClient(app) as client:
+        rules = Rules(max_unanswered_touches=1)
+        assert_status(client.put("/api/rules", json=rules.model_dump(mode="json")), 200)
+        thread = client.get("/api/threads", params={"status": "live"}).json()[0]
+        thread_path = f"/api/threads/{thread['thread_id']}"
+        path = f"{thread_path}/draft"
+        params = {"owner_id": thread["owner_id"]}
+        approval = {**params, "state": "approved", "body": "An approved reply."}
+        assert_status(client.post(path, params=params), 200)
+        approved = client.patch(path, json=approval)
+        assert_status(approved, 200)
+        (sent,) = SQLiteRepository(db).list_simulated_sends()
+        assert client.get(thread_path).json()["next_action"]["action"] == (
+            "close_or_try_other_contact"
+        )
+
+        retry = client.patch(path, json=approval)
+        assert_status(retry, 200)
+        assert retry.json() == approved.json()
+        assert SQLiteRepository(db).list_simulated_sends() == (sent,)
+
+
 @pytest.mark.parametrize("status", ["live", "meeting_booked", "declined"])
 def test_simulated_approval_with_real_assessor(
     status: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
