@@ -258,9 +258,11 @@ export async function demoRequest(
     const id = thread.thread_id;
     const stored = drafts[id];
     if (!stored) continue;
-    const draft = stored.kind
+    const draft: Draft = stored.kind
       ? stored
-      : { ...stored, ...draftEnvelope(thread) };
+      : stored.state === "approved"
+        ? { ...stored, ...draftEnvelope(thread) }
+        : { ...stored, kind: "reply", to_email: null };
     drafts[id] = draft;
     if (
       draft.state === "approved" &&
@@ -372,6 +374,17 @@ export async function demoRequest(
     if (!drafts[id]) throw new ApiError(404, "Generate a draft first.");
     const review = JSON.parse(String(init?.body)) as DraftReview;
     const stored = drafts[id];
+    if (review.state === "approved") {
+      const expected = draftEnvelope(thread);
+      if (
+        stored.kind !== expected.kind ||
+        (expected.kind === "new_intro" && stored.to_email !== expected.to_email)
+      )
+        throw new ApiError(
+          422,
+          "Draft no longer matches current thread action; regenerate before approving",
+        );
+    }
     const body = review.body ?? stored.body;
     if ((review.body != null || review.state === "approved") && !body.trim())
       throw new ApiError(422, "Draft body must not be blank");

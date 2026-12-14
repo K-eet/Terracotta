@@ -199,6 +199,13 @@ function DraftEditor({
                 <Button
                   variant="ghost"
                   disabled={busy}
+                  onClick={() => void generate()}
+                >
+                  Regenerate draft
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
                   onClick={() => void review("dismissed")}
                 >
                   Dismiss

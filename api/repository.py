@@ -4,14 +4,7 @@ from pathlib import Path
 from sqlite3 import Connection, connect
 from typing import Protocol
 
-from terracotta.contracts import (
-    Draft,
-    DraftReview,
-    Rules,
-    SimulatedSend,
-    ThreadAssessment,
-)
-from terracotta.drafting import with_draft_envelope
+from terracotta.contracts import Draft, DraftKind, DraftReview, Rules, SimulatedSend
 
 
 class DraftAlreadySent(Exception):
@@ -37,7 +30,8 @@ class Repository(Protocol):
         review: DraftReview,
         sent_at: datetime,
         *,
-        thread: ThreadAssessment | None = None,
+        expected_kind: DraftKind | None = None,
+        expected_to_email: str | None = None,
     ) -> Draft | None: ...
 
     def list_simulated_sends(self) -> tuple[SimulatedSend, ...]: ...
@@ -77,17 +71,26 @@ class SQLiteRepository:
         review: DraftReview,
         sent_at: datetime,
         *,
-        thread: ThreadAssessment | None = None,
+        expected_kind: DraftKind | None = None,
+        expected_to_email: str | None = None,
     ) -> Draft | None:
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             stored = self._read_draft(db, thread_id, review.owner_id)
             if stored is None:
                 return None
-            if thread is not None and stored.state != "approved":
-                stored = with_draft_envelope(stored, thread)
             body = stored.body if review.body is None else review.body
             if review.state == "approved":
+                if expected_kind is not None and (
+                    stored.kind != expected_kind
+                    or (
+                        expected_kind == "new_intro"
+                        and stored.to_email != expected_to_email
+                    )
+                ):
+                    raise InvalidDraftApproval(
+                        "Draft no longer matches current thread action; regenerate before approving"
+                    )
                 if not body.strip():
                     raise InvalidDraftApproval("Draft body must not be blank")
                 if stored.kind == "new_intro" and not stored.to_email:
@@ -182,7 +185,8 @@ class SupabaseRepository:
         review: DraftReview,
         sent_at: datetime,
         *,
-        thread: ThreadAssessment | None = None,
+        expected_kind: DraftKind | None = None,
+        expected_to_email: str | None = None,
     ) -> Draft | None:
         raise NotImplementedError("Supabase adapter is not configured")
 

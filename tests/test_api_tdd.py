@@ -362,7 +362,7 @@ def test_approval_without_email_keeps_thread_and_does_not_record_send(
         assert SQLiteRepository(db).list_simulated_sends() == ()
 
 
-def test_legacy_parked_draft_is_approved_without_sending(
+def test_legacy_parked_draft_requires_regeneration_before_approval(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     db = tmp_path / "parked.sqlite3"
@@ -378,10 +378,51 @@ def test_legacy_parked_draft_is_approved_without_sending(
         pending = client.post(path, params=params)
         assert_status(pending, 200)
         save_legacy_draft(db, Draft.model_validate(pending.json()))
-        approval = client.patch(path, json={**params, "state": "approved"})
+        review = {**params, "state": "approved"}
+        assert_status(client.patch(path, json=review), 422)
+        assert SQLiteRepository(db).list_simulated_sends() == ()
+        assert_status(client.post(path, params=params), 200)
+        approval = client.patch(path, json=review)
         assert_status(approval, 200)
         assert approval.json()["kind"] == "note"
         assert SQLiteRepository(db).list_simulated_sends() == ()
+
+
+@pytest.mark.parametrize("old_limit,new_limit", [(1, 100), (100, 1)])
+def test_approval_rejects_drafts_stale_after_rule_changes(
+    old_limit: int, new_limit: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = tmp_path / "stale.sqlite3"
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(db))
+    with TestClient(app) as client:
+        thread = client.get("/api/threads", params={"status": "awaiting_reply"}).json()[
+            0
+        ]
+        path = f"/api/threads/{thread['thread_id']}/draft"
+        params = {"owner_id": thread["owner_id"]}
+        review = {**params, "state": "approved"}
+        repo = SQLiteRepository(db)
+
+        def set_touch_limit(limit: int) -> None:
+            rules = Rules(max_unanswered_touches=limit)
+            assert_status(
+                client.put("/api/rules", json=rules.model_dump(mode="json")), 200
+            )
+
+        set_touch_limit(old_limit)
+        assert_status(client.post(path, params=params), 200)
+        set_touch_limit(new_limit)
+        before = repo.get_draft(thread["thread_id"], params["owner_id"])
+        response = client.patch(path, json=review)
+        assert_status(response, 422)
+        assert response.json() == {
+            "detail": "Draft no longer matches current thread action; regenerate before approving"
+        }
+        assert repo.get_draft(thread["thread_id"], params["owner_id"]) == before
+        assert repo.list_simulated_sends() == ()
+        assert_status(client.post(path, params=params), 200)
+        assert_status(client.patch(path, json=review), 200)
+        assert len(repo.list_simulated_sends()) == (1 if new_limit > old_limit else 0)
 
 
 @pytest.mark.parametrize("body", ["", " \n\t", None])
@@ -402,9 +443,9 @@ def test_review_rejects_blank_draft_body(
     assert repo.list_simulated_sends() == ()
 
 
-@pytest.mark.parametrize("legacy", [False, True])
+@pytest.mark.parametrize("saved_draft", ["fresh", "legacy", "stale_recipient"])
 def test_referral_approval_starts_new_thread(
-    legacy: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    saved_draft: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     db = tmp_path / "referral.sqlite3"
     monkeypatch.setenv("TERRACOTTA_DB_PATH", str(db))
@@ -421,10 +462,20 @@ def test_referral_approval_starts_new_thread(
         response = client.post(f"{path}/draft", params=params)
         assert_status(response, 200)
         drafted = response.json()
-        if legacy:
+        if saved_draft == "legacy":
             save_legacy_draft(
                 db, Draft.model_validate({**drafted, "subject": "Re: Prior outreach"})
             )
+        elif saved_draft == "stale_recipient":
+            SQLiteRepository(db).save_draft(
+                Draft.model_validate({**drafted, "to_email": baseline["contact_email"]})
+            )
+        if saved_draft != "fresh":
+            assert_status(
+                client.patch(f"{path}/draft", json={**params, "state": "approved"}), 422
+            )
+            assert SQLiteRepository(db).list_simulated_sends() == ()
+            assert_status(client.post(f"{path}/draft", params=params), 200)
         review = client.patch(f"{path}/draft", json={**params, "state": "approved"})
         assert_status(review, 200)
         assert client.get(path).json() == baseline
