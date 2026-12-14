@@ -10,6 +10,11 @@ from terracotta.connectors.base import (
     ThrottledError,
     TokenExpiredError,
 )
+from terracotta.connectors.gmail import (
+    GMAIL_BASE_URL,
+    GMAIL_READONLY_SCOPES,
+    GmailMailboxConnector,
+)
 from terracotta.connectors.graph import (
     GRAPH_BASE_URL,
     GRAPH_READONLY_SCOPES,
@@ -28,8 +33,11 @@ __all__ = [
     "AccessToken",
     "ConfigurationError",
     "ConnectorError",
+    "GMAIL_BASE_URL",
+    "GMAIL_READONLY_SCOPES",
     "GRAPH_BASE_URL",
     "GRAPH_READONLY_SCOPES",
+    "GmailMailboxConnector",
     "GraphMailboxConnector",
     "MailboxAccount",
     "MailboxConnector",
