@@ -17,6 +17,12 @@ export const statusLabels: Record<ThreadAssessment["status"], string> = {
   declined: "Declined",
   bounced_ooo: "Bounced / OOO",
 };
+export const meetingDispositionLabels = {
+  upcoming: "Upcoming meeting",
+  past: "Past meeting",
+  cancelled: "Cancelled meeting",
+  unknown: "Meeting date unknown",
+};
 export const actionLabels: Record<
   ThreadAssessment["next_action"]["action"],
   string
@@ -25,6 +31,7 @@ export const actionLabels: Record<
   close_or_try_other_contact: "Try another contact",
   reply: "Reply",
   update_crm_stage: "Update CRM stage",
+  review_cancellation: "Review cancellation",
   park_until: "Revisit later",
   re_engage: "Re-engage",
   add_contact_and_start_thread: "Contact referral",
@@ -251,6 +258,11 @@ export function ThreadTable({
                 </td>
                 <td>
                   <StatusPill status={t.status} />
+                  {t.meeting_disposition && (
+                    <div className="cell-secondary">
+                      {meetingDispositionLabels[t.meeting_disposition]}
+                    </div>
+                  )}
                   {t.confidence === "low" && (
                     <div className="review-flag">Needs a human check</div>
                   )}

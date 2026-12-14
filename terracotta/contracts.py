@@ -17,6 +17,7 @@ Action = Literal[
     "close_or_try_other_contact",
     "reply",
     "update_crm_stage",
+    "review_cancellation",
     "park_until",
     "re_engage",
     "add_contact_and_start_thread",
@@ -27,6 +28,7 @@ Action = Literal[
 ]
 DraftState = Literal["pending", "approved", "dismissed"]
 DraftKind = Literal["reply", "new_intro", "note"]
+MeetingDisposition = Literal["upcoming", "past", "cancelled", "unknown"]
 
 
 class ResponseModel(BaseModel):
@@ -77,6 +79,7 @@ class ThreadAssessment(ResponseModel):
     company_domain: str | None = None
     contact_email: str | None = None
     status: Status
+    meeting_disposition: MeetingDisposition | None = None
     next_action: NextAction
     evidence: list[Evidence] = Field(default_factory=list)
     extracted: Extracted = Field(default_factory=Extracted)

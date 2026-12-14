@@ -14,6 +14,7 @@ import {
   ApiError,
   ErrorState,
   Loading,
+  meetingDispositionLabels,
   PageTitle,
   prettyDate,
   request,
@@ -327,10 +328,17 @@ function Review({ threadId }: { threadId: string }) {
               ))}
             </div>
           </section>
-          {extracted && Object.values(extracted).some(Boolean) && (
+          {(t.meeting_disposition ||
+            Object.values(extracted).some(Boolean)) && (
             <section className="panel extracted">
               <h2>What we picked up</h2>
               <dl>
+                {t.meeting_disposition && (
+                  <>
+                    <dt>Booking status</dt>
+                    <dd>{meetingDispositionLabels[t.meeting_disposition]}</dd>
+                  </>
+                )}
                 {extracted.meeting && (
                   <>
                     <dt>Meeting</dt>

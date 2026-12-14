@@ -15,6 +15,7 @@ from terracotta.agent.messages import (
 )
 from terracotta.contracts import (
     Evidence,
+    MeetingDisposition,
     NextAction,
     Rules,
     SimulatedSend,
@@ -86,6 +87,7 @@ def assess(
             company_domain=company.domain if company else domain,
             contact_email=contact,
             status=status,
+            meeting_disposition=state.meeting_disposition(as_of),
             next_action=action,
             evidence=state.evidence,
             extracted=state.intent.extracted,
@@ -294,6 +296,17 @@ class _ThreadState:
     unanswered: int = 0
     evidence: list[Evidence] = field(default_factory=list)
     calendar_booking: bool = False
+    booking_cancelled: bool = False
+
+    def meeting_disposition(self, as_of: date) -> MeetingDisposition | None:
+        if self.intent.kind != "booked":
+            return None
+        if self.booking_cancelled:
+            return "cancelled"
+        meeting = self.intent.extracted.meeting
+        if meeting is None:
+            return "unknown"
+        return "past" if meeting.date() < as_of else "upcoming"
 
     def consume_simulated(self, item: _SimulatedMessage) -> None:
         send = item.send
@@ -324,6 +337,16 @@ class _ThreadState:
                 return
             self.intent = Intent("live")
             self.unanswered += 1
+        elif intent.kind == "cancelled":
+            cancelled_start = intent.extracted.meeting
+            current_start = self.intent.extracted.meeting
+            if self.intent.kind != "booked" or (
+                cancelled_start is not None
+                and current_start is not None
+                and cancelled_start != current_start
+            ):
+                return
+            self.booking_cancelled = True
         else:
             if (
                 self.calendar_booking
@@ -342,6 +365,7 @@ class _ThreadState:
                 self.calendar_booking = False
             elif message.meetingMessageType in BOOKING_EVENT_TYPES:
                 self.calendar_booking = True
+            self.booking_cancelled = False
             if intent.kind == "booked" and self.intent.kind == "booked":
                 if intent.extracted.meeting is None:
                     intent.extracted.meeting = self.intent.extracted.meeting
@@ -431,6 +455,12 @@ def _next_action(
             reason="The last outreach message has not received a reply.",
         )
     if intent.kind == "booked":
+        if state.booking_cancelled:
+            return "meeting_booked", NextAction(
+                action="review_cancellation",
+                due_date=as_of,
+                reason="A cancellation was recorded. Check the calendar and CRM before following up.",
+            )
         return "meeting_booked", NextAction(
             action="update_crm_stage",
             due_date=as_of,

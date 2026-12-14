@@ -45,7 +45,7 @@ export type Extracted = {
 };
 
 export type NextAction = {
-  "action": "follow_up" | "close_or_try_other_contact" | "reply" | "update_crm_stage" | "park_until" | "re_engage" | "add_contact_and_start_thread" | "close_and_suppress" | "fix_address" | "retry_after_return" | "review_match";
+  "action": "follow_up" | "close_or_try_other_contact" | "reply" | "update_crm_stage" | "review_cancellation" | "park_until" | "re_engage" | "add_contact_and_start_thread" | "close_and_suppress" | "fix_address" | "retry_after_return" | "review_match";
   "due_date": string;
   "reason": string;
 };
@@ -80,6 +80,7 @@ export type ThreadAssessment = {
   "company_domain": string | null;
   "contact_email": string | null;
   "status": "awaiting_reply" | "live" | "meeting_booked" | "not_now" | "referred" | "declined" | "bounced_ooo";
+  "meeting_disposition": "upcoming" | "past" | "cancelled" | "unknown" | null;
   "next_action": NextAction;
   "evidence": Array<Evidence>;
   "extracted": Extracted;

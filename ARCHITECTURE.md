@@ -63,6 +63,13 @@ later shares a previously bare ID, the thread's URL changes to use the
 mailbox-qualified `~` form. Drafts and simulated sends still use the owner and
 original provider thread ID in storage.
 
+Meeting status preserves the historical booking for evaluation. The pipeline
+counts live conversations and bookings dated on or after the assessment date
+as active. Past, cancelled and undated bookings are not active. A structured
+cancellation applies to the current booking in its thread; when both start
+times are available, they must agree. This does not reconcile a calendar feed
+or infer a cancellation from email prose.
+
 | Method and path | Contract |
 | --- | --- |
 | GET `/api/health` | Ready after all required exports validate (implemented) |

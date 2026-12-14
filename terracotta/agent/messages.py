@@ -270,7 +270,16 @@ def _confirmed_meeting_time(text: str, sent: date) -> tuple[datetime, bool] | No
 
 @dataclass
 class Intent:
-    kind: Literal["bounce", "ooo", "referred", "declined", "deferred", "booked", "live"]
+    kind: Literal[
+        "bounce",
+        "ooo",
+        "referred",
+        "declined",
+        "deferred",
+        "booked",
+        "cancelled",
+        "live",
+    ]
     extracted: Extracted = field(default_factory=Extracted)
     confident: bool = False
     meeting_date_conflict: bool = False
@@ -297,6 +306,9 @@ def is_delivery_failure(message: GraphMessage, text: str) -> bool:
 
 def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent | None:
     sent = message.sentDateTime.date()
+    if message.meetingMessageType == "meetingCancelled":
+        start = message.startDateTime
+        return Intent("cancelled", Extracted(meeting=start.dateTime if start else None))
     if message.meetingMessageType in BOOKING_EVENT_TYPES:
         start = message.startDateTime
         return Intent(

@@ -7,6 +7,7 @@ from terracotta.agent import add_working_days, assess
 from terracotta.agent.messages import read_intent
 from terracotta.contracts import Rules, SimulatedSend
 from terracotta.dataset import Address, Dataset, Recipient
+from terracotta.drafting import draft_target
 from tests.conftest import Label
 
 
@@ -295,6 +296,50 @@ def test_booked_follow_up_without_time_preserves_meeting_confidence(
     assert (after.status, after.confidence) == ("meeting_booked", "high")
     assert after.extracted.meeting == before.extracted.meeting
     assert follow_up.id in {item.source_id for item in after.evidence}
+
+
+@pytest.mark.parametrize("include_start", [True, False])
+def test_structured_cancellation_preserves_historical_booking(
+    dataset: Dataset, include_start: bool
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box, invite = next(
+        (box, message)
+        for box in data.mailbox.mailboxes
+        for message in box.value
+        if message.meetingMessageType == "meetingRequest"
+        and message.startDateTime is not None
+        and message.startDateTime.dateTime.date() > message.sentDateTime.date()
+    )
+    start = invite.startDateTime
+    assert start is not None
+    cancellation = invite.model_copy(
+        update={
+            "id": "cancellation",
+            "meetingMessageType": "meetingCancelled",
+            "sentDateTime": invite.sentDateTime + timedelta(days=1),
+            "startDateTime": start if include_start else None,
+        }
+    )
+    data.mailbox.mailboxes = [box]
+    box.value = [invite]
+    meeting_day = start.dateTime.date()
+
+    (on_meeting_day,) = assess(data, as_of=meeting_day, rules=Rules())
+    (after_meeting_day,) = assess(
+        data, as_of=meeting_day + timedelta(days=1), rules=Rules()
+    )
+    assert on_meeting_day.meeting_disposition == "upcoming"
+    assert after_meeting_day.meeting_disposition == "past"
+
+    box.value.append(cancellation)
+    (thread,) = assess(data, as_of=cancellation.sentDateTime.date(), rules=Rules())
+
+    assert thread.status == "meeting_booked"
+    assert thread.meeting_disposition == "cancelled"
+    assert thread.next_action.action == "review_cancellation"
+    assert draft_target(thread) == ("note", None)
+    assert [item.source_id for item in thread.evidence] == [invite.id, cancellation.id]
 
 
 @pytest.mark.parametrize(
