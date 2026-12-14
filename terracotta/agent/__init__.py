@@ -360,15 +360,23 @@ class _ThreadState:
             self.booking_cancelled = True
             self.cancelled_start = cancelled_start or current_start
         else:
-            if (
-                self.booking_cancelled
-                and message.meetingMessageType == "meetingAccepted"
-            ):
+            if message.meetingMessageType == "meetingAccepted":
                 accepted_start = intent.extracted.meeting
-                if (
+                if self.booking_cancelled and (
                     accepted_start is None
                     or current_start is None
                     or _same_meeting_start(accepted_start, current_start)
+                ):
+                    return
+                if (
+                    accepted_start is not None
+                    and self.cancelled_start is not None
+                    and self.intent.kind == "booked"
+                    and _same_meeting_start(accepted_start, self.cancelled_start)
+                    and (
+                        current_start is None
+                        or not _same_meeting_start(accepted_start, current_start)
+                    )
                 ):
                     return
             if (
@@ -399,7 +407,6 @@ class _ThreadState:
             elif intent.kind != "ooo":
                 self.evidence.clear()
             self.booking_cancelled = False
-            self.cancelled_start = None
             self.intent = intent
             if intent.kind != "ooo":
                 self.unanswered = 0

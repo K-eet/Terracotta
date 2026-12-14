@@ -454,6 +454,49 @@ def test_late_acceptance_does_not_reinstate_a_cancelled_meeting(
         assert booked.next_action.due_date == as_of
 
 
+def test_late_acceptance_does_not_replace_a_new_invite(dataset: Dataset) -> None:
+    data = dataset.model_copy(deep=True)
+    box = data.mailbox.mailboxes[0]
+    data.mailbox.mailboxes = [box]
+    sent = datetime(2026, 12, 10, 10, tzinfo=UTC)
+    first_start = GraphTime(dateTime=sent + timedelta(days=1), timeZone="UTC")
+    next_start = GraphTime(dateTime=sent + timedelta(days=2), timeZone="UTC")
+    invite = box.value[0].model_copy(
+        update={
+            "meetingMessageType": "meetingRequest",
+            "sentDateTime": sent,
+            "startDateTime": first_start,
+        }
+    )
+    cancelled = invite.model_copy(
+        update={"id": "cancelled", "meetingMessageType": "meetingCancelled"}
+    )
+    replacement = invite.model_copy(
+        update={"id": "replacement", "startDateTime": next_start}
+    )
+    late = invite.model_copy(
+        update={"id": "late", "meetingMessageType": "meetingAccepted"}
+    )
+    replacement_cancelled = cancelled.model_copy(
+        update={"id": "replacement-cancelled", "startDateTime": next_start}
+    )
+    box.value = [
+        message.model_copy(update={"sentDateTime": sent + timedelta(minutes=i)})
+        for i, message in enumerate([invite, cancelled, replacement, late])
+    ]
+    (booked,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert booked.extracted.meeting == next_start.dateTime
+    assert booked.meeting_disposition == "upcoming"
+
+    box.value.append(
+        replacement_cancelled.model_copy(
+            update={"sentDateTime": sent + timedelta(minutes=4)}
+        )
+    )
+    (booked,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert booked.meeting_disposition == "cancelled"
+
+
 def test_dated_acceptance_can_replace_an_undated_booking_after_cancellation(
     dataset: Dataset,
 ) -> None:
