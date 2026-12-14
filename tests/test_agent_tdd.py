@@ -6,7 +6,7 @@ import pytest
 from terracotta.agent import add_working_days, assess
 from terracotta.agent.messages import read_intent
 from terracotta.contracts import Rules, SimulatedSend
-from terracotta.dataset import Address, Dataset, Recipient
+from terracotta.dataset import Address, Dataset, GraphTime, MessageBody, Recipient
 from terracotta.drafting import draft_target
 from tests.conftest import Label
 
@@ -340,6 +340,52 @@ def test_structured_cancellation_preserves_historical_booking(
     assert thread.next_action.action == "review_cancellation"
     assert draft_target(thread) == ("note", None)
     assert [item.source_id for item in thread.evidence] == [invite.id, cancellation.id]
+
+
+@pytest.mark.parametrize("cancelled_hour", [14, 15])
+def test_structured_cancellation_matches_text_confirmation_by_clock_time(
+    dataset: Dataset, cancelled_hour: int
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box = data.mailbox.mailboxes[0]
+    data.mailbox.mailboxes = [box]
+    confirmation = box.value[0].model_copy(
+        update={
+            "meetingMessageType": None,
+            "sentDateTime": datetime(2026, 12, 10, 10, tzinfo=UTC),
+            "body": MessageBody(
+                contentType="text", content="Confirmed for 14 December at 2pm."
+            ),
+        }
+    )
+    cancellation = confirmation.model_copy(
+        update={
+            "id": "cancellation",
+            "meetingMessageType": "meetingCancelled",
+            "sentDateTime": datetime(2026, 12, 11, 10, tzinfo=UTC),
+            "startDateTime": GraphTime(
+                dateTime=datetime(2026, 12, 14, cancelled_hour, tzinfo=UTC),
+                timeZone="UTC",
+            ),
+        }
+    )
+    box.value = [confirmation]
+    as_of = cancellation.sentDateTime.date()
+    (before,) = assess(data, as_of=as_of, rules=Rules())
+    assert before.extracted.meeting == datetime(2026, 12, 14, 14)
+    assert before.meeting_disposition == "upcoming"
+
+    box.value.append(cancellation)
+    (after,) = assess(data, as_of=as_of, rules=Rules())
+
+    assert after.status == "meeting_booked"
+    if cancelled_hour == 14:
+        assert after.meeting_disposition == "cancelled"
+        assert after.next_action.action == "review_cancellation"
+        assert after.evidence[-1].source_id == cancellation.id
+    else:
+        assert after.meeting_disposition == "upcoming"
+        assert after.next_action.action == "update_crm_stage"
 
 
 @pytest.mark.parametrize(

@@ -289,6 +289,12 @@ class _CRMIndex:
         return self.by_contact.get(email) or self.by_domain.get(_domain(email), [])
 
 
+def _same_meeting_start(first: datetime, second: datetime) -> bool:
+    if first.utcoffset() is None or second.utcoffset() is None:
+        return first.replace(tzinfo=None) == second.replace(tzinfo=None)
+    return first == second
+
+
 @dataclass
 class _ThreadState:
     intent: Intent = field(default_factory=lambda: Intent("live"))
@@ -343,7 +349,7 @@ class _ThreadState:
             if self.intent.kind != "booked" or (
                 cancelled_start is not None
                 and current_start is not None
-                and cancelled_start != current_start
+                and not _same_meeting_start(cancelled_start, current_start)
             ):
                 return
             self.booking_cancelled = True
