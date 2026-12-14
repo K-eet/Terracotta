@@ -28,6 +28,12 @@ from terracotta.connectors.http import (
     StaticTokenProvider,
     TokenProvider,
 )
+from terracotta.connectors.loader import (
+    GMAIL_TOKEN_URL,
+    build_connector_from_env,
+    load_dataset_from_env,
+    load_live_dataset,
+)
 
 __all__ = [
     "AccessToken",
@@ -35,6 +41,7 @@ __all__ = [
     "ConnectorError",
     "GMAIL_BASE_URL",
     "GMAIL_READONLY_SCOPES",
+    "GMAIL_TOKEN_URL",
     "GRAPH_BASE_URL",
     "GRAPH_READONLY_SCOPES",
     "GmailMailboxConnector",
@@ -52,4 +59,7 @@ __all__ = [
     "ThrottledError",
     "TokenExpiredError",
     "TokenProvider",
+    "build_connector_from_env",
+    "load_dataset_from_env",
+    "load_live_dataset",
 ]

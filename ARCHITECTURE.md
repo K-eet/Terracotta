@@ -27,6 +27,7 @@ alongside a last-message-direction baseline.
 | Drafting | `terracotta/drafting/` | `draft(thread, context, owner, provider=...)` returns a pending `Draft`. API assembles `ThreadContext` (original subject, contact name and plain-text messages in chronological order with quoted history removed). Use the deterministic fake when the provider is omitted. | `tests/test_drafting_tdd.py` |
 | Web | `web/src/app/`, `web/src/test/` | Routes `/`, `/team`, `/conflicts`, `/threads/[threadId]`, and `/rules` for timing rules. Use the generated types and mock fetch until backend routes are implemented. | `web/src/test/dashboard.test.tsx`, `web/src/test/thread-review.test.tsx`, `web/src/test/rules.test.tsx` |
 | Evaluation | `scripts/export_predictions.py` | `export_predictions(assessments, json_path=..., csv_path=...)`; both formats include status, due date and action for all 250 IDs. Never use labels as agent inputs. | `tests/test_eval_tdd.py` |
+| Connectors | `terracotta/connectors/` | Read-only `MailboxConnector` protocol for synthetic (default), Microsoft Graph (`conversationId`), and Gmail (`threadId`); see `docs/MAILBOX_CONNECTORS.md`. | `tests/test_connectors_base.py`, `tests/test_graph_connector.py`, `tests/test_gmail_connector.py`, `tests/test_connector_integration.py` |
 
 Shared baseline: `terracotta/contracts.py`, `terracotta/dataset.py`,
 `scripts/generate_types.py`, `web/src/contracts.generated.ts` and
@@ -37,13 +38,15 @@ strict xfail/`it.fails` markers for the behavior you implement.
 
 ## HTTP contracts
 
-Graph thread identity is the pair (mailbox owner, Graph `conversationId`).
-Terracotta assumes a single tenant and provider (Microsoft Graph); neither
-tenant nor provider is part of the key. The public ID is the bare
-`conversationId` unless it starts with the reserved `~` prefix or appears in
-more than one mailbox. If a second mailbox later shares a previously bare ID,
-the thread's URL changes to use the mailbox-qualified `~` form. Drafts and
-simulated sends still use the owner and original Graph ID in storage.
+Thread identity is the pair `(mailbox owner, provider thread ID)` — Microsoft
+Graph `conversationId` for Outlook/synthetic data, or Gmail `threadId` mapped
+into `conversationId` by the Gmail connector. Terracotta assumes a single
+tenant and provider per deployment; neither tenant nor provider is part of the
+key. The public ID is the bare `conversationId` unless it starts with the
+reserved `~` prefix or appears in more than one mailbox. If a second mailbox
+later shares a previously bare ID, the thread's URL changes to use the
+mailbox-qualified `~` form. Drafts and simulated sends still use the owner and
+original provider thread ID in storage.
 
 | Method and path | Contract |
 | --- | --- |
