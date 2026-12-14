@@ -21,6 +21,7 @@ from api.repository import SQLiteRepository
 from terracotta.agent import assess
 from terracotta.contracts import (
     Draft,
+    DraftReview,
     Evidence,
     NextAction,
     Rules,
@@ -164,7 +165,7 @@ def test_collision_preserves_saved_drafts_and_touches(
     repository.save_draft(draft)
     repository.save_review(
         raw_id,
-        main.DraftReview(owner_id=first.user_id, state="approved"),
+        DraftReview(owner_id=first.user_id, state="approved"),
         first.value[0].sentDateTime + timedelta(minutes=1),
     )
     repository.save_draft(draft.model_copy(update={"body": "Pending draft"}))

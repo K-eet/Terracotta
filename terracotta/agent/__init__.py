@@ -226,7 +226,7 @@ class _CRMIndex:
                 company.domain.strip().lower()
                 for email in candidates
                 for company in self.by_contact.get(email)
-                or self.by_domain.get(_domain(email), ())
+                or self.by_domain.get(_domain(email), [])
             }
             return (
                 None,
