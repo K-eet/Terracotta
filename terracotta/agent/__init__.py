@@ -303,7 +303,7 @@ class _ThreadState:
     unanswered: int = 0
     evidence: list[Evidence] = field(default_factory=list)
     calendar_booking: bool = False
-    replacement_start: datetime | None = None
+    pending_invite_start: datetime | None = None
     booking_cancelled: bool = False
     cancelled_starts: list[datetime | None] = field(default_factory=list)
 
@@ -346,7 +346,7 @@ class _ThreadState:
 
     def _record_cancellation(self, start: datetime | None) -> bool:
         current_start = self._current_start()
-        replacement = self.replacement_start
+        replacement = self.pending_invite_start
         if replacement is not None and (
             start is None or _same_meeting_start(start, replacement)
         ):
@@ -355,7 +355,7 @@ class _ThreadState:
                 self.intent = Intent(
                     "booked", Extracted(meeting=replacement), confident=True
                 )
-            self.replacement_start = None
+            self.pending_invite_start = None
         if self.intent.kind != "booked" or (
             start is not None
             and current_start is not None
@@ -366,43 +366,43 @@ class _ThreadState:
         self.cancelled_starts.append(start or current_start)
         return True
 
-    def _matching_reinvite(
+    def _matching_pending_invite(
         self, start: datetime | None, sent_on: date
     ) -> datetime | None:
-        replacement = self.replacement_start
+        pending = self.pending_invite_start
         if (
-            replacement is not None
-            and replacement.date() >= sent_on
-            and self._was_cancelled(replacement)
-            and (start is None or _same_meeting_start(start, replacement))
+            pending is not None
+            and pending.date() >= sent_on
+            and (start is None or _same_meeting_start(start, pending))
         ):
-            return replacement
+            return pending
         return None
 
     def _ignores_acceptance(
-        self, start: datetime | None, sent_on: date, reinvite: datetime | None
+        self, start: datetime | None, pending: datetime | None
     ) -> bool:
+        if (
+            self.intent.kind == "live"
+            and not self.intent.meeting_date_conflict
+            and self.evidence
+            and not self.unanswered
+        ):
+            return pending is None
         current_start = self._current_start()
         if start is None:
-            return self.booking_cancelled or (
-                self.intent.kind == "live"
-                and self.replacement_start is not None
-                and self.replacement_start.date() < sent_on
-            )
+            return self.booking_cancelled
         same_slot = current_start is not None and _same_meeting_start(
             start, current_start
         )
         if self.booking_cancelled and (current_start is None or same_slot):
             return True
-        return reinvite is None and not same_slot and self._was_cancelled(start)
+        return pending is None and not same_slot and self._was_cancelled(start)
 
     def _track_booking(self, intent: Intent, message: GraphMessage) -> None:
         if message.meetingMessageType == "meetingRequest":
-            self.replacement_start = (
-                intent.extracted.meeting if self.cancelled_starts else None
-            )
+            self.pending_invite_start = intent.extracted.meeting
         elif intent.kind != "live" or intent.reschedules_meeting:
-            self.replacement_start = None
+            self.pending_invite_start = None
         if intent.kind != "booked":
             self.calendar_booking = False
         elif message.meetingMessageType in BOOKING_EVENT_TYPES:
@@ -425,15 +425,14 @@ class _ThreadState:
         }:
             return False
         message = item.message
-        reinvite = None
+        pending = None
         if message.meetingMessageType == "meetingAccepted":
             start = intent.extracted.meeting
-            sent_on = message.sentDateTime.date()
-            reinvite = self._matching_reinvite(start, sent_on)
-            if self._ignores_acceptance(start, sent_on, reinvite):
+            pending = self._matching_pending_invite(start, message.sentDateTime.date())
+            if self._ignores_acceptance(start, pending):
                 return False
-            if start is None and reinvite is not None:
-                intent.extracted.meeting = reinvite
+            if start is None and pending is not None:
+                intent.extracted.meeting = pending
                 intent.confident = True
         self._track_booking(intent, message)
         if (
@@ -444,7 +443,11 @@ class _ThreadState:
             if intent.extracted.meeting is None:
                 intent.extracted.meeting = self.intent.extracted.meeting
                 intent.confident = self.intent.confident
-        elif intent.kind != "ooo" and reinvite is None:
+        elif (
+            intent.kind != "ooo"
+            and pending is None
+            and not (intent.kind == "live" and self.pending_invite_start is not None)
+        ):
             self.evidence.clear()
         self.booking_cancelled = False
         self.intent = intent

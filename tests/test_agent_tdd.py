@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime, timedelta
+from itertools import product
 from random import Random
 
 import pytest
@@ -676,6 +677,117 @@ def test_reply_after_cancellation(
             assert after_acceptance.evidence[-1].source_id == followup.id
         else:
             assert after_acceptance == thread
+
+
+@pytest.mark.parametrize(
+    ("history", "reschedules", "time_passes", "accepts"),
+    list(
+        product(
+            ("no_invite", "invite", "confirmed", "cancelled", "same_slot", "new_slot"),
+            (False, True),
+            ("before_reply", "before_acceptance", "not_yet"),
+            ("undated", "original", "different", "unrelated"),
+        )
+    ),
+)
+def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
+    dataset: Dataset,
+    history: str,
+    reschedules: bool,
+    time_passes: str,
+    accepts: str,
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box = data.mailbox.mailboxes[0]
+    data.mailbox.mailboxes = [box]
+    template = box.value[0]
+    inbox = next(f.id for f in box.mailFolders if f.wellKnownName == "inbox")
+    sent = datetime(2026, 12, 10, 10, tzinfo=UTC)
+    original, different, unrelated = (
+        GraphTime(dateTime=sent + timedelta(days=day), timeZone="UTC")
+        for day in (1, 2, 7)
+    )
+    box.value = []
+
+    def calendar_event(event_type: str, start: GraphTime | None) -> None:
+        box.value.append(
+            template.model_copy(
+                update={
+                    "id": f"event-{len(box.value)}",
+                    "sentDateTime": sent + timedelta(minutes=len(box.value)),
+                    "meetingMessageType": event_type,
+                    "startDateTime": start,
+                }
+            )
+        )
+
+    if history != "no_invite":
+        calendar_event("meetingRequest", original)
+    if history == "confirmed":
+        calendar_event("meetingAccepted", original)
+    if history in {"cancelled", "same_slot", "new_slot"}:
+        calendar_event("meetingCancelled", original)
+    if history in {"same_slot", "new_slot"}:
+        calendar_event(
+            "meetingRequest", original if history == "same_slot" else different
+        )
+
+    if time_passes == "before_reply":
+        sent += timedelta(days=3)
+    if reschedules:
+        reply = "Sorry, I can't make it. Are you free Monday instead?"
+    elif time_passes == "before_reply":
+        reply = "Could you send the slides?"
+    else:
+        reply = "Could you send an agenda?"
+    box.value.append(
+        template.model_copy(
+            update={
+                "id": "prospect-reply",
+                "parentFolderId": inbox,
+                "sentDateTime": sent + timedelta(minutes=len(box.value)),
+                "meetingMessageType": None,
+                "subject": reply,
+                "body": template.body.model_copy(update={"content": reply}),
+            }
+        )
+    )
+
+    if time_passes == "before_acceptance":
+        sent += timedelta(days=3)
+    (before,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert before.next_action.action == "reply"
+
+    start = {
+        "undated": None,
+        "original": original,
+        "different": different,
+        "unrelated": unrelated,
+    }[accepts]
+    calendar_event("meetingAccepted", start)
+    (after,) = assess(data, as_of=sent.date(), rules=Rules())
+    pending_slot = {
+        "invite": "original",
+        "same_slot": "original",
+        "new_slot": "different",
+    }.get(history)
+    if (
+        pending_slot is not None
+        and not reschedules
+        and time_passes == "not_yet"
+        and accepts in {"undated", pending_slot}
+    ):
+        assert after.meeting_disposition == "upcoming"
+        assert after.extracted.meeting == (
+            different.dateTime if pending_slot == "different" else original.dateTime
+        )
+        assert [item.source_id for item in after.evidence[-3:]] == [
+            "event-0" if history == "invite" else "event-2",
+            "prospect-reply",
+            f"event-{len(box.value) - 1}",
+        ]
+    else:
+        assert after == before
 
 
 def test_dated_acceptance_can_replace_an_undated_booking_after_cancellation(
