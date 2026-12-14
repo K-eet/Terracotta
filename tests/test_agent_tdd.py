@@ -680,13 +680,23 @@ def test_reply_after_cancellation(
 
 
 @pytest.mark.parametrize(
-    ("history", "reschedules", "time_passes", "accepts"),
+    ("history", "reschedules", "time_passes", "accepts", "rep_replies"),
     list(
         product(
-            ("no_invite", "invite", "confirmed", "cancelled", "same_slot", "new_slot"),
+            (
+                "no_invite",
+                "invite",
+                "undated_invite",
+                "confirmed",
+                "cancelled",
+                "same_slot",
+                "new_slot",
+                "undated_replacement",
+            ),
             (False, True),
             ("before_reply", "before_acceptance", "not_yet"),
             ("undated", "original", "different", "unrelated"),
+            (False, True),
         )
     ),
 )
@@ -696,12 +706,14 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     reschedules: bool,
     time_passes: str,
     accepts: str,
+    rep_replies: bool,
 ) -> None:
     data = dataset.model_copy(deep=True)
     box = data.mailbox.mailboxes[0]
     data.mailbox.mailboxes = [box]
     template = box.value[0]
     inbox = next(f.id for f in box.mailFolders if f.wellKnownName == "inbox")
+    sent_items = next(f.id for f in box.mailFolders if f.wellKnownName == "sentitems")
     sent = datetime(2026, 12, 10, 10, tzinfo=UTC)
     original, different, unrelated = (
         GraphTime(dateTime=sent + timedelta(days=day), timeZone="UTC")
@@ -722,14 +734,17 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
         )
 
     if history != "no_invite":
-        calendar_event("meetingRequest", original)
+        calendar_event(
+            "meetingRequest", None if history == "undated_invite" else original
+        )
     if history == "confirmed":
         calendar_event("meetingAccepted", original)
-    if history in {"cancelled", "same_slot", "new_slot"}:
+    if history in {"cancelled", "same_slot", "new_slot", "undated_replacement"}:
         calendar_event("meetingCancelled", original)
-    if history in {"same_slot", "new_slot"}:
+    if history in {"same_slot", "new_slot", "undated_replacement"}:
         calendar_event(
-            "meetingRequest", original if history == "same_slot" else different
+            "meetingRequest",
+            {"same_slot": original, "new_slot": different}.get(history),
         )
 
     if time_passes == "before_reply":
@@ -752,11 +767,26 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
             }
         )
     )
+    if rep_replies:
+        box.value.append(
+            template.model_copy(
+                update={
+                    "id": "rep-reply",
+                    "parentFolderId": sent_items,
+                    "sentDateTime": sent + timedelta(minutes=len(box.value)),
+                    "meetingMessageType": None,
+                    "subject": "Re: Meeting",
+                    "body": template.body.model_copy(
+                        update={"content": "Thanks for your note."}
+                    ),
+                }
+            )
+        )
 
     if time_passes == "before_acceptance":
         sent += timedelta(days=3)
     (before,) = assess(data, as_of=sent.date(), rules=Rules())
-    assert before.next_action.action == "reply"
+    assert before.next_action.action == ("follow_up" if rep_replies else "reply")
 
     start = {
         "undated": None,
@@ -771,19 +801,31 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
         "same_slot": "original",
         "new_slot": "different",
     }.get(history)
+    accepted_start = None
     if (
         pending_slot is not None
         and not reschedules
         and time_passes == "not_yet"
         and accepts in {"undated", pending_slot}
     ):
+        accepted_start = different if pending_slot == "different" else original
+    elif (
+        history in {"undated_invite", "undated_replacement"}
+        and not reschedules
+        and start is not None
+        and start.dateTime.date() >= sent.date()
+        and not (history == "undated_replacement" and accepts == "original")
+    ):
+        accepted_start = start
+    if accepted_start is not None:
         assert after.meeting_disposition == "upcoming"
-        assert after.extracted.meeting == (
-            different.dateTime if pending_slot == "different" else original.dateTime
-        )
-        assert [item.source_id for item in after.evidence[-3:]] == [
-            "event-0" if history == "invite" else "event-2",
+        assert after.extracted.meeting == accepted_start.dateTime
+        assert [
+            item.source_id for item in after.evidence[-(4 if rep_replies else 3) :]
+        ] == [
+            "event-0" if history in {"invite", "undated_invite"} else "event-2",
             "prospect-reply",
+            *(["rep-reply"] if rep_replies else []),
             f"event-{len(box.value) - 1}",
         ]
     else:
