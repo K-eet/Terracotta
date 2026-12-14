@@ -133,7 +133,7 @@ def _decode_base64url(data: str, *, charset: str = "utf-8") -> str:
         raise _MalformedBodyError("Invalid base64url message body") from None
     try:
         return raw_bytes.decode(charset, errors="replace")
-    except LookupError:
+    except (LookupError, UnicodeError, ValueError, TypeError):
         return raw_bytes.decode("utf-8", errors="replace")
 
 

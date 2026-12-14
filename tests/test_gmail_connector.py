@@ -349,6 +349,36 @@ def test_gmail_connector_decodes_non_utf8_charset() -> None:
     assert result.mailbox.value[0].body.content == "Café meeting confirmed."
 
 
+def test_gmail_connector_falls_back_to_utf8_on_unusable_charset() -> None:
+    msg = {
+        "id": "g-hex-charset",
+        "threadId": "thr-hex",
+        "labelIds": ["INBOX"],
+        "internalDate": str(int(datetime(2026, 12, 10, 9, 0, tzinfo=UTC).timestamp() * 1000)),
+        "payload": {
+            "mimeType": "text/plain",
+            "headers": [
+                {"name": "From", "value": "luca@kindra.co"},
+                {"name": "To", "value": "eleanor@ashbrookgc.com"},
+                {"name": "Content-Type", "value": "text/plain; charset=hex"},
+            ],
+            "body": {"data": _b64("Fallback text")},
+        },
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/messages"):
+            return httpx.Response(200, json={"messages": [{"id": "g-hex-charset"}]})
+        return httpx.Response(200, json=msg)
+
+    http = ReadOnlyHttpClient(
+        StaticTokenProvider("tok-1"),
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    result = GmailMailboxConnector(ACCOUNT, http).fetch_mailbox()
+    assert result.mailbox.value[0].body.content == "Fallback text"
+
+
 def test_gmail_connector_uses_date_header_for_sent_time() -> None:
     delivered = datetime(2026, 12, 14, 1, 0, tzinfo=UTC)
     msg = {
