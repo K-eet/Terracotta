@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from typing import Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import ValidationError
 
@@ -58,6 +59,36 @@ def _normalize_recipients(raw: Any) -> list[dict[str, dict[str, str]]] | None:
             return None
         normalized.append(recipient)
     return normalized
+
+
+_UTC_TIMEZONES = frozenset({"utc", "etc/utc", "coordinated universal time"})
+
+
+def _normalize_graph_time(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    raw_dt = raw.get("dateTime")
+    raw_tz = raw.get("timeZone")
+    if not isinstance(raw_dt, str) or not raw_dt.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw_dt.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is not None:
+        utc_dt = parsed.astimezone(UTC)
+    elif isinstance(raw_tz, str) and raw_tz.strip():
+        tz_name = raw_tz.strip()
+        if tz_name.casefold() in _UTC_TIMEZONES:
+            utc_dt = parsed.replace(tzinfo=UTC)
+        else:
+            try:
+                utc_dt = parsed.replace(tzinfo=ZoneInfo(tz_name)).astimezone(UTC)
+            except ZoneInfoNotFoundError:
+                return None
+    else:
+        return None
+    return {"dateTime": utc_dt, "timeZone": "UTC"}
 
 
 def _normalize_body(raw: Any) -> dict[str, str] | None:
@@ -130,8 +161,8 @@ def _parse_graph_message(raw: Any) -> tuple[GraphMessage | None, SkippedMessage 
         "toRecipients": to_recipients,
         "ccRecipients": cc_recipients,
         "meetingMessageType": raw.get("meetingMessageType"),
-        "startDateTime": raw.get("startDateTime"),
-        "endDateTime": raw.get("endDateTime"),
+        "startDateTime": _normalize_graph_time(raw.get("startDateTime")),
+        "endDateTime": _normalize_graph_time(raw.get("endDateTime")),
     }
 
     try:

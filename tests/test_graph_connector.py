@@ -291,12 +291,12 @@ def test_graph_thread_identity_and_assessment_pipeline() -> None:
             "@odata.type": "#microsoft.graph.eventMessage",
             "meetingMessageType": "meetingRequest",
             "startDateTime": {
-                "dateTime": "2026-12-20T14:00:00Z",
-                "timeZone": "UTC",
+                "dateTime": "2026-12-20T09:00:00.0000000",
+                "timeZone": "America/New_York",
             },
             "endDateTime": {
-                "dateTime": "2026-12-20T14:30:00Z",
-                "timeZone": "UTC",
+                "dateTime": "2026-12-20T09:30:00.0000000",
+                "timeZone": "America/New_York",
             },
         },
     )
@@ -375,4 +375,7 @@ def test_graph_thread_identity_and_assessment_pipeline() -> None:
         a.owner_id: a for a in assess(dataset, as_of=date(2026, 12, 13), rules=Rules())
     }
     assert assessments["usr_eleanor"].status == "meeting_booked"
+    assert assessments["usr_eleanor"].extracted.meeting == datetime(
+        2026, 12, 20, 14, 0, tzinfo=UTC
+    )
     assert assessments["usr_marcus"].status == "awaiting_reply"
