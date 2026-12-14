@@ -542,15 +542,29 @@ def test_late_acceptance_does_not_replace_a_new_invite(
 
 
 @pytest.mark.parametrize(
-    ("reply", "reinvite", "reply_after_start", "disposition"),
+    ("reply", "reinvite", "reply_after_start", "calendar_event", "disposition"),
     [
-        ("Thanks, noted.", False, False, "cancelled"),
-        ("Can we try another day?", False, False, None),
-        ("Can we try another day?", True, False, None),
-        ("I can't make it. Are you free Monday instead?", True, False, None),
-        ("If I can't make it, I'll let you know.", True, False, "upcoming"),
-        ("Could you send an agenda?", True, False, "upcoming"),
-        ("Could you send the slides?", True, True, None),
+        ("Thanks, noted.", False, False, "dated_acceptance", "cancelled"),
+        ("Can we try another day?", False, False, "dated_acceptance", None),
+        ("Can we try another day?", True, False, "dated_acceptance", None),
+        (
+            "I can't make it. Are you free Monday instead?",
+            True,
+            False,
+            "dated_acceptance",
+            None,
+        ),
+        (
+            "If I can't make it, I'll let you know.",
+            True,
+            False,
+            "dated_acceptance",
+            "upcoming",
+        ),
+        ("Could you send an agenda?", True, False, "dated_acceptance", "upcoming"),
+        ("Could you send the slides?", True, True, "dated_acceptance", None),
+        ("Could you send an agenda?", True, False, "cancellation", "cancelled"),
+        ("Could you send an agenda?", True, False, "undated_acceptance", "upcoming"),
     ],
 )
 def test_reply_after_cancellation(
@@ -558,6 +572,7 @@ def test_reply_after_cancellation(
     reply: str,
     reinvite: bool,
     reply_after_start: bool,
+    calendar_event: str,
     disposition: str | None,
 ) -> None:
     data = dataset.model_copy(deep=True)
@@ -605,7 +620,7 @@ def test_reply_after_cancellation(
 
     as_of = response.sentDateTime.date()
     (thread,) = assess(data, as_of=as_of, rules=Rules())
-    if disposition == "cancelled":
+    if not reinvite and disposition == "cancelled":
         assert thread.meeting_disposition == "cancelled"
         assert thread.next_action.action == "review_cancellation"
         assert [item.source_id for item in thread.evidence] == [
@@ -617,20 +632,34 @@ def test_reply_after_cancellation(
         assert thread.status == "live"
         assert thread.next_action.action == "reply"
         assert thread.evidence[-1].source_id == response.id
-        late_acceptance = invite.model_copy(
+        followup = invite.model_copy(
             update={
-                "id": "late-acceptance",
-                "meetingMessageType": "meetingAccepted",
+                "id": "calendar-followup",
+                "meetingMessageType": (
+                    "meetingCancelled"
+                    if calendar_event == "cancellation"
+                    else "meetingAccepted"
+                ),
                 "sentDateTime": response.sentDateTime + timedelta(minutes=1),
+                "startDateTime": (
+                    None
+                    if calendar_event == "undated_acceptance"
+                    else invite.startDateTime
+                ),
             }
         )
-        box.value.append(late_acceptance)
+        box.value.append(followup)
         (after_acceptance,) = assess(data, as_of=as_of, rules=Rules())
-        if disposition == "upcoming":
-            assert after_acceptance.meeting_disposition == "upcoming"
-            assert after_acceptance.next_action.action == "update_crm_stage"
+        if disposition is not None:
+            assert after_acceptance.meeting_disposition == disposition
+            assert after_acceptance.extracted.meeting == sent + timedelta(days=1)
+            assert after_acceptance.next_action.action == (
+                "review_cancellation"
+                if disposition == "cancelled"
+                else "update_crm_stage"
+            )
             assert response.id in [item.source_id for item in after_acceptance.evidence]
-            assert after_acceptance.evidence[-1].source_id == late_acceptance.id
+            assert after_acceptance.evidence[-1].source_id == followup.id
         else:
             assert after_acceptance == thread
 

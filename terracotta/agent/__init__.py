@@ -15,6 +15,7 @@ from terracotta.agent.messages import (
 )
 from terracotta.contracts import (
     Evidence,
+    Extracted,
     MeetingDisposition,
     NextAction,
     Rules,
@@ -362,6 +363,11 @@ class _ThreadState:
                 cancelled_start is None
                 or _same_meeting_start(cancelled_start, self.reinvited_start)
             ):
+                if self.intent.kind == "live":
+                    current_start = self.reinvited_start
+                    self.intent = Intent(
+                        "booked", Extracted(meeting=current_start), confident=True
+                    )
                 self.reinvited_start = None
             if self.intent.kind != "booked" or (
                 cancelled_start is not None
@@ -388,10 +394,12 @@ class _ThreadState:
                 ):
                     return
                 accepts_reinvite = (
-                    accepted_start is not None
-                    and self.reinvited_start is not None
-                    and accepted_start.date() >= message.sentDateTime.date()
-                    and _same_meeting_start(accepted_start, self.reinvited_start)
+                    self.reinvited_start is not None
+                    and self.reinvited_start.date() >= message.sentDateTime.date()
+                    and (
+                        accepted_start is None
+                        or _same_meeting_start(accepted_start, self.reinvited_start)
+                    )
                 )
                 if (
                     accepted_start is not None
@@ -403,6 +411,9 @@ class _ThreadState:
                     and self._was_cancelled(accepted_start)
                 ):
                     return
+                if accepts_reinvite and accepted_start is None:
+                    intent.extracted.meeting = self.reinvited_start
+                    intent.confident = True
             if (
                 self.calendar_booking
                 and intent.meeting_date_conflict
