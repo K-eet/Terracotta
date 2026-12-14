@@ -105,6 +105,13 @@ three held-out bookings are for times before the evaluation date; the score
 only checks that a booking was recorded, not that it is still upcoming. These
 results do not measure live-inbox performance, action safety, or draft quality.
 
+## Engagement notes
+
+- [Client note for Claret Capital](docs/claret-client-note.md): what the prototype covers, a proposed ten-person rollout, and cost per thread.
+- [Decisions log](docs/decisions.md): implementation choices, alternatives, and trade-offs.
+- [How AI was used and how its output was verified](docs/ai-use.md): what the repo records and what the checks establish.
+- [Interview questions](docs/interview-questions.md): 15 short answers with pointers into the code.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
