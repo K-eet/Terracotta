@@ -4,7 +4,11 @@ import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { setTheme, TooltipProvider, useTheme } from "@devin/ds-kit";
-import DemoSummary, { DemoSummaryProvider } from "./demo-summary";
+import DemoSummary, {
+  DemoSummaryProvider,
+  mailboxSourceLabels,
+  useDemoSummary,
+} from "./demo-summary";
 
 const links = [
   { href: "/", label: "My actions", icon: "↗" },
@@ -32,6 +36,8 @@ function savePresentation(enabled: boolean) {
   window.dispatchEvent(new Event(presentationEvent));
 }
 function Workspace({ children }: { children: ReactNode }) {
+  const source = useDemoSummary().data?.source;
+  const isDemo = source === "synthetic" || source === "sample";
   const theme = useTheme();
   useEffect(() => {
     if (theme !== "light") setTheme("light");
@@ -84,10 +90,12 @@ function Workspace({ children }: { children: ReactNode }) {
         </nav>
         <div className="sidebar-bottom">
           <div className="workspace-owner">
-            <span className="workspace-avatar">A</span>
+            <span className="workspace-avatar">{isDemo ? "A" : "T"}</span>
             <div>
-              <strong>Ashbrook Growth Capital</strong>
-              <small>Origination team</small>
+              <strong>
+                {isDemo ? "Ashbrook Growth Capital" : "Terracotta"}
+              </strong>
+              <small>{isDemo ? "Origination team" : "Mailbox workspace"}</small>
             </div>
           </div>
         </div>
@@ -105,7 +113,8 @@ function Workspace({ children }: { children: ReactNode }) {
           <div className="topbar-actions">
             <span className="demo-indicator">
               <span />
-              Synthetic data · No email sending
+              {source && mailboxSourceLabels[source] + " · "}
+              No email sending
             </span>
             <button
               type="button"

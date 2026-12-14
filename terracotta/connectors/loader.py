@@ -114,8 +114,11 @@ def _build_token_provider(
     if access_token:
         return StaticTokenProvider(access_token)
 
+    refresh_fields = [f"{prefix}_CLIENT_ID", f"{prefix}_REFRESH_TOKEN"]
+    if require_client_secret:
+        refresh_fields.append(f"{prefix}_CLIENT_SECRET")
     raise ConfigurationError(
-        f"Set {prefix}_ACCESS_TOKEN or ({prefix}_CLIENT_ID and {prefix}_REFRESH_TOKEN)"
+        f"Set {prefix}_ACCESS_TOKEN or ({' and '.join(refresh_fields)})"
     )
 
 

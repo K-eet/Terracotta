@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 from os import environ
 from pathlib import Path
 from re import split
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException
 
@@ -52,11 +52,24 @@ RepositoryDep = Annotated[Repository, Depends(get_repository)]
 AssessmentSource = Callable[[Rules], list[ThreadAssessment]]
 
 
+def _mailbox_source() -> Literal["synthetic", "graph", "gmail"]:
+    source = (environ.get("TERRACOTTA_MAILBOX_SOURCE") or "synthetic").strip().lower()
+    if source in {"", "synthetic"}:
+        return "synthetic"
+    if source == "graph":
+        return "graph"
+    if source == "gmail":
+        return "gmail"
+    raise HTTPException(
+        status_code=503,
+        detail="TERRACOTTA_MAILBOX_SOURCE must be 'synthetic', 'graph', or 'gmail'",
+    )
+
+
 @lru_cache(maxsize=1)
 def get_dataset() -> Dataset:
-    source = (environ.get("TERRACOTTA_MAILBOX_SOURCE") or "synthetic").strip().lower()
     try:
-        if source in {"", "synthetic"}:
+        if _mailbox_source() == "synthetic":
             return load_dataset()
         return load_dataset_from_env()
     except (DatasetLoadError, ConnectorError) as error:
@@ -271,6 +284,7 @@ def health(as_of: AsOf) -> dict[str, str]:
 def demo_summary(as_of: AsOf) -> DemoSummary:
     data = get_dataset()
     return DemoSummary(
+        source=_mailbox_source(),
         as_of=as_of,
         thread_count=len(data.thread_ids_at(as_of)),
         owner_count=len(data.team.users),

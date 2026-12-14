@@ -8,6 +8,7 @@ export type Conflict = {
 };
 
 export type DemoSummary = {
+  "source": "synthetic" | "graph" | "gmail" | "sample";
   "as_of": string;
   "thread_count": number;
   "owner_count": number;

@@ -4,6 +4,21 @@ Terracotta reads the bundled synthetic hackathon dataset by default (`TERRACOTTA
 
 To run the agent against a real inbox instead, set `TERRACOTTA_MAILBOX_SOURCE` to `graph` (Microsoft Outlook / Exchange Online) or `gmail`. Both connectors implement the read-only `MailboxConnector` protocol (`terracotta/connectors/base.py`) and map provider responses into the existing `Mailbox` / `GraphMessage` model (`terracotta/dataset.py`).
 
+## Start or recover without credentials
+
+Install dependencies from the repository root with `make install`. An explicit
+live source fails closed when credentials are missing or invalid; it does not
+substitute synthetic data. To return to the bundled fixture, stop the current
+launcher and run:
+
+```sh
+TERRACOTTA_MAILBOX_SOURCE=synthetic make dev
+```
+
+The workspace banner and `GET /api/demo` identify the source. A default
+synthetic run uses no mailbox credentials. The standalone browser sample is
+illustrative and is labeled separately.
+
 ## Read-only guarantees
 
 - `ReadOnlyHttpClient` (`terracotta/connectors/http.py`) only exposes `get_json()` (HTTP `GET`). It cannot send mail, create drafts, or modify labels/folders.
