@@ -1,5 +1,6 @@
 import csv
 import json
+import shutil
 import subprocess
 import sys
 from datetime import date
@@ -13,6 +14,28 @@ from terracotta.agent import assess
 from terracotta.contracts import NextAction, Rules, ThreadAssessment
 from terracotta.dataset import DATA_DIR, Dataset
 from tests.conftest import Label
+
+
+def test_documented_export_and_score_commands_run_from_repo_root() -> None:
+    shell = shutil.which("bash")
+    if shell is None or shutil.which("uv") is None:
+        pytest.skip("Scoring example requires Bash and uv")
+
+    guide = (DATA_DIR / "README.md").read_text(encoding="utf-8")
+    scoring = guide.split("## Scoring\n", 1)[1]
+    commands = scoring.split("```bash\n", 1)[1].split("\n```", 1)[0]
+    run = subprocess.run(
+        [shell, "-e"],
+        input=commands,
+        cwd=DATA_DIR.parent,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+    assert run.returncode == 0, run.stderr
+    assert "STATUS ACCURACY: 40/40 = 100.0%" in run.stdout
+    assert "STATUS ACCURACY: 60/60 = 100.0%" in run.stdout
 
 
 def test_both_exports_cover_every_thread_and_score(
