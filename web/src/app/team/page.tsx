@@ -40,22 +40,26 @@ export default function TeamPage() {
       </PageTitle>
       <div className="pipeline-summary">
         <div>
-          <strong>{threads.data?.length ?? "—"}</strong>
+          <strong>{threads.data ? filtered.length : "—"}</strong>
           <span>conversations in view</span>
         </div>
         <div>
           <strong>
-            {threads.data?.filter(
-              (t) =>
-                t.status === "live" || t.meeting_disposition === "upcoming",
-            ).length ?? "—"}
+            {threads.data
+              ? filtered.filter(
+                  (t) =>
+                    t.status === "live" || t.meeting_disposition === "upcoming",
+                ).length
+              : "—"}
           </strong>
           <span>active opportunities</span>
         </div>
         <div>
           <strong>
-            {threads.data?.filter((t) => t.next_action.action === "re_engage")
-              .length ?? "—"}
+            {threads.data
+              ? filtered.filter((t) => t.next_action.action === "re_engage")
+                  .length
+              : "—"}
           </strong>
           <span>re-engagement signals</span>
         </div>
