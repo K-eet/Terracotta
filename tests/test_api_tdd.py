@@ -270,10 +270,25 @@ def test_api_uses_alternate_date_and_holiday_calendar(
             assert_status(
                 client.post(draft_path, params={"owner_id": box.user_id}), 200
             )
+            approval = {"owner_id": box.user_id, "state": "approved"}
+            monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-01")
+            blocked = client.patch(draft_path, json=approval)
+            assert_status(blocked, 409)
+            assert (
+                blocked.json()["detail"]
+                == "Draft was created after the current as-of date"
+            )
+            assert (
+                client.get(draft_path, params={"owner_id": box.user_id}).json()["state"]
+                == "pending"
+            )
+            assert (
+                SQLiteRepository(tmp_path / "clock.sqlite3").list_simulated_sends()
+                == ()
+            )
+            monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-11")
             assert_status(
-                client.patch(
-                    draft_path, json={"owner_id": box.user_id, "state": "approved"}
-                ),
+                client.patch(draft_path, json=approval),
                 200,
             )
             (send,) = SQLiteRepository(

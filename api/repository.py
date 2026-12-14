@@ -1,5 +1,6 @@
+import json
 from contextlib import closing
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from sqlite3 import Connection, connect
 from typing import Protocol
@@ -8,6 +9,10 @@ from terracotta.contracts import Draft, DraftKind, DraftReview, Rules, Simulated
 
 
 class DraftAlreadySent(Exception):
+    pass
+
+
+class DraftFromFuture(Exception):
     pass
 
 
@@ -22,7 +27,7 @@ class Repository(Protocol):
 
     def get_draft(self, thread_id: str, owner_id: str) -> Draft | None: ...
 
-    def save_draft(self, draft: Draft) -> None: ...
+    def save_draft(self, draft: Draft, *, as_of: date | None = None) -> None: ...
 
     def save_review(
         self,
@@ -38,9 +43,16 @@ class Repository(Protocol):
 
 
 class SQLiteRepository:
-    def __init__(self, path: Path, *, default_rules: Rules | None = None) -> None:
+    def __init__(
+        self,
+        path: Path,
+        *,
+        default_rules: Rules | None = None,
+        legacy_draft_as_of: date | None = None,
+    ) -> None:
         self.path = path
         self.default_rules = default_rules
+        self.legacy_draft_as_of = legacy_draft_as_of
 
     def get_rules(self) -> Rules:
         with closing(self._connect()) as db:
@@ -57,11 +69,12 @@ class SQLiteRepository:
 
     def get_draft(self, thread_id: str, owner_id: str) -> Draft | None:
         with closing(self._connect()) as db:
-            return self._read_draft(db, thread_id, owner_id)
+            record = self._read_draft(db, thread_id, owner_id)
+            return record[0] if record else None
 
-    def save_draft(self, draft: Draft) -> None:
+    def save_draft(self, draft: Draft, *, as_of: date | None = None) -> None:
         with closing(self._connect()) as db, db:
-            self._write_draft(db, draft)
+            self._write_draft(db, draft, as_of)
             db.execute(
                 "UPDATE simulated_sends SET is_current = 0 "
                 "WHERE thread_id = ? AND owner_id = ? AND is_current = 1",
@@ -79,9 +92,10 @@ class SQLiteRepository:
     ) -> Draft | None:
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            stored = self._read_draft(db, thread_id, review.owner_id)
-            if stored is None:
+            record = self._read_draft(db, thread_id, review.owner_id)
+            if record is None:
                 return None
+            stored, created_as_of = record
             body = stored.body if review.body is None else review.body
             if stored.state == "approved":
                 if review.state != "approved" or body != stored.body:
@@ -113,8 +127,15 @@ class SQLiteRepository:
             if stored.state == "approved":
                 draft = stored
             else:
+                earliest = created_as_of or self.legacy_draft_as_of
+                if (
+                    review.state == "approved"
+                    and earliest
+                    and sent_at.date() < earliest
+                ):
+                    raise DraftFromFuture()
                 draft = stored.model_copy(update={"body": body, "state": review.state})
-                self._write_draft(db, draft)
+                self._write_draft(db, draft, created_as_of)
             if draft.state == "approved" and draft.kind != "note":
                 send = SimulatedSend(
                     thread_id=thread_id,
@@ -146,18 +167,29 @@ class SQLiteRepository:
             return tuple(SimulatedSend.model_validate_json(row[0]) for row in rows)
 
     @staticmethod
-    def _read_draft(db: Connection, thread_id: str, owner_id: str) -> Draft | None:
+    def _read_draft(
+        db: Connection, thread_id: str, owner_id: str
+    ) -> tuple[Draft, date | None] | None:
         row = db.execute(
             "SELECT payload FROM drafts WHERE thread_id = ? AND owner_id = ?",
             (thread_id, owner_id),
         ).fetchone()
-        return Draft.model_validate_json(row[0]) if row is not None else None
+        if row is None:
+            return None
+        payload = json.loads(row[0])
+        created_as_of = payload.pop("created_as_of", None)
+        return Draft.model_validate(payload), date.fromisoformat(
+            created_as_of
+        ) if created_as_of else None
 
     @staticmethod
-    def _write_draft(db: Connection, draft: Draft) -> None:
+    def _write_draft(db: Connection, draft: Draft, created_as_of: date | None) -> None:
+        payload = draft.model_dump(mode="json")
+        if created_as_of is not None:
+            payload["created_as_of"] = created_as_of.isoformat()
         db.execute(
             "INSERT OR REPLACE INTO drafts VALUES (?, ?, ?)",
-            (draft.thread_id, draft.owner_id, draft.model_dump_json()),
+            (draft.thread_id, draft.owner_id, json.dumps(payload)),
         )
 
     def _connect(self) -> Connection:
@@ -189,7 +221,7 @@ class SupabaseRepository:
     def get_draft(self, thread_id: str, owner_id: str) -> Draft | None:
         raise NotImplementedError("Supabase adapter is not configured")
 
-    def save_draft(self, draft: Draft) -> None:
+    def save_draft(self, draft: Draft, *, as_of: date | None = None) -> None:
         raise NotImplementedError("Supabase adapter is not configured")
 
     def save_review(

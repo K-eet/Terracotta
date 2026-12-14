@@ -12,6 +12,7 @@ from fastapi import Depends, FastAPI, HTTPException
 
 from api.repository import (
     DraftAlreadySent,
+    DraftFromFuture,
     InvalidDraftApproval,
     Repository,
     SQLiteRepository,
@@ -38,9 +39,11 @@ DEFAULT_DB = Path(__file__).resolve().parents[1] / ".data" / "terracotta.sqlite3
 
 
 def get_repository() -> Repository:
+    lender = get_dataset().team.lender
     return SQLiteRepository(
         Path(environ.get("TERRACOTTA_DB_PATH") or DEFAULT_DB),
-        default_rules=Rules(bank_holidays=get_dataset().team.lender.bank_holidays),
+        default_rules=Rules(bank_holidays=lender.bank_holidays),
+        legacy_draft_as_of=lender.today,
     )
 
 
@@ -415,7 +418,9 @@ def create_draft(
         }
     )
     pending = draft_source(thread, context, owner)
-    repository.save_draft(pending.model_copy(update={"thread_id": stored_id}))
+    repository.save_draft(
+        pending.model_copy(update={"thread_id": stored_id}), as_of=as_of
+    )
     return pending
 
 
@@ -449,6 +454,10 @@ def review_draft(
         )
     except DraftAlreadySent:
         raise HTTPException(status_code=409, detail="Draft already sent") from None
+    except DraftFromFuture:
+        raise HTTPException(
+            status_code=409, detail="Draft was created after the current as-of date"
+        ) from None
     except InvalidDraftApproval as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     if reviewed is None:
