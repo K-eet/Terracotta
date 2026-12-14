@@ -1,5 +1,6 @@
 from datetime import UTC, datetime
 from typing import Any, Literal
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import ValidationError
@@ -16,6 +17,7 @@ from terracotta.dataset import GraphMessage, Mailbox, MailFolder
 
 GRAPH_BASE_URL = "https://graph.microsoft.com/v1.0"
 GRAPH_READONLY_SCOPES: tuple[str, ...] = ("Mail.Read", "offline_access")
+_GRAPH_TIMEZONE_HEADERS: dict[str, str] = {"Prefer": 'outlook.timezone="UTC"'}
 _DEFAULT_ODATA_TYPE = "#microsoft.graph.message"
 
 
@@ -172,6 +174,22 @@ def _parse_graph_message(raw: Any) -> tuple[GraphMessage | None, SkippedMessage 
         return None, SkippedMessage(msg_id_str, f"Invalid Graph message: {first}")
 
 
+def _validate_next_link(base_url: str, next_link: str) -> str:
+    cleaned = next_link.strip()
+    base = urlparse(base_url)
+    target = urlparse(cleaned)
+    if (
+        not target.scheme
+        or not target.netloc
+        or target.scheme.lower() != base.scheme.lower()
+        or target.netloc.lower() != base.netloc.lower()
+    ):
+        raise ConnectorError(
+            "Graph @odata.nextLink does not match configured base URL origin"
+        )
+    return cleaned
+
+
 class GraphMailboxConnector:
     """Read-only Microsoft Graph (Outlook) mailbox connector."""
 
@@ -278,7 +296,9 @@ class GraphMailboxConnector:
                 raise ConnectorError(
                     f"Graph pagination exceeded {self._max_pages} pages"
                 )
-            payload = self._http.get_json(url, params=params)
+            payload = self._http.get_json(
+                url, params=params, headers=_GRAPH_TIMEZONE_HEADERS
+            )
             params = None
 
             raw_items = payload.get("value")
@@ -304,10 +324,11 @@ class GraphMailboxConnector:
                 url = None
             elif not isinstance(next_link, str) or not next_link.strip():
                 raise ConnectorError("Graph response contained invalid @odata.nextLink")
-            elif next_link in seen_links:
-                raise ConnectorError("Graph pagination loop detected")
             else:
-                seen_links.add(next_link)
-                url = next_link
+                validated = _validate_next_link(self._base_url, next_link)
+                if validated in seen_links:
+                    raise ConnectorError("Graph pagination loop detected")
+                seen_links.add(validated)
+                url = validated
 
         return messages, skipped

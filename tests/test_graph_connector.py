@@ -410,3 +410,55 @@ def test_graph_connector_ignores_invalid_timezone_key_without_aborting() -> None
     result = GraphMailboxConnector(ACCOUNT, http).fetch_mailbox()
     assert len(result.mailbox.value) == 1
     assert result.mailbox.value[0].startDateTime is None
+
+
+def test_graph_connector_requests_utc_timezone_header() -> None:
+    prefer_headers: list[str | None] = []
+    page2_url = f"{GRAPH_BASE_URL}/me/mailFolders/inbox/messages?$skiptoken=p2"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if folder := _folder_response(request.url.path):
+            return folder
+        if request.url.path.endswith("/mailFolders/sentitems/messages"):
+            prefer_headers.append(request.headers.get("prefer"))
+            return httpx.Response(200, json={"value": []})
+        prefer_headers.append(request.headers.get("prefer"))
+        if str(request.url) == page2_url:
+            return httpx.Response(200, json={"value": []})
+        return httpx.Response(200, json={"value": [], "@odata.nextLink": page2_url})
+
+    http = ReadOnlyHttpClient(
+        StaticTokenProvider("tok-1"),
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    GraphMailboxConnector(ACCOUNT, http).fetch_mailbox()
+    assert prefer_headers == [
+        'outlook.timezone="UTC"',
+        'outlook.timezone="UTC"',
+        'outlook.timezone="UTC"',
+    ]
+
+
+@pytest.mark.parametrize(
+    "bad_next_link",
+    [
+        "https://evil.example/v1.0/me/mailFolders/inbox/messages?$skiptoken=2",
+        "http://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages?$skiptoken=2",
+    ],
+)
+def test_graph_connector_rejects_cross_origin_next_link(bad_next_link: str) -> None:
+    requested_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requested_urls.append(str(request.url))
+        if folder := _folder_response(request.url.path):
+            return folder
+        return httpx.Response(200, json={"value": [], "@odata.nextLink": bad_next_link})
+
+    http = ReadOnlyHttpClient(
+        StaticTokenProvider("secret-bearer"),
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    with pytest.raises(ConnectorError, match="origin"):
+        GraphMailboxConnector(ACCOUNT, http).fetch_mailbox()
+    assert bad_next_link not in requested_urls
