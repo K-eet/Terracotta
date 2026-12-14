@@ -1,6 +1,7 @@
 import json
 import socket
 import sys
+import tomllib
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -14,6 +15,16 @@ from fastapi.testclient import TestClient
 from api import main
 from scripts import dev
 from terracotta.dataset import DATA_DIR, Dataset, load_dataset
+
+
+def test_local_quickstart_lists_configured_interpreter_ranges() -> None:
+    root = DATA_DIR.parent
+    guide = (root / "ARCHITECTURE.md").read_text(encoding="utf-8")
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    web = json.loads((root / "web/package.json").read_text(encoding="utf-8"))
+
+    assert f"`{project['project']['requires-python']}`" in guide
+    assert f"`{web['engines']['node']}`" in guide
 
 
 @pytest.fixture
