@@ -379,3 +379,34 @@ def test_graph_thread_identity_and_assessment_pipeline() -> None:
         2026, 12, 20, 14, 0, tzinfo=UTC
     )
     assert assessments["usr_marcus"].status == "awaiting_reply"
+
+
+def test_graph_connector_ignores_invalid_timezone_key_without_aborting() -> None:
+    bad_tz_event = _graph_message(
+        "m-bad-tz",
+        "conv-tz",
+        folder_id="folder-inbox",
+        extra={
+            "@odata.type": "#microsoft.graph.eventMessage",
+            "meetingMessageType": "meetingRequest",
+            "startDateTime": {
+                "dateTime": "2026-12-20T09:00:00",
+                "timeZone": "../invalid",
+            },
+        },
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if folder := _folder_response(request.url.path):
+            return folder
+        if request.url.path.endswith("/mailFolders/sentitems/messages"):
+            return httpx.Response(200, json={"value": []})
+        return httpx.Response(200, json={"value": [bad_tz_event]})
+
+    http = ReadOnlyHttpClient(
+        StaticTokenProvider("tok-1"),
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    result = GraphMailboxConnector(ACCOUNT, http).fetch_mailbox()
+    assert len(result.mailbox.value) == 1
+    assert result.mailbox.value[0].startDateTime is None

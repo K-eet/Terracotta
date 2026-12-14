@@ -84,7 +84,7 @@ def _normalize_graph_time(raw: Any) -> dict[str, Any] | None:
         else:
             try:
                 utc_dt = parsed.replace(tzinfo=ZoneInfo(tz_name)).astimezone(UTC)
-            except ZoneInfoNotFoundError:
+            except (ZoneInfoNotFoundError, ValueError):
                 return None
     else:
         return None
