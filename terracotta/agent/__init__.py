@@ -80,8 +80,9 @@ def assess(
                 item.message.id,
             )
         )
-        contact, company, review_reason = crm.match(messages, owner_id, lender_domain)
-        domain = _domain(contact) if contact else None
+        contact, company, domain, review_reason = crm.match(
+            messages, owner_id, lender_domain
+        )
         state = _ThreadState()
         sends = sorted(sends_by_thread[key], key=lambda item: item.sent_at)
         mail_events: Sequence[_Message | _SimulatedMessage] = messages
@@ -194,7 +195,7 @@ class _CRMIndex:
 
     def match(
         self, messages: list[_Message], owner_id: str, lender_domain: str
-    ) -> tuple[str | None, Company | None, str | None]:
+    ) -> tuple[str | None, Company | None, str | None, str | None]:
         participants = set()
         for item in messages:
             if item.message.meetingMessageType:
@@ -208,7 +209,7 @@ class _CRMIndex:
                 if local and domain and domain != lender_domain:
                     participants.add(email)
         if not participants:
-            return None, None, None
+            return None, None, None, None
 
         exact = participants & self.by_contact.keys()
         by_domain = {
@@ -216,9 +217,16 @@ class _CRMIndex:
         }
         candidates = exact or by_domain or participants
         if len(candidates) != 1:
+            domains = {
+                company.domain.strip().lower()
+                for email in candidates
+                for company in self.by_contact.get(email)
+                or self.by_domain.get(_domain(email), ())
+            }
             return (
                 None,
                 None,
+                next(iter(domains)) if len(domains) == 1 else None,
                 "Multiple external contacts fit the thread; confirm the contact.",
             )
 
@@ -233,9 +241,10 @@ class _CRMIndex:
             return (
                 email,
                 None,
+                _domain(email),
                 "Multiple CRM companies fit the contact; confirm the company.",
             )
-        return email, next(iter(distinct.values()), None), None
+        return email, next(iter(distinct.values()), None), _domain(email), None
 
 
 @dataclass

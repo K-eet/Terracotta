@@ -103,9 +103,20 @@ def test_contact_matching_uses_crm_evidence_and_reviews_ties(
     assert ambiguous_contact.status == matched.status
     assert ambiguous_contact.contact_email is None
     assert ambiguous_contact.company_id is None
+    assert ambiguous_contact.company_domain is None
     assert ambiguous_contact.confidence == "low"
     assert ambiguous_contact.next_action.action == "review_match"
     assert "confirm the contact" in ambiguous_contact.next_action.reason
+
+    outsider.emailAddress.address = next(
+        contact.email
+        for contact in company.contacts
+        if contact.email != label.contact_email
+    )
+    (same_company,) = assess(data, as_of=data.team.lender.today, rules=Rules())
+    assert same_company.contact_email is None
+    assert same_company.company_domain == company.domain
+    assert same_company.next_action.action == "review_match"
 
 
 @pytest.mark.parametrize(
