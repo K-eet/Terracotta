@@ -131,6 +131,7 @@ export default function Shell({ children }: { children: ReactNode }) {
               onClick={() => {
                 localStorage.removeItem("terracotta-demo-drafts");
                 localStorage.removeItem("terracotta-demo-rules");
+                localStorage.removeItem("terracotta-demo-sends");
                 window.location.reload();
               }}
             >
