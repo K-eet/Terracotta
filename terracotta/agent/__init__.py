@@ -331,6 +331,7 @@ class _ThreadState:
     def consume(self, item: _Message, text: str) -> None:
         message = item.message
         intent = read_intent(message, text, outbound=item.outbound)
+        current_start = self.intent.extracted.meeting
         if intent is None:
             if not item.outbound or message.meetingMessageType:
                 return
@@ -345,7 +346,6 @@ class _ThreadState:
             self.unanswered += 1
         elif intent.kind == "cancelled":
             cancelled_start = intent.extracted.meeting
-            current_start = self.intent.extracted.meeting
             if self.intent.kind != "booked" or (
                 cancelled_start is not None
                 and current_start is not None
@@ -354,6 +354,17 @@ class _ThreadState:
                 return
             self.booking_cancelled = True
         else:
+            if (
+                self.booking_cancelled
+                and message.meetingMessageType == "meetingAccepted"
+            ):
+                accepted_start = intent.extracted.meeting
+                if (
+                    accepted_start is None
+                    or current_start is None
+                    or _same_meeting_start(accepted_start, current_start)
+                ):
+                    return
             if (
                 self.calendar_booking
                 and intent.meeting_date_conflict

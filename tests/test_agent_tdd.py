@@ -388,6 +388,64 @@ def test_structured_cancellation_matches_text_confirmation_by_clock_time(
         assert after.next_action.action == "update_crm_stage"
 
 
+@pytest.mark.parametrize("acceptance_has_start", [True, False])
+def test_late_acceptance_does_not_reinstate_a_cancelled_meeting(
+    dataset: Dataset, acceptance_has_start: bool
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box, invite = next(
+        (box, message)
+        for box in data.mailbox.mailboxes
+        for message in box.value
+        if message.meetingMessageType == "meetingRequest"
+        and message.startDateTime is not None
+        and message.startDateTime.dateTime.date() > message.sentDateTime.date()
+    )
+    start = invite.startDateTime
+    assert start is not None
+    data.mailbox.mailboxes = [box]
+    cancellation = invite.model_copy(
+        update={
+            "id": "cancellation",
+            "meetingMessageType": "meetingCancelled",
+            "sentDateTime": invite.sentDateTime + timedelta(minutes=1),
+        }
+    )
+    acceptance = invite.model_copy(
+        update={
+            "id": "late-acceptance",
+            "meetingMessageType": "meetingAccepted",
+            "sentDateTime": invite.sentDateTime + timedelta(minutes=2),
+            "startDateTime": start if acceptance_has_start else None,
+        }
+    )
+    box.value = [invite, cancellation, acceptance]
+    as_of = start.dateTime.date()
+    (cancelled,) = assess(data, as_of=as_of, rules=Rules())
+
+    assert cancelled.status == "meeting_booked"
+    assert cancelled.meeting_disposition == "cancelled"
+    assert cancelled.next_action.action == "review_cancellation"
+    assert [item.source_id for item in cancelled.evidence] == [
+        invite.id,
+        cancellation.id,
+    ]
+
+    replacement = invite.model_copy(
+        update={
+            "id": "replacement-invite",
+            "sentDateTime": invite.sentDateTime + timedelta(minutes=3),
+            "startDateTime": start.model_copy(
+                update={"dateTime": start.dateTime + timedelta(days=1)}
+            ),
+        }
+    )
+    box.value.append(replacement)
+    (booked,) = assess(data, as_of=as_of, rules=Rules())
+    assert booked.meeting_disposition == "upcoming"
+    assert booked.next_action.action == "update_crm_stage"
+
+
 @pytest.mark.parametrize(
     "ineligible", ["old", "lender_facility", "headcount_change", "other"]
 )
