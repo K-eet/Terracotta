@@ -3,9 +3,11 @@ import socket
 import sys
 import tomllib
 from collections.abc import Iterator
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from shutil import copyfile
+from sqlite3 import connect
 from threading import Thread
 from unittest.mock import Mock
 
@@ -74,6 +76,44 @@ def test_readiness_requires_signals_even_for_demo_summary(exports: Path) -> None
             assert response.json() == {
                 "detail": "Cannot read required export signals.json"
             }
+
+
+def test_readiness_rejects_a_directory_as_the_database(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(tmp_path))
+    with TestClient(main.app) as client:
+        response = client.get("/api/health")
+        assert response.status_code == 503
+        assert response.json() == {
+            "detail": "TERRACOTTA_DB_PATH must be a writable SQLite file"
+        }
+        assert client.get("/api/demo").status_code == 200
+
+        db_path = tmp_path / "terracotta.sqlite3"
+        monkeypatch.setenv("TERRACOTTA_DB_PATH", str(db_path))
+        assert client.get("/api/health").json() == {"status": "ok"}
+        assert db_path.is_file()
+
+
+def test_readiness_rejects_read_only_sqlite(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db_path = tmp_path / "terracotta.sqlite3"
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(db_path))
+    with TestClient(main.app) as client:
+        assert client.get("/api/health").json() == {"status": "ok"}
+        with closing(connect(db_path)) as db:
+            assert db.execute("SELECT COUNT(*) FROM rules").fetchone() == (0,)
+        monkeypatch.setattr(
+            "api.repository.connect",
+            lambda path: connect(f"{path.as_uri()}?mode=ro", uri=True),
+        )
+        response = client.get("/api/health")
+        assert response.status_code == 503
+        assert response.json() == {
+            "detail": "TERRACOTTA_DB_PATH must be a writable SQLite file"
+        }
 
 
 def test_dev_refuses_an_occupied_port(monkeypatch: pytest.MonkeyPatch) -> None:

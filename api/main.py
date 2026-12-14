@@ -6,6 +6,7 @@ from html.parser import HTMLParser
 from os import environ
 from pathlib import Path
 from re import split
+from sqlite3 import Error as SQLiteError
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -276,8 +277,13 @@ def _stored_thread_id(thread: ThreadAssessment) -> str:
 
 
 @app.get("/api/health")
-def health(as_of: AsOf) -> dict[str, str]:
-    get_dataset()
+def health(as_of: AsOf, repository: RepositoryDep) -> dict[str, str]:
+    try:
+        repository.check_ready()
+    except (SQLiteError, OSError):
+        raise HTTPException(
+            status_code=503, detail="TERRACOTTA_DB_PATH must be a writable SQLite file"
+        ) from None
     return {"status": "ok"}
 
 
