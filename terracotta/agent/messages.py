@@ -249,21 +249,20 @@ _SLOT_QUESTION = re.compile(
     r"(?:does|would) (?:that|this|the slot) work)\b",
     re.IGNORECASE,
 )
-_MEETING_PROPOSAL = re.compile(r"^are you (?:free|available) (?:on )?", re.IGNORECASE)
 
 
-def _proposed_meeting_time(text: str, sent: date) -> datetime | None:
-    prefix = _MEETING_PROPOSAL.match(text)
-    if prefix is None or not text.endswith("?"):
-        return None
-    slot = text[prefix.end() : -1]
-    if not _BARE_MEETING_SLOT.fullmatch(slot):
-        return None
-    meeting = _meeting_time(slot, sent)
-    return meeting[0] if meeting is not None and meeting[1] else None
+def _has_separate_question(text: str, sent: date) -> bool:
+    return any(
+        clause.endswith("?")
+        and not _SLOT_QUESTION.match(clause)
+        and _meeting_time(clause, sent) is None
+        for clause in re.split(r"(?<=[.!?;])\s+", text)
+    )
 
 
-def _confirmed_meeting_time(text: str, sent: date) -> tuple[datetime, bool] | None:
+def _confirmed_meeting_time(
+    text: str, sent: date
+) -> tuple[datetime, bool, bool] | None:
     previous_was_bare_confirmation = False
     for sentence in re.split(r"(?<=[.!?])\s+", text):
         clauses = [clause.strip() for clause in sentence.split(";")]
@@ -279,8 +278,9 @@ def _confirmed_meeting_time(text: str, sent: date) -> tuple[datetime, bool] | No
                     and _BARE_MEETING_SLOT.fullmatch(clause)
                 )
             ):
-                if meeting := _meeting_time(clause, sent):
-                    return meeting
+                if slot := _meeting_time(clause, sent):
+                    meeting, weekday_matches = slot
+                    return meeting, weekday_matches, bool(_RESCHEDULE.search(clause))
             previous_was_bare_confirmation = clause.casefold() in _BARE_CONFIRMATION
     return None
 
@@ -302,25 +302,26 @@ class Intent:
     meeting_date_conflict: bool = False
     reschedules_meeting: bool = False
     has_separate_question: bool = False
-    proposed_meeting: datetime | None = None
 
 
 def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
     slot = _confirmed_meeting_time(text, sent)
     if slot is None:
         return None
-    meeting, weekday_matches = slot
+    meeting, weekday_matches, reschedules = slot
     if not weekday_matches:
         return Intent(
             "live",
             meeting_date_conflict=True,
-            reschedules_meeting=bool(_RESCHEDULE.search(text)),
-            has_separate_question=any(
-                clause.endswith("?") and not _SLOT_QUESTION.match(clause)
-                for clause in re.split(r"(?<=[.!?;])\s+", text)
-            ),
+            reschedules_meeting=reschedules,
+            has_separate_question=_has_separate_question(text, sent),
         )
-    return Intent("booked", Extracted(meeting=meeting), confident=True)
+    return Intent(
+        "booked",
+        Extracted(meeting=meeting),
+        confident=True,
+        reschedules_meeting=reschedules,
+    )
 
 
 def is_delivery_failure(message: GraphMessage, text: str) -> bool:
@@ -372,11 +373,13 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
             Extracted(revisit_date=_revisit_date(text, sent)),
             confident=True,
         )
-    return _confirmed_meeting_intent(text, sent) or Intent(
+    if confirmation := _confirmed_meeting_intent(text, sent):
+        return confirmation
+    return Intent(
         "live",
         confident=bool(_LIVE.search(text)),
         reschedules_meeting=bool(
             _RESCHEDULE.search(text) or _RESCHEDULE_REQUEST.search(text)
         ),
-        proposed_meeting=_proposed_meeting_time(text, sent),
+        has_separate_question=_has_separate_question(text, sent),
     )

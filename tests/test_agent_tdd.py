@@ -729,6 +729,8 @@ def test_reply_after_cancellation(
             (False, True),
             (
                 "rep_answers_proposal",
+                "rep_answers_preamble",
+                "rep_answers_two_slots",
                 "rep_other_slot",
                 "rep_mismatched_proposal",
                 "rep_confirms_with_question",
@@ -743,6 +745,14 @@ def test_reply_after_cancellation(
                 ("new_slot", "rep_reschedules"),
             ),
             ("different", "undated"),
+        )
+    ]
+    + [
+        ("invite", False, "not_yet", accepts, rep_replies, recap)
+        for accepts, rep_replies, recap in product(
+            ("original", "proposal"),
+            (False, True),
+            ("rep_reschedules", "rep_reschedules_correctly", "rep_tentative_move"),
         )
     ],
 )
@@ -810,6 +820,8 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
         reply = "Confirmed for Tuesday 18 December at 10:00. " + reply
     if recap in {
         "rep_answers_proposal",
+        "rep_answers_preamble",
+        "rep_answers_two_slots",
         "rep_other_slot",
         "rep_mismatched_proposal",
         "rep_confirms_with_question",
@@ -817,6 +829,10 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
         reply = "Are you free Friday 18 December at 10:00?"
         if recap == "rep_confirms_with_question":
             reply += " Could you send an agenda?"
+        elif recap == "rep_answers_preamble":
+            reply = "Thanks. " + reply
+        elif recap == "rep_answers_two_slots":
+            reply = "Could we do Thursday 17 December at 16:00 or Friday 18 December at 10:00?"
     box.value.append(
         template.model_copy(
             update={
@@ -853,7 +869,7 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     if recap and recap != "prospect_combined":
         weekday = "Friday" if recap == "rep_matching" else "Tuesday"
         confirmation = f"Confirmed for {weekday} 18 December at 10:00."
-        if recap in {"rep_answers_proposal", "rep_confirms_with_question"}:
+        if recap.startswith("rep_answers_") or recap == "rep_confirms_with_question":
             confirmation = "Confirmed for Friday 18 December at 10:00."
         elif recap == "rep_other_slot":
             confirmation = "Confirmed for Saturday 19 December at 10:00."
@@ -861,9 +877,14 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
             confirmation += " Could you send an agenda?"
         elif recap == "prospect_recap_question":
             confirmation += " Could you send the slides?"
-        elif recap == "rep_reschedules":
+        elif recap.startswith("rep_reschedules"):
+            move_day = "Friday" if recap == "rep_reschedules_correctly" else "Tuesday"
             confirmation = (
-                "Confirmed, I've rescheduled to Tuesday 18 December at 10:00."
+                f"Confirmed, I've rescheduled to {move_day} 18 December at 10:00."
+            )
+        elif recap == "rep_tentative_move":
+            confirmation = (
+                "Confirmed for Friday 18 December at 10:00. Could we move the call?"
             )
         box.value.append(
             template.model_copy(
@@ -881,9 +902,15 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     if time_passes == "before_acceptance":
         sent += timedelta(days=3)
     (before,) = assess(data, as_of=sent.date(), rules=Rules())
-    if recap == "rep_answers_proposal":
+    rep_books = recap.startswith("rep_answers_") or recap in {
+        "rep_other_slot",
+        "rep_reschedules_correctly",
+    }
+    if rep_books:
         assert before.meeting_disposition == "upcoming"
-        assert before.extracted.meeting == datetime(2026, 12, 18, 10)
+        assert before.extracted.meeting == datetime(
+            2026, 12, 19 if recap == "rep_other_slot" else 18, 10
+        )
         assert before.next_action.action == "update_crm_stage"
     else:
         assert before.next_action.action == (
@@ -903,7 +930,10 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     }[accepts]
     calendar_event("meetingAccepted", start)
     (after,) = assess(data, as_of=sent.date(), rules=Rules())
-    if outreach_only or recap == "rep_answers_proposal":
+    if recap == "rep_reschedules_correctly" and accepts == "original":
+        assert after == before
+        return
+    if outreach_only or rep_books:
         assert start is not None
         assert after.status == "meeting_booked"
         assert after.extracted.meeting == start.dateTime

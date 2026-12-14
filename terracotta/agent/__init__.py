@@ -303,7 +303,7 @@ class _PendingInvite:
 
 @dataclass(frozen=True)
 class _LiveReply:
-    proposed_meeting: datetime | None = None
+    has_separate_question: bool
 
 
 @dataclass
@@ -316,13 +316,11 @@ class _ThreadState:
     calendar_booking: bool = False
     pending_invite: _PendingInvite | None = None
     booking_cancelled: bool = False
-    cancelled_starts: list[datetime | None] = field(default_factory=list)
+    retired_starts: list[datetime] = field(default_factory=list)
+    cancelled_start: datetime | None = None
 
-    def _was_cancelled(self, meeting: datetime) -> bool:
-        return any(
-            start is not None and _same_meeting_start(meeting, start)
-            for start in self.cancelled_starts
-        )
+    def _was_retired(self, meeting: datetime) -> bool:
+        return any(_same_meeting_start(meeting, start) for start in self.retired_starts)
 
     def meeting_disposition(self, as_of: date) -> MeetingDisposition | None:
         if self.intent.kind != "booked":
@@ -350,7 +348,7 @@ class _ThreadState:
 
     def _current_start(self) -> datetime | None:
         return (
-            self.cancelled_starts[-1]
+            self.cancelled_start
             if self.booking_cancelled
             else self.intent.extracted.meeting
         )
@@ -361,7 +359,7 @@ class _ThreadState:
         if pending is not None and (
             start is None
             or (
-                not self._was_cancelled(start)
+                not self._was_retired(start)
                 if pending.start is None
                 else _same_meeting_start(start, pending.start)
             )
@@ -382,7 +380,9 @@ class _ThreadState:
         self.pending_invite = None
         self.live_prospect_reply = None
         self.booking_cancelled = True
-        self.cancelled_starts.append(start or current_start)
+        self.cancelled_start = start or current_start
+        if self.cancelled_start is not None:
+            self.retired_starts.append(self.cancelled_start)
         return True
 
     def _matching_pending_invite(
@@ -392,7 +392,7 @@ class _ThreadState:
         if pending is None:
             return None
         if pending.start is None:
-            if start is None or start.date() < sent_on or self._was_cancelled(start):
+            if start is None or start.date() < sent_on or self._was_retired(start):
                 return None
         elif pending.start.date() < sent_on or (
             start is not None and not _same_meeting_start(start, pending.start)
@@ -413,7 +413,7 @@ class _ThreadState:
         )
         if self.booking_cancelled and (current_start is None or same_slot):
             return True
-        return pending is None and not same_slot and self._was_cancelled(start)
+        return pending is None and not same_slot and self._was_retired(start)
 
     def _track_booking(self, intent: Intent, message: GraphMessage) -> None:
         if message.meetingMessageType == "meetingRequest":
@@ -425,59 +425,62 @@ class _ThreadState:
         elif message.meetingMessageType in BOOKING_EVENT_TYPES:
             self.calendar_booking = True
 
-    def _record_intent(self, intent: Intent, item: _Message) -> bool:
-        message = item.message
+    def _preserves_live_reply(self, intent: Intent, item: _Message) -> bool:
         reply = self.live_prospect_reply
-        if (
-            reply is not None
-            and not message.meetingMessageType
-            and (
-                item.outbound
-                or (intent.meeting_date_conflict and not intent.has_separate_question)
+        if reply is None or item.message.meetingMessageType:
+            return False
+        if item.outbound:
+            return intent.meeting_date_conflict or (
+                not intent.reschedules_meeting and reply.has_separate_question
             )
-            and not (
-                item.outbound
-                and intent.extracted.meeting is not None
-                and reply.proposed_meeting is not None
-                and _same_meeting_start(
-                    intent.extracted.meeting, reply.proposed_meeting
+        return intent.meeting_date_conflict and not intent.has_separate_question
+
+    def _retire_superseded_invite(self, intent: Intent, item: _Message) -> None:
+        pending = self.pending_invite
+        if pending is None or not item.outbound or not intent.reschedules_meeting:
+            return
+        start = intent.extracted.meeting
+        if (
+            pending.start is not None
+            and start is not None
+            and _same_meeting_start(start, pending.start)
+        ):
+            return
+        self.pending_invite = None
+        if pending.start is not None:
+            self.retired_starts.append(pending.start)
+
+    def _ignores_intent(self, intent: Intent, item: _Message) -> bool:
+        return (
+            (
+                self.booking_cancelled
+                and intent.kind == "live"
+                and not (intent.confident or intent.has_separate_question)
+            )
+            or (
+                self.calendar_booking
+                and intent.meeting_date_conflict
+                and (
+                    item.outbound
+                    or not (intent.reschedules_meeting or intent.has_separate_question)
                 )
             )
-        ):
-            if intent.reschedules_meeting:
-                self.pending_invite = None
-                self.live_prospect_reply = _LiveReply()
-            return True
-        if (
-            self.booking_cancelled
-            and intent.kind == "live"
-            and not (intent.confident or intent.has_separate_question)
-        ) or (
-            self.calendar_booking
-            and intent.meeting_date_conflict
-            and (
-                item.outbound
-                or not (intent.reschedules_meeting or intent.has_separate_question)
+            or (
+                intent.kind in {"bounce", "ooo"}
+                and self.intent.kind
+                in {
+                    "booked",
+                    "deferred",
+                    "referred",
+                    "declined",
+                }
             )
-        ):
-            return False
-        if intent.kind in {"bounce", "ooo"} and self.intent.kind in {
-            "booked",
-            "deferred",
-            "referred",
-            "declined",
-        }:
-            return False
-        pending = None
-        if message.meetingMessageType == "meetingAccepted":
-            start = intent.extracted.meeting
-            pending = self._matching_pending_invite(start, message.sentDateTime.date())
-            if self._ignores_acceptance(start, pending):
-                return False
-            if start is None and pending is not None and pending.start is not None:
-                intent.extracted.meeting = pending.start
-                intent.confident = True
-        self._track_booking(intent, message)
+        )
+
+    def _apply_intent(
+        self, intent: Intent, item: _Message, pending: _PendingInvite | None
+    ) -> None:
+        self._track_booking(intent, item.message)
         if (
             intent.kind == "booked"
             and self.intent.kind == "booked"
@@ -498,12 +501,32 @@ class _ThreadState:
             self.live_prospect_reply = None
         elif not item.outbound:
             self.live_prospect_reply = (
-                _LiveReply(intent.proposed_meeting)
+                _LiveReply(intent.has_separate_question)
                 if not intent.meeting_date_conflict or intent.has_separate_question
                 else None
             )
         if intent.kind != "ooo":
             self.unanswered = 0
+
+    def _record_intent(self, intent: Intent, item: _Message) -> bool:
+        message = item.message
+        self._retire_superseded_invite(intent, item)
+        if self._preserves_live_reply(intent, item):
+            if not item.outbound and intent.reschedules_meeting:
+                self.pending_invite = None
+            return True
+        if self._ignores_intent(intent, item):
+            return False
+        pending = None
+        if message.meetingMessageType == "meetingAccepted":
+            start = intent.extracted.meeting
+            pending = self._matching_pending_invite(start, message.sentDateTime.date())
+            if self._ignores_acceptance(start, pending):
+                return False
+            if start is None and pending is not None and pending.start is not None:
+                intent.extracted.meeting = pending.start
+                intent.confident = True
+        self._apply_intent(intent, item, pending)
         return True
 
     def consume(self, item: _Message, text: str) -> None:
