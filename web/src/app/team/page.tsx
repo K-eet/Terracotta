@@ -46,7 +46,8 @@ export default function TeamPage() {
         <div>
           <strong>
             {threads.data?.filter(
-              (t) => t.status === "live" || t.status === "meeting_booked",
+              (t) =>
+                t.status === "live" || t.meeting_disposition === "upcoming",
             ).length ?? "—"}
           </strong>
           <span>active opportunities</span>

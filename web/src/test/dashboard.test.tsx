@@ -152,6 +152,32 @@ describe("team views", () => {
     expect(table.getByText("Overdue · 9 Dec 2026")).toBeVisible();
   });
 
+  it("counts only live conversations and upcoming bookings as active", async () => {
+    mockApi({
+      "/api/owners": owners,
+      "/api/threads": [
+        makeThread({ ...thread, status: "live" }),
+        ...(["upcoming", "past", "cancelled", "unknown"] as const).map(
+          (meeting_disposition) =>
+            makeThread({
+              thread_id: meeting_disposition,
+              status: "meeting_booked",
+              meeting_disposition,
+            }),
+        ),
+      ],
+    });
+    render(<TeamPage />);
+    const summary = within(
+      screen.getByText("active opportunities").parentElement!,
+    );
+    expect(await summary.findByText("2")).toBeVisible();
+    expect(screen.getByText("Upcoming meeting")).toBeVisible();
+    expect(screen.getByText("Past meeting")).toBeVisible();
+    expect(screen.getByText("Cancelled meeting")).toBeVisible();
+    expect(screen.getByText("Meeting date unknown")).toBeVisible();
+  });
+
   it("filters the pipeline by owner and status", async () => {
     mockApi({
       "/api/owners": owners,
