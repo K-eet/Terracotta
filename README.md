@@ -80,3 +80,7 @@ same synthetic mailbox and recurring email templates. Even the three held-out
 bookings are for times before the evaluation date; the score only checks that
 a booking was recorded, not that it is still upcoming. These results do not
 measure live-inbox performance, action safety, or draft quality.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
