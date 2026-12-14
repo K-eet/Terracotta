@@ -9,6 +9,7 @@ vi.mock("../app/demo-summary", () => ({ default: () => null }));
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   delete document.documentElement.dataset.presentation;
 });
 
@@ -47,4 +48,17 @@ it("keeps the live workspace and TV toggle usable when browser storage is blocke
     "true",
   );
   expect(document.documentElement).toHaveAttribute("data-presentation", "true");
+});
+
+it("clears simulated sends along with other demo state on reset", async () => {
+  vi.stubEnv("NEXT_PUBLIC_TERRACOTTA_DEMO", "1");
+  const keys = [
+    "terracotta-demo-drafts",
+    "terracotta-demo-rules",
+    "terracotta-demo-sends",
+  ];
+  for (const key of keys) localStorage.setItem(key, "{}");
+  render(<Shell>Demo workspace</Shell>);
+  await userEvent.click(screen.getByRole("button", { name: "Reset demo" }));
+  for (const key of keys) expect(localStorage.getItem(key)).toBeNull();
 });

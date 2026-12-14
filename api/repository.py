@@ -4,10 +4,14 @@ from pathlib import Path
 from sqlite3 import Connection, connect
 from typing import Protocol
 
-from terracotta.contracts import Draft, DraftReview, Rules, SimulatedSend
+from terracotta.contracts import Draft, DraftKind, DraftReview, Rules, SimulatedSend
 
 
 class DraftAlreadySent(Exception):
+    pass
+
+
+class InvalidDraftApproval(Exception):
     pass
 
 
@@ -21,7 +25,13 @@ class Repository(Protocol):
     def save_draft(self, draft: Draft) -> None: ...
 
     def save_review(
-        self, thread_id: str, review: DraftReview, sent_at: datetime
+        self,
+        thread_id: str,
+        review: DraftReview,
+        sent_at: datetime,
+        *,
+        expected_kind: DraftKind | None = None,
+        expected_to_email: str | None = None,
     ) -> Draft | None: ...
 
     def list_simulated_sends(self) -> tuple[SimulatedSend, ...]: ...
@@ -56,7 +66,13 @@ class SQLiteRepository:
             )
 
     def save_review(
-        self, thread_id: str, review: DraftReview, sent_at: datetime
+        self,
+        thread_id: str,
+        review: DraftReview,
+        sent_at: datetime,
+        *,
+        expected_kind: DraftKind | None = None,
+        expected_to_email: str | None = None,
     ) -> Draft | None:
         with closing(self._connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
@@ -67,17 +83,44 @@ class SQLiteRepository:
             if stored.state == "approved":
                 if review.state != "approved" or body != stored.body:
                     raise DraftAlreadySent()
+                if (
+                    stored.kind == "note"
+                    or db.execute(
+                        "SELECT 1 FROM simulated_sends "
+                        "WHERE thread_id = ? AND owner_id = ? AND is_current = 1",
+                        (thread_id, review.owner_id),
+                    ).fetchone()
+                ):
+                    return stored
+            if review.state == "approved":
+                if expected_kind is not None and (
+                    stored.kind != expected_kind
+                    or (
+                        expected_kind == "new_intro"
+                        and stored.to_email != expected_to_email
+                    )
+                ):
+                    raise InvalidDraftApproval(
+                        "Draft no longer matches current thread action; regenerate before approving"
+                    )
+                if not body.strip():
+                    raise InvalidDraftApproval("Draft body must not be blank")
+                if stored.kind == "new_intro" and not stored.to_email:
+                    raise InvalidDraftApproval("Referred contact email not matched")
+            if stored.state == "approved":
                 draft = stored
             else:
                 draft = stored.model_copy(update={"body": body, "state": review.state})
                 self._write_draft(db, draft)
-            if draft.state == "approved":
+            if draft.state == "approved" and draft.kind != "note":
                 send = SimulatedSend(
                     thread_id=thread_id,
                     owner_id=draft.owner_id,
                     subject=draft.subject,
                     body=draft.body,
                     sent_at=sent_at,
+                    kind=draft.kind,
+                    to_email=draft.to_email,
                 )
                 db.execute(
                     "INSERT INTO simulated_sends (thread_id, owner_id, payload) "
@@ -147,7 +190,13 @@ class SupabaseRepository:
         raise NotImplementedError("Supabase adapter is not configured")
 
     def save_review(
-        self, thread_id: str, review: DraftReview, sent_at: datetime
+        self,
+        thread_id: str,
+        review: DraftReview,
+        sent_at: datetime,
+        *,
+        expected_kind: DraftKind | None = None,
+        expected_to_email: str | None = None,
     ) -> Draft | None:
         raise NotImplementedError("Supabase adapter is not configured")
 

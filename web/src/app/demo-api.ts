@@ -189,6 +189,61 @@ function followUpDate(rules: Rules) {
   }
   return date.toISOString().slice(0, 10);
 }
+
+function draftEnvelope(
+  thread: ThreadAssessment,
+): Pick<Draft, "kind" | "to_email" | "subject"> {
+  const action = thread.next_action.action;
+  if (action === "add_contact_and_start_thread")
+    return {
+      kind: "new_intro",
+      to_email: thread.extracted.referred_contact?.email ?? null,
+      subject: "Introduction: growth financing",
+    };
+  if (
+    [
+      "park_until",
+      "close_and_suppress",
+      "fix_address",
+      "close_or_try_other_contact",
+    ].includes(action)
+  )
+    return { kind: "note", to_email: null, subject: "Review note" };
+  return {
+    kind: "reply",
+    to_email: thread.contact_email ?? null,
+    subject: "Re: Exploring the next stage of growth",
+  };
+}
+
+function applySend(
+  thread: ThreadAssessment,
+  sent: Draft,
+  rules: Rules,
+): ThreadAssessment {
+  const keepStatus = thread.status === "meeting_booked";
+  return {
+    ...thread,
+    status: keepStatus ? thread.status : "awaiting_reply",
+    next_action: keepStatus
+      ? thread.next_action
+      : {
+          action: "follow_up",
+          due_date: followUpDate(rules),
+          reason:
+            "Simulated send recorded on 13 Dec. Follow up if no reply arrives.",
+        },
+    evidence: [
+      ...thread.evidence,
+      {
+        kind: "message",
+        source_id: "sample-simulated-send-" + sent.thread_id,
+        excerpt: "SIMULATED OUTBOUND · No real email was sent.\n\n" + sent.body,
+      },
+    ],
+  };
+}
+
 export async function demoRequest(
   raw: string,
   init?: RequestInit,
@@ -197,35 +252,50 @@ export async function demoRequest(
   const method = init?.method || "GET";
   const path = url.pathname;
   const drafts = read<Record<string, Draft>>("terracotta-demo-drafts", {});
+  const sends = read<Record<string, Draft>>("terracotta-demo-sends", {});
   const rules = read<Rules>("terracotta-demo-rules", defaults);
-  const assessments = threads.map((thread): ThreadAssessment => {
-    if (drafts[thread.thread_id]?.state !== "approved") return thread;
-    const keepStatus =
-      thread.status === "meeting_booked" || thread.status === "declined";
-    return {
-      ...thread,
-      status: keepStatus ? thread.status : "awaiting_reply",
-      contact_email:
-        thread.extracted.referred_contact?.email || thread.contact_email,
-      next_action: keepStatus
-        ? thread.next_action
-        : {
-            action: "follow_up",
-            due_date: followUpDate(rules),
-            reason:
-              "Simulated send recorded on 13 Dec. Follow up if no reply arrives.",
-          },
-      evidence: [
-        ...thread.evidence,
+  for (const thread of threads) {
+    const id = thread.thread_id;
+    const stored = drafts[id];
+    if (!stored) continue;
+    const draft: Draft = stored.kind
+      ? stored
+      : stored.state === "approved"
+        ? { ...stored, ...draftEnvelope(thread) }
+        : { ...stored, kind: "reply", to_email: null };
+    drafts[id] = draft;
+    if (
+      draft.state === "approved" &&
+      !sends[id] &&
+      (draft.kind === "reply" || (draft.kind === "new_intro" && draft.to_email))
+    )
+      sends[id] = draft;
+  }
+  const assessments = threads.flatMap((thread) => {
+    const sent = sends[thread.thread_id];
+    if (sent?.kind === "new_intro" && sent.to_email) {
+      const id = "intro:" + thread.thread_id;
+      const intro = applySend(
         {
-          kind: "message",
-          source_id: "sample-simulated-send-" + thread.thread_id,
-          excerpt:
-            "SIMULATED OUTBOUND · No real email was sent.\n\n" +
-            drafts[thread.thread_id].body,
+          ...thread,
+          thread_id: id,
+          contact_email: sent.to_email,
+          confidence: "high",
+          extracted: {
+            meeting: null,
+            revisit_date: null,
+            return_date: null,
+            referred_contact: null,
+            reactivation_signal: null,
+          },
+          evidence: [],
         },
-      ],
-    };
+        sent,
+        rules,
+      );
+      return [thread, sends[id] ? applySend(intro, sends[id], rules) : intro];
+    }
+    return [sent?.kind === "reply" ? applySend(thread, sent, rules) : thread];
   });
   if (path === "/api/demo")
     return {
@@ -274,40 +344,62 @@ export async function demoRequest(
     throw new ApiError(404, "This sample conversation does not exist.");
   if (!path.endsWith("/draft")) return thread;
   if (method === "GET") return drafts[id] || null;
-  if (method === "POST")
+  if (method === "POST") {
+    const envelope = draftEnvelope(thread);
     drafts[id] = {
       thread_id: id,
       owner_id: thread.owner_id,
       state: "pending",
-      subject:
-        thread.next_action.action === "add_contact_and_start_thread"
-          ? "Introduction: growth financing"
-          : "Re: Exploring the next stage of growth",
+      ...envelope,
       body:
-        "Hi " +
-        (thread.next_action.action === "add_contact_and_start_thread"
-          ? thread.extracted.referred_contact?.name || "there"
-          : thread.contact_email?.startsWith("rhaddad")
-            ? "Rosa"
-            : "there") +
-        ",\n\n" +
-        (thread.next_action.action === "add_contact_and_start_thread"
-          ? "Your finance team referred me to you as the right person to speak with about growth financing. I’m Eleanor at Ashbrook Growth Capital."
-          : thread.next_action.action === "re_engage"
-            ? "Congratulations on the new equity round. When we last spoke, you mentioned revisiting growth financing once the raise was complete."
-            : "I wanted to pick up our conversation about growth financing.") +
-        "\n\nWould it be useful to compare notes on how a growth facility could support your next phase of expansion alongside the equity? Happy to find a time that works for you.\n\nBest,\n" +
-        owners.find((o) => o.user_id === thread.owner_id)?.name,
+        envelope.kind === "note"
+          ? "No outbound follow-up proposed. " + thread.next_action.reason
+          : "Hi " +
+            (thread.next_action.action === "add_contact_and_start_thread"
+              ? thread.extracted.referred_contact?.name || "there"
+              : thread.contact_email?.startsWith("rhaddad")
+                ? "Rosa"
+                : "there") +
+            ",\n\n" +
+            (thread.next_action.action === "add_contact_and_start_thread"
+              ? "Your finance team referred me to you as the right person to speak with about growth financing. I’m Eleanor at Ashbrook Growth Capital."
+              : thread.next_action.action === "re_engage"
+                ? "Congratulations on the new equity round. When we last spoke, you mentioned revisiting growth financing once the raise was complete."
+                : "I wanted to pick up our conversation about growth financing.") +
+            "\n\nWould it be useful to compare notes on how a growth facility could support your next phase of expansion alongside the equity? Happy to find a time that works for you.\n\nBest,\n" +
+            owners.find((o) => o.user_id === thread.owner_id)?.name,
     };
+  }
   if (method === "PATCH") {
     if (!drafts[id]) throw new ApiError(404, "Generate a draft first.");
     const review = JSON.parse(String(init?.body)) as DraftReview;
+    const stored = drafts[id];
+    if (review.state === "approved") {
+      const expected = draftEnvelope(thread);
+      if (
+        stored.kind !== expected.kind ||
+        (expected.kind === "new_intro" && stored.to_email !== expected.to_email)
+      )
+        throw new ApiError(
+          422,
+          "Draft no longer matches current thread action; regenerate before approving",
+        );
+    }
+    const body = review.body ?? stored.body;
+    if ((review.body != null || review.state === "approved") && !body.trim())
+      throw new ApiError(422, "Draft body must not be blank");
     drafts[id] = {
-      ...drafts[id],
+      ...stored,
       state: review.state,
-      body: review.body ?? drafts[id].body,
+      body,
     };
+    if (review.state === "approved" && drafts[id].kind !== "note") {
+      if (drafts[id].kind === "new_intro" && !drafts[id].to_email)
+        throw new ApiError(422, "Referred contact email not matched");
+      sends[id] = drafts[id];
+    }
   }
+  localStorage.setItem("terracotta-demo-sends", JSON.stringify(sends));
   localStorage.setItem("terracotta-demo-drafts", JSON.stringify(drafts));
   return drafts[id];
 }

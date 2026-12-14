@@ -2,9 +2,10 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import ThreadPage from "../app/threads/[threadId]/page";
-import type { Draft } from "../contracts.generated";
+import type { Draft, ThreadAssessment } from "../contracts.generated";
 import { makeThread } from "./fixtures";
 import { demoRequest } from "../app/demo-api";
+import { ApiError } from "../app/api-error";
 
 const thread = makeThread({
   thread_id: "thread-1",
@@ -29,6 +30,8 @@ const draft: Draft = {
   subject: "Following up",
   body: "Congratulations on the new round.",
   state: "pending",
+  kind: "reply",
+  to_email: null,
 };
 
 it.each(["approve", "dismiss"] as const)(
@@ -151,4 +154,137 @@ it("addresses referral introductions to the referred contact", async () => {
     await screen.findByRole("textbox", { name: /draft body/i }),
   ).toHaveValue(introduction.body);
   expect(screen.getByText("alex@rooken.tech")).toBeVisible();
+});
+
+it.each([
+  ["park_until", "not_now"],
+  ["close_and_suppress", "declined"],
+  ["fix_address", "bounced_ooo"],
+  ["close_or_try_other_contact", "awaiting_reply"],
+] as const)(
+  "approves a %s note without recording a simulated send",
+  async (action, status) => {
+    localStorage.clear();
+    const path = "/api/threads/sample-6";
+    const fixture = (await demoRequest(path)) as ThreadAssessment;
+    const original = {
+      status: fixture.status,
+      next_action: fixture.next_action,
+    };
+    try {
+      fixture.status = status;
+      fixture.next_action = { ...fixture.next_action, action };
+      const before = { ...fixture };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (url: string, init?: RequestInit) =>
+          Response.json(await demoRequest(url, init)),
+        ),
+      );
+      render(
+        <ThreadPage
+          params={Promise.resolve({ threadId: fixture.thread_id })}
+        />,
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Generate draft" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Approve without sending" }),
+      );
+      expect(await screen.findByText("Approved · no email sent")).toBeVisible();
+      expect(
+        screen.queryByText(/simulated send recorded/i),
+      ).not.toBeInTheDocument();
+      expect(await demoRequest(path)).toEqual(before);
+      expect(
+        JSON.parse(localStorage.getItem("terracotta-demo-sends") ?? "{}"),
+      ).toEqual({});
+    } finally {
+      Object.assign(fixture, original);
+    }
+  },
+);
+
+it("links to the new conversation after referral approval", async () => {
+  localStorage.clear();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) =>
+      Response.json(await demoRequest(url, init)),
+    ),
+  );
+  render(<ThreadPage params={Promise.resolve({ threadId: "sample-4" })} />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: /generate draft/i }),
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: /approve.*simulate/i }),
+  );
+  expect(
+    await screen.findByRole("link", { name: /view new intro thread/i }),
+  ).toHaveAttribute("href", "/threads/intro%3Asample-4");
+  expect(screen.getByText("Referred")).toBeVisible();
+});
+
+it("loads an encoded intro route without encoding it twice", async () => {
+  const fetchThread = vi.fn(async (url: string) => {
+    if (url === "/api/threads/intro%3Athread%3D")
+      return Response.json({ ...thread, thread_id: "intro:thread=" });
+    if (url === "/api/owners") return Response.json([]);
+    if (url.includes("/draft?")) return Response.json(null);
+    return Response.json({ detail: "Thread not found" }, { status: 404 });
+  });
+  vi.stubGlobal("fetch", fetchThread);
+  render(
+    <ThreadPage params={Promise.resolve({ threadId: "intro%3Athread%3D" })} />,
+  );
+  expect(await screen.findByText("Not now")).toBeVisible();
+});
+
+it("lets a reviewer regenerate a stale draft before approving it", async () => {
+  localStorage.clear();
+  localStorage.setItem(
+    "terracotta-demo-drafts",
+    JSON.stringify({
+      "sample-6": {
+        thread_id: "sample-6",
+        owner_id: "U03",
+        state: "pending",
+        subject: "Re: Earlier outreach",
+        body: "Old follow-up",
+      },
+    }),
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      try {
+        return Response.json(await demoRequest(url, init));
+      } catch (error) {
+        if (!(error instanceof ApiError)) throw error;
+        return Response.json(
+          { detail: error.message },
+          { status: error.status },
+        );
+      }
+    }),
+  );
+  render(<ThreadPage params={Promise.resolve({ threadId: "sample-6" })} />);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Approve & simulate send" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /regenerate before approving/i,
+  );
+  expect(screen.getByRole("textbox", { name: "Draft body" })).toHaveValue(
+    "Old follow-up",
+  );
+  await userEvent.click(
+    screen.getByRole("button", { name: "Regenerate draft" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Approve without sending" }),
+  );
+  expect(await screen.findByText("Approved · no email sent")).toBeVisible();
 });
