@@ -157,8 +157,14 @@ class SQLiteRepository:
                     and db.execute(
                         "SELECT 1 FROM simulated_sends WHERE thread_id = ? AND owner_id = ? "
                         "AND json_extract(payload, '$.kind') = 'new_intro' "
-                        "AND json_extract(payload, '$.to_email') = ? COLLATE NOCASE",
-                        (thread_id, draft.owner_id, draft.to_email),
+                        "AND json_extract(payload, '$.to_email') = ? COLLATE NOCASE "
+                        "AND substr(json_extract(payload, '$.sent_at'), 1, 10) <= ?",
+                        (
+                            thread_id,
+                            draft.owner_id,
+                            draft.to_email,
+                            sent_at.date().isoformat(),
+                        ),
                     ).fetchone()
                 ):
                     return draft

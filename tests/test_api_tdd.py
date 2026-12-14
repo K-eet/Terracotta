@@ -819,6 +819,43 @@ def test_referral_approval_starts_new_thread(
         assert_status(client.post(f"/api/threads/{intro_id}/draft", params=params), 200)
 
 
+def test_referral_can_be_approved_before_a_later_send_when_rewinding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository = SQLiteRepository(tmp_path / "referral-rewind.sqlite3")
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(repository.path))
+    with TestClient(app) as client:
+        referral = next(
+            t
+            for t in client.get("/api/threads", params={"status": "referred"}).json()
+            if t["extracted"]["referred_contact"]["email"]
+        )
+        thread_id = referral["thread_id"]
+        draft_path = f"/api/threads/{thread_id}/draft"
+        intro_path = f"/api/threads/intro:{thread_id}"
+        owner = {"owner_id": referral["owner_id"]}
+
+        def approve_intro() -> None:
+            assert_status(client.post(draft_path, params=owner), 200)
+            response = client.patch(draft_path, json={**owner, "state": "approved"})
+            assert_status(response, 200)
+            assert response.json()["state"] == "approved"
+
+        monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-02")
+        approve_intro()
+        assert_status(client.get(intro_path), 200)
+
+        monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-01")
+        assert_status(client.get(intro_path), 404)
+        approve_intro()
+        assert_status(client.get(intro_path), 200)
+        approve_intro()
+        assert [s.sent_at.date() for s in repository.list_simulated_sends()] == [
+            date(2027, 2, 2),
+            date(2027, 2, 1),
+        ]
+
+
 @pytest.mark.parametrize("use_query", [False, True], ids=["path", "query"])
 def test_colliding_referral_uses_owner_scoped_storage_for_intro_and_follow_up(
     dataset: Dataset, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, use_query: bool
