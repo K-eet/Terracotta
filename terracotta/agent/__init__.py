@@ -392,12 +392,6 @@ class _ThreadState:
                 ):
                     return
             if (
-                self.calendar_reinvite
-                and intent.kind == "live"
-                and not intent.reschedules_meeting
-            ):
-                return
-            if (
                 self.calendar_booking
                 and intent.meeting_date_conflict
                 and (item.outbound or not intent.reschedules_meeting)
@@ -410,6 +404,12 @@ class _ThreadState:
                 "declined",
             }:
                 return
+            if (
+                self.calendar_reinvite
+                and intent.kind == "live"
+                and not intent.reschedules_meeting
+            ):
+                intent = self.intent
             if intent.kind != "booked":
                 self.calendar_booking = False
             elif message.meetingMessageType in BOOKING_EVENT_TYPES:

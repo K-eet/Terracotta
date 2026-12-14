@@ -231,7 +231,7 @@ _LIVE = re.compile(
 )
 _RESCHEDULE = re.compile(
     r"\b(?:reschedul(?:e[ds]?|ing)|mov(?:e[ds]?|ing)|"
-    r"try another (?:day|time))\b",
+    r"try another (?:day|time)|(?:can['’]t|cannot) make it)\b",
     re.IGNORECASE,
 )
 _BARE_CONFIRMATION = {"confirmed.", "that works."}

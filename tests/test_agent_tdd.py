@@ -547,6 +547,7 @@ def test_late_acceptance_does_not_replace_a_new_invite(
         ("Thanks, noted.", False, "cancelled"),
         ("Can we try another day?", False, None),
         ("Can we try another day?", True, None),
+        ("I can't make it. Are you free Monday instead?", True, None),
         ("Could you send an agenda?", True, "upcoming"),
     ],
 )
@@ -615,6 +616,7 @@ def test_reply_after_cancellation(
         (after_acceptance,) = assess(data, as_of=sent.date(), rules=Rules())
         assert after_acceptance == thread
     else:
+        assert thread.evidence[-1].source_id == response.id
         box.value.append(
             invite.model_copy(
                 update={
@@ -627,6 +629,7 @@ def test_reply_after_cancellation(
         (after_acceptance,) = assess(data, as_of=sent.date(), rules=Rules())
         assert after_acceptance.meeting_disposition == "upcoming"
         assert after_acceptance.next_action.action == "update_crm_stage"
+        assert response.id in [item.source_id for item in after_acceptance.evidence]
         assert after_acceptance.evidence[-1].source_id == "reinvite-acceptance"
 
 
