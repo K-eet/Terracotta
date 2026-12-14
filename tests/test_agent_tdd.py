@@ -680,7 +680,7 @@ def test_reply_after_cancellation(
 
 
 @pytest.mark.parametrize(
-    ("history", "reschedules", "time_passes", "accepts", "rep_replies"),
+    ("history", "reschedules", "time_passes", "accepts", "rep_replies", "recap"),
     list(
         product(
             (
@@ -697,13 +697,30 @@ def test_reply_after_cancellation(
             ("before_reply", "before_acceptance", "not_yet"),
             ("undated", "original", "different", "unrelated"),
             (False, True),
+            ("",),
         )
     )
     + [
-        ("outreach_only", False, time_passes, accepts, False)
+        ("outreach_only", False, time_passes, accepts, False, "")
         for time_passes, accepts in product(
             ("before_reply", "before_acceptance", "not_yet"),
             ("original", "different", "unrelated"),
+        )
+    ]
+    + [
+        (history, False, time_passes, accepts, rep_replies, recap)
+        for history, time_passes, accepts, recap, rep_replies in product(
+            ("no_invite", "new_slot"),
+            ("not_yet", "before_acceptance"),
+            ("different", "undated"),
+            (
+                "rep_matching",
+                "rep_mismatched",
+                "rep_combined",
+                "prospect_mismatched",
+                "prospect_combined",
+            ),
+            (False, True),
         )
     ],
 )
@@ -714,6 +731,7 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     time_passes: str,
     accepts: str,
     rep_replies: bool,
+    recap: str,
 ) -> None:
     data = dataset.model_copy(deep=True)
     box = data.mailbox.mailboxes[0]
@@ -766,6 +784,8 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
         reply = "Could you send the slides?"
     else:
         reply = "Could you send an agenda?"
+    if recap == "prospect_combined":
+        reply = "Confirmed for Tuesday 18 December at 10:00. " + reply
     box.value.append(
         template.model_copy(
             update={
@@ -796,6 +816,23 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
                     "body": template.body.model_copy(
                         update={"content": "Thanks for your note."}
                     ),
+                }
+            )
+        )
+    if recap and recap != "prospect_combined":
+        weekday = "Friday" if recap == "rep_matching" else "Tuesday"
+        confirmation = f"Confirmed for {weekday} 18 December at 10:00."
+        if recap == "rep_combined":
+            confirmation += " Could you send an agenda?"
+        box.value.append(
+            template.model_copy(
+                update={
+                    "id": "written-recap",
+                    "parentFolderId": sent_items if recap.startswith("rep_") else inbox,
+                    "sentDateTime": sent + timedelta(minutes=len(box.value)),
+                    "meetingMessageType": None,
+                    "subject": "Re: Meeting",
+                    "body": template.body.model_copy(update={"content": confirmation}),
                 }
             )
         )
@@ -845,16 +882,92 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     if accepted_start is not None:
         assert after.meeting_disposition == "upcoming"
         assert after.extracted.meeting == accepted_start.dateTime
+        assert after.next_action.action == "update_crm_stage"
         assert [
-            item.source_id for item in after.evidence[-(4 if rep_replies else 3) :]
+            item.source_id
+            for item in after.evidence[
+                -(3 + rep_replies + bool(recap and recap != "prospect_combined")) :
+            ]
         ] == [
             "event-0" if history in {"invite", "undated_invite"} else "event-2",
             "prospect-reply",
             *(["rep-reply"] if rep_replies else []),
+            *(["written-recap"] if recap and recap != "prospect_combined" else []),
             f"event-{len(box.value) - 1}",
         ]
     else:
         assert after == before
+
+
+@pytest.mark.parametrize(
+    ("timeline", "action"),
+    [
+        (
+            [
+                ("inbox", "Could you send an agenda?"),
+                ("inbox", "Confirmed for Tuesday 18 December at 10:00."),
+            ],
+            "reply",
+        ),
+        (
+            [
+                ("inbox", "Could you send an agenda?"),
+                ("sentitems", "Thanks for your note."),
+                ("sentitems", "Confirmed for Friday 18 December at 10:00."),
+            ],
+            "follow_up",
+        ),
+        (
+            [
+                (
+                    "inbox",
+                    "Confirmed for Tuesday 18 December at 10:00. Could you send an agenda?",
+                )
+            ],
+            "reply",
+        ),
+    ],
+)
+def test_written_recap_does_not_displace_agenda_request(
+    dataset: Dataset, timeline: list[tuple[str, str]], action: str
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box = data.mailbox.mailboxes[0]
+    data.mailbox.mailboxes = [box]
+    template = box.value[0]
+    folders: dict[str, str] = {f.wellKnownName: f.id for f in box.mailFolders}
+    sent = datetime(2026, 12, 10, 10, tzinfo=UTC)
+    box.value = [
+        template.model_copy(
+            update={
+                "id": f"message-{index}",
+                "parentFolderId": folders[folder],
+                "sentDateTime": sent + timedelta(minutes=index),
+                "meetingMessageType": None,
+                "subject": "Re: Meeting",
+                "body": template.body.model_copy(update={"content": body}),
+            }
+        )
+        for index, (folder, body) in enumerate(timeline)
+    ]
+    (before,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert before.next_action.action == action
+    assert any("send an agenda" in item.excerpt for item in before.evidence)
+    box.value.append(
+        template.model_copy(
+            update={
+                "id": "unmatched-acceptance",
+                "parentFolderId": folders["inbox"],
+                "sentDateTime": sent + timedelta(minutes=len(timeline)),
+                "meetingMessageType": "meetingAccepted",
+                "startDateTime": GraphTime(
+                    dateTime=datetime(2026, 12, 18, 10, tzinfo=UTC), timeZone="UTC"
+                ),
+            }
+        )
+    )
+    (after,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert after == before
 
 
 def test_dated_acceptance_can_replace_an_undated_booking_after_cancellation(

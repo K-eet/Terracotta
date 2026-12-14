@@ -289,6 +289,7 @@ class Intent:
     confident: bool = False
     meeting_date_conflict: bool = False
     reschedules_meeting: bool = False
+    has_separate_question: bool = False
 
 
 def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
@@ -301,6 +302,10 @@ def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
             "live",
             meeting_date_conflict=True,
             reschedules_meeting=bool(_RESCHEDULE.search(text)),
+            has_separate_question=any(
+                clause.endswith("?") and not _SLOT_QUESTION.match(clause)
+                for clause in re.split(r"(?<=[.!?;])\s+", text)
+            ),
         )
     return Intent("booked", Extracted(meeting=meeting), confident=True)
 

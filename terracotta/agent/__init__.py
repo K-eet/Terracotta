@@ -421,12 +421,26 @@ class _ThreadState:
             self.calendar_booking = True
 
     def _record_intent(self, intent: Intent, item: _Message) -> bool:
+        message = item.message
         if (
-            self.booking_cancelled and intent.kind == "live" and not intent.confident
+            self.has_live_prospect_reply
+            and not message.meetingMessageType
+            and (item.outbound or intent.meeting_date_conflict)
+        ):
+            if not item.outbound and intent.reschedules_meeting:
+                self.pending_invite = None
+            return True
+        if (
+            self.booking_cancelled
+            and intent.kind == "live"
+            and not (intent.confident or intent.has_separate_question)
         ) or (
             self.calendar_booking
             and intent.meeting_date_conflict
-            and (item.outbound or not intent.reschedules_meeting)
+            and (
+                item.outbound
+                or not (intent.reschedules_meeting or intent.has_separate_question)
+            )
         ):
             return False
         if intent.kind in {"bounce", "ooo"} and self.intent.kind in {
@@ -436,7 +450,6 @@ class _ThreadState:
             "declined",
         }:
             return False
-        message = item.message
         pending = None
         if message.meetingMessageType == "meetingAccepted":
             start = intent.extracted.meeting
@@ -466,7 +479,9 @@ class _ThreadState:
         if intent.kind != "live":
             self.has_live_prospect_reply = False
         elif not item.outbound:
-            self.has_live_prospect_reply = not intent.meeting_date_conflict
+            self.has_live_prospect_reply = (
+                not intent.meeting_date_conflict or intent.has_separate_question
+            )
         if intent.kind != "ooo":
             self.unanswered = 0
         return True

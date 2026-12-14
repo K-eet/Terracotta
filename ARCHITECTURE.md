@@ -73,6 +73,7 @@ The message model does not link acceptances to individual invites. An undated
 replacement stays undated if an acceptance only supplies a previously cancelled
 start time. Conversely, a late acceptance meant for the cancelled invite can
 pick up or confirm an explicitly re-invited time.
+An intervening out-of-office message can prevent an undated acceptance from inheriting a known invite time.
 Time zones in free-text confirmations are not parsed; a same-clock match can pair different instants.
 
 | Method and path | Contract |
