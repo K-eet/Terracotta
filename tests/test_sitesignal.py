@@ -172,6 +172,18 @@ def test_import_refuses_fifo_without_blocking(tmp_path: Path) -> None:
     assert "destination must be a regular file" in result.stderr
 
 
+def test_import_reports_empty_database_argument(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as raised:
+        main([str(FIXTURE), "--db", ""])
+
+    assert raised.value.code == 2
+    assert "--db: ledger path must not be empty" in capsys.readouterr().err
+    assert not list(tmp_path.iterdir())
+
+
 def test_import_tracks_fixture_accounts_and_drafts_without_sending(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

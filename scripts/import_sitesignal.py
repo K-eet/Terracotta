@@ -5,6 +5,12 @@ from sqlite3 import Error as SQLiteError
 from terracotta.sitesignal import import_handoff
 
 
+def ledger_path(value: str) -> Path:
+    if not value:
+        raise argparse.ArgumentTypeError("ledger path must not be empty")
+    return Path(value)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description="Track SiteSignal accounts and unsent outreach in a local SQLite ledger"
@@ -12,7 +18,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("export", type=Path, help="SiteSignal handoff JSON file")
     parser.add_argument(
         "--db",
-        type=Path,
+        type=ledger_path,
         default=Path(".data/sitesignal.sqlite3"),
         help="local intake ledger (default: %(default)s)",
     )
