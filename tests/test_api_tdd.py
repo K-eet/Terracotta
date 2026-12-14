@@ -1,8 +1,11 @@
 from collections.abc import Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from sqlite3 import connect
+from threading import Barrier
+from typing import cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -350,6 +353,42 @@ def test_timing_updates_only_change_calendar_if_set(
         assert cleared.json()["bank_holidays"] == []
 
 
+def test_calendar_update_keeps_previously_saved_intervals(client: TestClient) -> None:
+    path = "/api/rules"
+    saved = client.put(
+        path, json={"follow_up_working_days": 11, "reply_working_days": 5}
+    )
+    assert_status(saved, 200)
+
+    holidays = ["2026-12-21"]
+    calendar = client.put(path, json={"bank_holidays": holidays})
+    assert_status(calendar, 200)
+    expected = {**saved.json(), "bank_holidays": holidays}
+    assert calendar.json() == expected
+    assert client.put(path, json={}).json() == expected
+    assert client.get(path).json() == expected
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"reply_working_days": True},
+        {"reply_working_days": "5"},
+        {"reply_working_day": 5},
+        {"bank_holidays": [0]},
+        {"bank_holidays": ["2026-12-21T00:00:00"]},
+    ],
+)
+def test_invalid_rule_updates_leave_saved_rules_unchanged(
+    client: TestClient, payload: dict[str, object]
+) -> None:
+    path = "/api/rules"
+    saved = client.get(path).json()
+
+    assert_status(client.put(path, json=payload), 422)
+    assert client.get(path).json() == saved
+
+
 def test_pipeline_supports_owner_and_status_filters(
     client: TestClient, dataset: Dataset
 ) -> None:
@@ -400,6 +439,36 @@ def test_owner_list_comes_from_team_export(
     assert {row["user_id"] for row in response.json()} == {
         user.user_id for user in dataset.team.users
     }
+
+
+def test_concurrent_rule_updates_preserve_disjoint_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository = SQLiteRepository(tmp_path / "rules.sqlite3")
+    read = repository.get_rules
+    read_barrier = Barrier(2)
+    start_barrier = Barrier(2)
+
+    def synchronize_separate_reads() -> Rules:
+        rules = read()
+        read_barrier.wait(timeout=5)
+        return rules
+
+    monkeypatch.setattr(repository, "get_rules", synchronize_separate_reads)
+    monkeypatch.setitem(app.dependency_overrides, get_repository, lambda: repository)
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=2) as workers:
+
+        def put(update: dict[str, object]) -> Response:
+            start_barrier.wait(timeout=5)
+            return cast(Response, client.put("/api/rules", json=update))
+
+        interval = workers.submit(put, {"reply_working_days": 5})
+        calendar = workers.submit(put, {"bank_holidays": ["2026-12-21"]})
+        assert_status(interval.result(), 200)
+        assert_status(calendar.result(), 200)
+    rules = read()
+    assert rules.reply_working_days == 5
+    assert rules.bank_holidays == (date(2026, 12, 21),)
 
 
 def test_rules_are_editable_persisted_and_used(

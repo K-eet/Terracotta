@@ -6,7 +6,14 @@ from pathlib import Path
 from sqlite3 import Connection, connect
 from typing import Protocol
 
-from terracotta.contracts import Draft, DraftKind, DraftReview, Rules, SimulatedSend
+from terracotta.contracts import (
+    Draft,
+    DraftKind,
+    DraftReview,
+    Rules,
+    RulesUpdate,
+    SimulatedSend,
+)
 
 
 class DraftAlreadySent(Exception):
@@ -30,7 +37,7 @@ class _DraftRecord:
 class Repository(Protocol):
     def get_rules(self) -> Rules: ...
 
-    def save_rules(self, rules: Rules) -> None: ...
+    def update_rules(self, update: RulesUpdate) -> Rules: ...
 
     def get_draft(self, thread_id: str, owner_id: str) -> Draft | None: ...
 
@@ -63,16 +70,33 @@ class SQLiteRepository:
 
     def get_rules(self) -> Rules:
         with closing(self._connect()) as db:
-            row = db.execute("SELECT payload FROM rules WHERE id = 1").fetchone()
+            return self._read_rules(db)
+
+    def _read_rules(self, db: Connection) -> Rules:
+        row = db.execute("SELECT payload FROM rules WHERE id = 1").fetchone()
         if row is not None:
             return Rules.model_validate_json(row[0])
         return self.default_rules.model_copy()
 
+    def update_rules(self, update: RulesUpdate) -> Rules:
+        changes = update.model_dump(exclude_unset=True)
+        if not changes:
+            return self.get_rules()
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            rules = self._read_rules(db).model_copy(update=changes)
+            self._write_rules(db, rules)
+            return rules
+
     def save_rules(self, rules: Rules) -> None:
         with closing(self._connect()) as db, db:
-            db.execute(
-                "INSERT OR REPLACE INTO rules VALUES (1, ?)", (rules.model_dump_json(),)
-            )
+            self._write_rules(db, rules)
+
+    @staticmethod
+    def _write_rules(db: Connection, rules: Rules) -> None:
+        db.execute(
+            "INSERT OR REPLACE INTO rules VALUES (1, ?)", (rules.model_dump_json(),)
+        )
 
     def get_draft(self, thread_id: str, owner_id: str) -> Draft | None:
         with closing(self._connect()) as db:
@@ -221,7 +245,7 @@ class SupabaseRepository:
     def get_rules(self) -> Rules:
         raise NotImplementedError("Supabase adapter is not configured")
 
-    def save_rules(self, rules: Rules) -> None:
+    def update_rules(self, update: RulesUpdate) -> Rules:
         raise NotImplementedError("Supabase adapter is not configured")
 
     def get_draft(self, thread_id: str, owner_id: str) -> Draft | None:
