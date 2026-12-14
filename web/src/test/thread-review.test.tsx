@@ -241,8 +241,13 @@ it.each([
     "thread_id=tenant%3Aoutlook%3Amailbox%2FAA%2B%252F%3D%2Fdraft",
   ],
 ] as const)(
-  "opens and drafts against the exact ID %s",
+  "opens and drafts against the exact ID %s without URLSearchParams.size",
   async (id, path, key) => {
+    class SearchParamsWithoutSize extends URLSearchParams {}
+    Object.defineProperty(SearchParamsWithoutSize.prototype, "size", {
+      value: undefined,
+    });
+    vi.stubGlobal("URLSearchParams", SearchParamsWithoutSize);
     const detailUrl = path + (key ? "?" + key : "");
     const draftUrl =
       path + "/draft?" + (key ? key + "&" : "") + "owner_id=" + thread.owner_id;

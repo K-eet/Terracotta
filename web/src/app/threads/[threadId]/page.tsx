@@ -33,7 +33,8 @@ function threadApiUrl(
     : "/api/threads/" + encodeURIComponent(threadId);
   if (useQuery) query.set("thread_id", threadId);
   if (ownerId !== undefined) query.set("owner_id", ownerId);
-  return path + resource + (query.size ? "?" + query : "");
+  const qs = query.toString();
+  return path + resource + (qs ? "?" + qs : "");
 }
 
 function DraftEditor({
