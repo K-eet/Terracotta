@@ -67,6 +67,31 @@ def test_crm_matching_is_invariant_to_row_order(dataset: Dataset) -> None:
     } == {("U02", "C058"), ("U03", "C292")}
 
 
+def test_explicit_reply_with_domain_only_crm_match_has_low_confidence(
+    dataset: Dataset, dev_labels: list[Label]
+) -> None:
+    data = dataset.model_copy(deep=True)
+    label = next(label for label in dev_labels if label.status == "declined")
+    for box in data.mailbox.mailboxes:
+        box.value = [
+            message
+            for message in box.value
+            if message.conversationId == label.thread_id
+        ]
+    (exact,) = assess(data, as_of=data.team.lender.today, rules=Rules())
+    assert exact.confidence == "high"
+    company = next(
+        company
+        for company in data.crm.companies
+        if company.company_id == exact.company_id
+    )
+    company.contacts.clear()
+    (inferred,) = assess(data, as_of=data.team.lender.today, rules=Rules())
+    assert inferred.status == exact.status == "declined"
+    assert inferred.company_id == company.company_id
+    assert inferred.confidence == "low"
+
+
 def test_contact_matching_uses_crm_evidence_and_reviews_ties(
     dataset: Dataset, dev_labels: list[Label]
 ) -> None:

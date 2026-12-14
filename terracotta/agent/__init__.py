@@ -54,9 +54,9 @@ def assess(
                 item.message.id,
             )
         )
-        contact, company, domain, review_reason = crm.match(
-            messages, owner_id, lender_domain
-        )
+        match = crm.match(messages, owner_id, lender_domain)
+        contact, company = match.contact, match.company
+        domain = match.domain
         state = _ThreadState()
         sends = sorted(sends_by_thread[key], key=lambda item: item.sent_at)
         mail_events: Sequence[_Message | _SimulatedMessage] = messages
@@ -69,11 +69,13 @@ def assess(
             state,
             as_of,
             rules,
-            None if review_reason else _reactivation(state, signals, domain, company),
+            None
+            if match.review_reason
+            else _reactivation(state, signals, domain, company),
         )
-        if review_reason:
+        if match.review_reason:
             action = NextAction(
-                action="review_match", due_date=as_of, reason=review_reason
+                action="review_match", due_date=as_of, reason=match.review_reason
             )
         original = ThreadAssessment(
             thread_id=thread_id,
@@ -87,7 +89,7 @@ def assess(
             evidence=state.evidence,
             extracted=state.intent.extracted,
             confidence="high"
-            if state.intent.confident and not review_reason
+            if match.exact and (state.intent.confident or status == "awaiting_reply")
             else "low",
         )
         results.append(original)
@@ -218,6 +220,15 @@ def _external_participants(
     return participants
 
 
+@dataclass(frozen=True)
+class _CRMMatch:
+    contact: str | None = None
+    company: Company | None = None
+    domain: str | None = None
+    exact: bool = False
+    review_reason: str | None = None
+
+
 class _CRMIndex:
     def __init__(self, companies: list[Company]) -> None:
         self.by_contact: dict[str, list[Company]] = defaultdict(list)
@@ -230,12 +241,12 @@ class _CRMIndex:
 
     def match(
         self, messages: list[_Message], owner_id: str, lender_domain: str
-    ) -> tuple[str | None, Company | None, str | None, str | None]:
+    ) -> _CRMMatch:
         participants = _external_participants(
             messages, lender_domain, self.by_contact.keys()
         )
         if not participants:
-            return None, None, None, None
+            return _CRMMatch()
 
         exact = participants & self.by_contact.keys()
         by_domain = {
@@ -248,11 +259,9 @@ class _CRMIndex:
                 for email in candidates
                 for company in self._companies_for(email)
             }
-            return (
-                None,
-                None,
-                next(iter(domains)) if len(domains) == 1 else None,
-                "Multiple external contacts fit the thread; confirm the contact.",
+            return _CRMMatch(
+                domain=next(iter(domains)) if len(domains) == 1 else None,
+                review_reason="Multiple external contacts fit the thread; confirm the contact.",
             )
 
         (email,) = candidates
@@ -263,13 +272,17 @@ class _CRMIndex:
             for company in owned or companies
         }
         if len(distinct) > 1:
-            return (
-                email,
-                None,
-                _domain(email),
-                "Multiple CRM companies fit the contact; confirm the company.",
+            return _CRMMatch(
+                contact=email,
+                domain=_domain(email),
+                review_reason="Multiple CRM companies fit the contact; confirm the company.",
             )
-        return email, next(iter(distinct.values()), None), _domain(email), None
+        return _CRMMatch(
+            contact=email,
+            company=next(iter(distinct.values()), None),
+            domain=_domain(email),
+            exact=bool(exact),
+        )
 
     def _companies_for(self, email: str) -> list[Company]:
         return self.by_contact.get(email) or self.by_domain.get(_domain(email), [])
@@ -277,7 +290,7 @@ class _CRMIndex:
 
 @dataclass
 class _ThreadState:
-    intent: Intent = field(default_factory=lambda: Intent("live", confident=False))
+    intent: Intent = field(default_factory=lambda: Intent("live"))
     changed_on: date = date.min
     unanswered: int = 0
     evidence: list[Evidence] = field(default_factory=list)
@@ -333,6 +346,7 @@ class _ThreadState:
             if intent.kind == "booked" and self.intent.kind == "booked":
                 if intent.extracted.meeting is None:
                     intent.extracted.meeting = self.intent.extracted.meeting
+                    intent.confident = self.intent.confident
             elif intent.kind != "ooo":
                 self.evidence.clear()
             self.intent = intent
