@@ -16,7 +16,7 @@ why neither the CRM row nor the latest sender is enough on its own:
 
 - In [the CRM](../claret-outreach/crm_export.json), Birchar Assure appears as
   C011 and C288 with the same domain. The default assessment finds outreach
-  from U05 and U04, respectively; the [overlap view](../api/main.py#L324)
+  from U05 and U04, respectively; [`get_conflicts`](../api/main.py)
   groups them together. That is a synthetic example, not a Claret incident.
 - Braeon's CRM owner is U08 but the thread is in U02's mailbox. Funding event
   S093 in [the signals export](../claret-outreach/signals.json) gives U02 a

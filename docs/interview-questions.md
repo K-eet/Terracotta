@@ -98,28 +98,33 @@
     It measures status agreement with an AI labeller of the same general
     kind as the AI coding agent used to build the classifier. The shared
     rubric and synthetic templates can produce correlated errors. The
-    last-direction baseline got 37/60 held out, versus 19/40 on the public
+    last-message direction baseline got 37/60 held out, versus 19/40 on the public
     dev set. Neither score assesses real mail, decisions to act, or drafts.
     [Code: evaluator](../claret-outreach/evaluate.py) and
     [holdout protocol.](../claret-outreach/HOLDOUT.md)
 
 13. **What did AI do, and how did you check its work?**
 
-    History credits AI development assistance and the protocol records AI
-    annotation. Tests exercise edge cases; the evaluator checks the real
-    export and compares it with frozen labels and a baseline. That is not
-    a claim about what a person reviewed.
+    The repo records AI assistance with development and AI annotation of the
+    held-out sample. The tests exercise edge cases; the evaluator checks
+    export coverage and scores both the agent and the last-message direction
+    baseline against the labels.
     [Code: agent tests](../tests/test_agent_tdd.py),
     [held-out checks](../tests/test_heldout_eval.py), and
     [AI-use note.](ai-use.md)
+
+    **TODO (Keet):** Add only firsthand details you can verify about what you
+    delegated to AI, what you personally reviewed or changed, and how you checked
+    it. Co-author credits and tests do not establish those details.
 
 14. **What does a thread cost?**
 
     $0 in model charges at runtime: both [assessment](../terracotta/agent/__init__.py)
     and [template drafting](../terracotta/drafting/__init__.py) are local.
     At an assumed $0.05 per CPU-hour, the measured synthetic batch implies
-    about $0.000000013 per thread for assessment and one draft, excluding
-    hosting and review. It is not a production bill.
+    about $0.000000013 per thread for assessment and one draft
+    ($0.0000000052 for assessment alone), excluding hosting and review.
+    It is not a production bill.
     [Measurement and formula.](claret-client-note.md#cost-per-thread)
 
 15. **How would you put it in front of the ten-person team safely?**

@@ -52,12 +52,12 @@ synthetic threads were exported, and prints both scores, confusion matrices
 and any misclassified IDs. CI runs the same command and tests that the
 published scores still match.
 
-| Set | Agent agreement with labels | Agent macro-F1 | Naive accuracy | Naive macro-F1 |
+| Set | Agent agreement with labels | Agent macro-F1 | Last-message direction baseline accuracy | Last-message direction baseline macro-F1 |
 | --- | ---: | ---: | ---: | ---: |
 | Public dev (used during development and in tests) | 40/40 (100.0%) | 1.000 | 19/40 (47.5%) | 0.182 |
 | Held-out sample (60 of the other 210; AI-annotated and frozen before evaluation) | 60/60 | 1.000 | 37/60 (61.7%) | 0.209 |
 
-The naive baseline uses only the latest message's direction: outbound →
+The last-message direction baseline uses only the latest message's direction: outbound →
 `awaiting_reply`, inbound → `live`. It needs no training or content
 and cannot detect the five more specific statuses. Macro-F1 gives each
 of the seven represented statuses equal weight. Dev due dates match 40/40
