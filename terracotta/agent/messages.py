@@ -229,6 +229,11 @@ _BOOKING = re.compile(
 _LIVE = re.compile(
     r"\?|\b(?:happy to (?:chat|talk)|let's talk|come back to you)\b", re.IGNORECASE
 )
+_ACKNOWLEDGMENT = re.compile(
+    r"(?:thanks|thank you)(?: for (?:the update|letting me know))?(?:[,!.] noted)?[.!]*|"
+    r"(?:noted|ok(?:ay)?|got it|understood)(?:[,!.] (?:thanks|thank you))?[.!]*",
+    re.IGNORECASE,
+)
 _RESCHEDULE = re.compile(
     r"\b(?:reschedul(?:e[ds]?|ing)|mov(?:e[ds]?|ing))\b", re.IGNORECASE
 )
@@ -290,6 +295,7 @@ class Intent:
     confident: bool = False
     meeting_date_conflict: bool = False
     reschedules_meeting: bool = False
+    acknowledgment: bool = False
 
 
 def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
@@ -359,4 +365,5 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
         "live",
         confident=bool(_LIVE.search(text)),
         reschedules_meeting=bool(_RESCHEDULE_REQUEST.search(text)),
+        acknowledgment=bool(_ACKNOWLEDGMENT.fullmatch(text)),
     )

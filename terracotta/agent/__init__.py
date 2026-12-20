@@ -434,7 +434,10 @@ class _ThreadState:
 
     def _ignores_intent(self, intent: Intent, item: _Message) -> bool:
         return (
-            (self.booking_cancelled and intent.kind == "live" and not intent.confident)
+            (
+                self.booking_cancelled
+                and (intent.acknowledgment or intent.meeting_date_conflict)
+            )
             or (
                 self.calendar_booking
                 and intent.meeting_date_conflict

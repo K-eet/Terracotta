@@ -546,6 +546,9 @@ def test_late_acceptance_does_not_replace_a_new_invite(
     ("reply", "reinvite_days", "reply_after_start", "calendar_event", "disposition"),
     [
         ("Thanks, noted.", 0, False, "dated_acceptance", "cancelled"),
+        ("Noted, thanks.", 0, False, "undated_acceptance", "cancelled"),
+        ("Please send the deck.", 0, False, "dated_acceptance", None),
+        ("Thanks. Please send the deck.", 0, False, "undated_acceptance", None),
         ("Can we try another day?", 0, False, "dated_acceptance", None),
         ("Can we try another day?", 1, False, "dated_acceptance", None),
         (
@@ -650,40 +653,39 @@ def test_reply_after_cancellation(
         assert thread.status == "live"
         assert thread.next_action.action == "reply"
         assert thread.evidence[-1].source_id == response.id
-        followup = invite.model_copy(
-            update={
-                "id": "calendar-followup",
-                "meetingMessageType": (
-                    "meetingCancelled"
-                    if calendar_event in {"cancellation", "undated_cancellation"}
-                    else "meetingAccepted"
-                ),
-                "sentDateTime": response.sentDateTime + timedelta(minutes=1),
-                "startDateTime": (
-                    None if calendar_event.startswith("undated_") else followup_start
-                ),
-            }
+
+    followup = invite.model_copy(
+        update={
+            "id": "calendar-followup",
+            "meetingMessageType": (
+                "meetingCancelled"
+                if calendar_event in {"cancellation", "undated_cancellation"}
+                else "meetingAccepted"
+            ),
+            "sentDateTime": response.sentDateTime + timedelta(minutes=1),
+            "startDateTime": (
+                None if calendar_event.startswith("undated_") else followup_start
+            ),
+        }
+    )
+    box.value.append(followup)
+    (after_acceptance,) = assess(data, as_of=as_of, rules=Rules())
+    if disposition is None or (not reinvite_days and disposition == "cancelled"):
+        assert after_acceptance == thread
+    else:
+        assert after_acceptance.meeting_disposition == disposition
+        assert after_acceptance.extracted.meeting == followup_start.dateTime
+        assert after_acceptance.next_action.action == (
+            "review_cancellation" if disposition == "cancelled" else "update_crm_stage"
         )
-        box.value.append(followup)
-        (after_acceptance,) = assess(data, as_of=as_of, rules=Rules())
-        if disposition is not None:
-            assert after_acceptance.meeting_disposition == disposition
-            assert after_acceptance.extracted.meeting == followup_start.dateTime
-            assert after_acceptance.next_action.action == (
-                "review_cancellation"
-                if disposition == "cancelled"
-                else "update_crm_stage"
-            )
-            assert response.id in [item.source_id for item in after_acceptance.evidence]
-            assert after_acceptance.evidence[-1].source_id == followup.id
-            if calendar_event == "undated_cancellation":
-                assert [item.source_id for item in after_acceptance.evidence] == [
-                    "reinvite",
-                    response.id,
-                    followup.id,
-                ]
-        else:
-            assert after_acceptance == thread
+        assert response.id in [item.source_id for item in after_acceptance.evidence]
+        assert after_acceptance.evidence[-1].source_id == followup.id
+        if calendar_event == "undated_cancellation":
+            assert [item.source_id for item in after_acceptance.evidence] == [
+                "reinvite",
+                response.id,
+                followup.id,
+            ]
 
 
 @pytest.mark.parametrize(
