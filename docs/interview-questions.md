@@ -1,12 +1,13 @@
 # Interview questions
 
-1. **What problem did you solve, and how did you discover it?**
+1. **What problem does Terracotta address, and where did it come from?**
 
-   The [brief](../claret-outreach/02_Claret_Capital_Outreach_Agent.md) identifies
-   missing follow-up tracking and team coordination after first contact.
+   The [hackathon brief](../claret-outreach/02_Claret_Capital_Outreach_Agent.md)
+   describes Claret Capital Partners' gaps in follow-up tracking and team
+   coordination after first contact.
    The [exports](../claret-outreach/README.md) show stale CRM data and
    duplicate domains. The app turns that into an owner queue and a team
-   overlap view. I have no measured client savings to claim.
+   overlap view. The repo does not measure client savings.
    [Code: `get_queue` and `get_conflicts`.](../api/main.py)
 
 2. **What runs today, and what is deliberately out of scope?**
@@ -107,19 +108,16 @@
     [Code: evaluator](../claret-outreach/evaluate.py) and
     [holdout protocol.](../claret-outreach/HOLDOUT.md)
 
-13. **What did AI do, and how did you check its work?**
+13. **What did AI do, and how was its output checked?**
 
-    The repo records AI assistance with development and AI annotation of the
-    held-out sample. The tests exercise edge cases; the evaluator checks
-    export coverage and scores both the agent and the last-message direction
-    baseline against the labels.
+    Terracotta was a Corgi FDE Hackathon submission. Gabriel Yang wrote the
+    project PRD. Keet Lee gave it to Devin, which wrote the code for the
+    original submission. The repo tests exercise edge cases; the evaluator
+    checks coverage and scores agent and baseline predictions against the
+    labels. The held-out labels came from an AI labeller, not a human.
     [Code: agent tests](../tests/test_agent_tdd.py),
     [held-out checks](../tests/test_heldout_eval.py), and
     [AI-use note.](ai-use.md)
-
-    **TODO (Keet):** Add only firsthand details you can verify about what you
-    delegated to AI, what you personally reviewed or changed, and how you checked
-    it. Co-author credits and tests do not establish those details.
 
 14. **What does a thread cost?**
 

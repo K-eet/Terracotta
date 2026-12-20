@@ -1,8 +1,8 @@
 # Decisions log
 
 These are choices visible in the implementation. The alternatives and reasons
-explain the trade-offs in the code and brief; they are not a record of
-discussions with Claret or experiments that were not run.
+explain trade-offs from the code and hackathon brief; they do not describe
+Keet's personal design process or discussions with Claret.
 
 | Implemented choice | Alternative not taken, and why | Code |
 | --- | --- | --- |

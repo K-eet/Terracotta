@@ -1,5 +1,12 @@
 # How AI was used and how its output was verified
 
+## How the original submission was built
+
+Terracotta was a submission to the Corgi FDE Hackathon. Gabriel Yang wrote
+the project PRD, *Claret outreach follow-up agent: PRD*. Keet Lee gave that
+PRD to Devin, an AI coding agent, which wrote the code for the original
+submission. That is Keet's account of how the project started.
+
 ## What the repo records
 
 - **Development.** The [agent implementation commit](https://github.com/K-eet/Terracotta/commit/26ecd8e)
@@ -61,7 +68,3 @@ See the [README caveats](../README.md#status-evaluation) and the
 [holdout protocol](../claret-outreach/HOLDOUT.md). This is not an independent
 human benchmark and does not measure real-inbox accuracy, action safety, or
 draft quality.
-
-**TODO (Keet):** Add only firsthand details you can verify about what you
-delegated to AI, what you personally reviewed or changed, and how you checked
-it. Co-author credits and tests do not establish those details.

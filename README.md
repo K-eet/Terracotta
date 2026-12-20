@@ -1,5 +1,8 @@
 # Terracotta
-AI follow-up agent for outreach teams. Reads outreach email, tracks the status of every thread, sets the next action and drafts follow-ups for human approval, with a team view of pipeline and conflicts. Built at the Algosoup FDE Hackathon for Claret Capital Partners.
+Terracotta reads outreach email, tracks thread status, sets next actions, and
+drafts follow-ups for human review. It was a Corgi FDE Hackathon submission
+for the [Claret Capital Partners challenge](claret-outreach/02_Claret_Capital_Outreach_Agent.md),
+not a client deployment. See [how Devin was used to build it](docs/ai-use.md#how-the-original-submission-was-built).
 
 ## Quickstart
 

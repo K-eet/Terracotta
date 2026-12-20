@@ -1,9 +1,14 @@
 # Claret Capital Partners: outreach follow-up
 
+This note is written for the Claret Capital Partners challenge at the Corgi
+FDE Hackathon. It describes the submission and a proposed rollout, not a
+record of a client engagement.
+
 ## What the brief and data show
 
-Claret's [challenge brief](../claret-outreach/02_Claret_Capital_Outreach_Agent.md)
-describes ten people doing outreach in Outlook and tracking prospects in a CRM.
+The [hackathon challenge brief](../claret-outreach/02_Claret_Capital_Outreach_Agent.md)
+describes a ten-person Claret team doing outreach in Outlook and tracking
+prospects in a CRM.
 After the first email there is no shared list of unanswered threads, no reminder
 when a follow-up is due, and no reliable way to see who else is contacting the
 same company. The brief estimates roughly half a day per person per week. That
