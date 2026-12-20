@@ -1,0 +1,20 @@
+{
+  "A matching acceptance can confirm the outstanding structured invite; cite that invite and the current exchange.": [
+    ["reschedule-move-Friday-True-old",4,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","295f04ee9c351848"]],
+    ["reschedule-move-Tuesday-True-old",4,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","9973fb6840fdb1a0"]],
+    ["reschedule-confirmed-move-Tuesday-True-old",4,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","475c66915b5a9eeb"]],
+    ["reschedule-recap-Tuesday-True-old",4,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","f04bab2248b54403"]]
+  ],
+  "Without a matching pending invite, an acceptance leaves the live reply and its current evidence unchanged.": [
+    ["reschedule-move-Friday-True-new",4,["awaiting_reply",null,null,"follow_up","9184427e66070ffc"]],
+    ["reschedule-move-Tuesday-True-new",4,["awaiting_reply",null,null,"follow_up","dd8a626c66efbc79"]],
+    ["reschedule-confirmed-move-Tuesday-True-new",4,["live",null,null,"reply","a2132eb432535d69"]],
+    ["reschedule-recap-Tuesday-True-new",4,["live",null,null,"reply","a78ec977ace9fa47"]],
+    ["reschedule-deadline-date-Tuesday",3,["live",null,null,"reply","1b7280b29eb66975"]],
+    ["reschedule-deadline-weekday-Tuesday",3,["live",null,null,"reply","bec7c742f5159348"]],
+    ["reschedule-deadline-preamble-Tuesday",3,["live",null,null,"reply","45dd08eba3674cb4"]],
+    ["reschedule-deadline-availability-Tuesday",3,["live",null,null,"reply","53888dae96841a75"]],
+    ["reschedule-deadline-availability-to-send-Tuesday",3,["live",null,null,"reply","2068e704f812f4e7"]],
+    ["reschedule-agenda-recap-Tuesday",3,["live",null,null,"reply","5a255482b4bf3e61"]]
+  ]
+}

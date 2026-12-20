@@ -67,6 +67,27 @@ later shares a previously bare ID, the thread's URL changes to use the
 mailbox-qualified `~` form. Drafts and simulated sends still use the owner and
 original provider thread ID in storage.
 
+Meeting status preserves the historical booking for evaluation. The pipeline
+counts live conversations and bookings dated on or after the assessment date
+as active. Past, cancelled and undated bookings are not active. A structured
+cancellation applies to the current booking in its thread; when both start
+times are available, they must agree. This does not reconcile a calendar feed
+or infer a cancellation from email prose.
+The message model does not link acceptances to individual invites. An undated
+replacement stays undated if an acceptance only supplies a previously cancelled
+start time. Conversely, a late acceptance meant for the cancelled invite can
+pick up or confirm an explicitly re-invited time.
+An intervening out-of-office message can prevent an undated acceptance from inheriting a known invite time.
+Written confirmations can replace a live agenda request, including requests with
+a deadline or combined with a move. A conflicting recap can replace reply
+evidence even when the later acceptance itself is ignored. Written moves do not
+retire or replace structured invites. After a written move with a conflicting
+weekday, if the only pending invite is for the old time, a dated acceptance of
+the new time leaves a live prospect reply open. Unrelated wording (such as “we
+moved offices”) can make a prospect's date-conflicting recap look like a
+reschedule.
+Time zones in free-text confirmations are not parsed; a same-clock match can pair different instants.
+
 | Method and path | Contract |
 | --- | --- |
 | GET `/api/health` | Ready after required exports validate and a SQLite write succeeds and is rolled back; 503 if storage is unavailable |

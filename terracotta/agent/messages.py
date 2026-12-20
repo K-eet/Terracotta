@@ -6,6 +6,7 @@ from typing import Literal
 
 from terracotta.contracts import Extracted, ReferredContact
 from terracotta.dataset import GraphMessage
+from terracotta.message_text import message_text
 
 _MONTHS = {name.lower(): index for index, name in enumerate(month_name) if name}
 _MONTH_PATTERN = "|".join(_MONTHS)
@@ -183,8 +184,20 @@ _BOOKING = re.compile(
 _LIVE = re.compile(
     r"\?|\b(?:happy to (?:chat|talk)|let's talk|come back to you)\b", re.IGNORECASE
 )
+_ACKNOWLEDGMENT = re.compile(
+    r"(?:thanks|thank you)(?: for (?:the update|letting me know))?(?:[,!.] noted)?[.!]*|"
+    r"(?:noted|ok(?:ay)?|got it|understood)(?:[,!.] (?:thanks|thank you))?[.!]*",
+    re.IGNORECASE,
+)
+_SIGN_OFFS = {"best,", "best regards,", "kind regards,", "regards,", "thanks,"}
 _RESCHEDULE = re.compile(
     r"\b(?:reschedul(?:e[ds]?|ing)|mov(?:e[ds]?|ing))\b", re.IGNORECASE
+)
+_RESCHEDULE_REQUEST = re.compile(
+    r"(?:^|[.!?]\s+)(?:(?:sorry,\s+)?i (?:can['’]t|cannot) make it(?=[.!?]|$)|"
+    r"(?:can|could) we (?:reschedule\b|move (?:it|the (?:meeting|call|slot))\b|"
+    r"try another (?:day|time)\b))",
+    re.IGNORECASE,
 )
 _BARE_CONFIRMATION = {"confirmed.", "that works."}
 _BARE_MEETING_SLOT = re.compile(
@@ -224,11 +237,21 @@ def _confirmed_meeting_time(text: str, sent: date) -> tuple[datetime, bool] | No
 
 @dataclass
 class Intent:
-    kind: Literal["bounce", "ooo", "referred", "declined", "deferred", "booked", "live"]
+    kind: Literal[
+        "bounce",
+        "ooo",
+        "referred",
+        "declined",
+        "deferred",
+        "booked",
+        "cancelled",
+        "live",
+    ]
     extracted: Extracted = field(default_factory=Extracted)
     confident: bool = False
     meeting_date_conflict: bool = False
     reschedules_meeting: bool = False
+    acknowledgment: bool = False
 
 
 def _confirmed_meeting_intent(text: str, sent: date) -> Intent | None:
@@ -249,8 +272,30 @@ def is_delivery_failure(message: GraphMessage, text: str) -> bool:
     return bool(_BOUNCE.search(message.subject) or _BOUNCE.search(text))
 
 
+def _is_acknowledgment(message: GraphMessage, text: str) -> bool:
+    if _ACKNOWLEDGMENT.fullmatch(text):
+        return True
+    if not _ACKNOWLEDGMENT.match(text):
+        return False
+    lines = [
+        line.strip() for line in message_text(message).splitlines() if line.strip()
+    ]
+    if len(lines) < 3 or lines[-2].casefold() not in _SIGN_OFFS:
+        return False
+    name = lines[-1]
+    sender = message.from_.emailAddress.name
+    if name.casefold() != sender.strip().casefold() and not (
+        name.isalpha() and name.istitle()
+    ):
+        return False
+    return bool(_ACKNOWLEDGMENT.fullmatch(" ".join(lines[:-2])))
+
+
 def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent | None:
     sent = message.sentDateTime.date()
+    if message.meetingMessageType == "meetingCancelled":
+        start = message.startDateTime
+        return Intent("cancelled", Extracted(meeting=start.dateTime if start else None))
     if message.meetingMessageType in BOOKING_EVENT_TYPES:
         start = message.startDateTime
         return Intent(
@@ -292,5 +337,8 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
             confident=True,
         )
     return _confirmed_meeting_intent(text, sent) or Intent(
-        "live", confident=bool(_LIVE.search(text))
+        "live",
+        confident=bool(_LIVE.search(text)),
+        reschedules_meeting=bool(_RESCHEDULE_REQUEST.search(text)),
+        acknowledgment=_is_acknowledgment(message, text),
     )

@@ -14,6 +14,8 @@ from terracotta.agent.messages import (
 )
 from terracotta.contracts import (
     Evidence,
+    Extracted,
+    MeetingDisposition,
     NextAction,
     Rules,
     SimulatedSend,
@@ -86,6 +88,7 @@ def assess(
             company_domain=company.domain if company else domain,
             contact_email=contact,
             status=status,
+            meeting_disposition=state.meeting_disposition(as_of),
             next_action=action,
             evidence=state.evidence,
             extracted=state.intent.extracted,
@@ -287,13 +290,43 @@ class _CRMIndex:
         return self.by_contact.get(email) or self.by_domain.get(_domain(email), [])
 
 
+def _same_meeting_start(first: datetime, second: datetime) -> bool:
+    if first.utcoffset() is None or second.utcoffset() is None:
+        return first.replace(tzinfo=None) == second.replace(tzinfo=None)
+    return first == second
+
+
+@dataclass(frozen=True)
+class _PendingInvite:
+    start: datetime | None
+    evidence: Evidence
+
+
 @dataclass
 class _ThreadState:
     intent: Intent = field(default_factory=lambda: Intent("live"))
     changed_on: date = date.min
     unanswered: int = 0
+    live_prospect_reply: bool = False
     evidence: list[Evidence] = field(default_factory=list)
     calendar_booking: bool = False
+    pending_invite: _PendingInvite | None = None
+    booking_cancelled: bool = False
+    retired_starts: list[datetime] = field(default_factory=list)
+    cancelled_start: datetime | None = None
+
+    def _was_retired(self, meeting: datetime) -> bool:
+        return any(_same_meeting_start(meeting, start) for start in self.retired_starts)
+
+    def meeting_disposition(self, as_of: date) -> MeetingDisposition | None:
+        if self.intent.kind != "booked":
+            return None
+        if self.booking_cancelled:
+            return "cancelled"
+        meeting = self.intent.extracted.meeting
+        if meeting is None:
+            return "unknown"
+        return "past" if meeting.date() < as_of else "upcoming"
 
     def consume_simulated(self, item: _SimulatedMessage) -> None:
         send = item.send
@@ -309,9 +342,173 @@ class _ThreadState:
             )
         )
 
+    def _current_start(self) -> datetime | None:
+        return (
+            self.cancelled_start
+            if self.booking_cancelled
+            else self.intent.extracted.meeting
+        )
+
+    def _record_cancellation(self, start: datetime | None) -> bool:
+        current_start = self._current_start()
+        pending = self.pending_invite
+        if pending is not None and (
+            start is None
+            or (
+                not self._was_retired(start)
+                if pending.start is None
+                else _same_meeting_start(start, pending.start)
+            )
+        ):
+            if self.intent.kind == "live":
+                current_start = pending.start or start
+                if (
+                    start is None
+                    and current_start is not None
+                    and pending.evidence not in self.evidence
+                ):
+                    self.evidence.insert(0, pending.evidence)
+                self.intent = Intent(
+                    "booked",
+                    Extracted(meeting=current_start),
+                    confident=current_start is not None,
+                )
+        if self.intent.kind != "booked" or (
+            start is not None
+            and current_start is not None
+            and not _same_meeting_start(start, current_start)
+        ):
+            return False
+        self.pending_invite = None
+        self.live_prospect_reply = False
+        self.booking_cancelled = True
+        self.cancelled_start = start or current_start
+        if self.cancelled_start is not None:
+            self.retired_starts.append(self.cancelled_start)
+        return True
+
+    def _matching_pending_invite(
+        self, start: datetime | None, sent_on: date
+    ) -> _PendingInvite | None:
+        pending = self.pending_invite
+        if pending is None:
+            return None
+        if pending.start is None:
+            if start is None or start.date() < sent_on or self._was_retired(start):
+                return None
+        elif pending.start.date() < sent_on or (
+            start is not None and not _same_meeting_start(start, pending.start)
+        ):
+            return None
+        return pending
+
+    def _ignores_acceptance(
+        self, start: datetime | None, pending: _PendingInvite | None
+    ) -> bool:
+        if self.live_prospect_reply and pending is None:
+            return True
+        current_start = self._current_start()
+        if start is None:
+            return self.booking_cancelled
+        same_slot = current_start is not None and _same_meeting_start(
+            start, current_start
+        )
+        if self.booking_cancelled and (current_start is None or same_slot):
+            return True
+        return pending is None and not same_slot and self._was_retired(start)
+
+    def _track_booking(
+        self, intent: Intent, item: _Message, evidence: Evidence
+    ) -> None:
+        message = item.message
+        if message.meetingMessageType == "meetingRequest":
+            self.pending_invite = _PendingInvite(intent.extracted.meeting, evidence)
+        elif intent.kind != "live" or (
+            not item.outbound and intent.reschedules_meeting
+        ):
+            self.pending_invite = None
+        if intent.kind != "booked":
+            self.calendar_booking = False
+        elif message.meetingMessageType in BOOKING_EVENT_TYPES:
+            self.calendar_booking = True
+
+    def _ignores_intent(self, intent: Intent, item: _Message) -> bool:
+        return (
+            (
+                self.booking_cancelled
+                and (intent.acknowledgment or intent.meeting_date_conflict)
+            )
+            or (
+                self.calendar_booking
+                and intent.meeting_date_conflict
+                and (item.outbound or not intent.reschedules_meeting)
+            )
+            or (
+                intent.kind in {"bounce", "ooo"}
+                and self.intent.kind
+                in {
+                    "booked",
+                    "deferred",
+                    "referred",
+                    "declined",
+                }
+            )
+        )
+
+    def _apply_intent(
+        self,
+        intent: Intent,
+        item: _Message,
+        evidence: Evidence,
+        pending: _PendingInvite | None,
+    ) -> None:
+        self._track_booking(intent, item, evidence)
+        if (
+            intent.kind == "booked"
+            and self.intent.kind == "booked"
+            and not self.booking_cancelled
+        ):
+            if intent.extracted.meeting is None:
+                intent.extracted.meeting = self.intent.extracted.meeting
+                intent.confident = self.intent.confident
+        elif pending is not None:
+            if pending.evidence not in self.evidence:
+                self.evidence.insert(0, pending.evidence)
+        elif intent.kind != "ooo":
+            self.evidence.clear()
+        self.booking_cancelled = False
+        self.intent = intent
+        if intent.kind != "live":
+            self.live_prospect_reply = False
+        elif not item.outbound and not intent.meeting_date_conflict:
+            self.live_prospect_reply = True
+        if intent.kind != "ooo":
+            self.unanswered = 0
+
+    def _record_intent(
+        self, intent: Intent, item: _Message, evidence: Evidence
+    ) -> bool:
+        message = item.message
+        if self._ignores_intent(intent, item):
+            return False
+        pending = None
+        if message.meetingMessageType == "meetingAccepted":
+            start = intent.extracted.meeting
+            pending = self._matching_pending_invite(start, message.sentDateTime.date())
+            if self._ignores_acceptance(start, pending):
+                return False
+            if start is None and pending is not None and pending.start is not None:
+                intent.extracted.meeting = pending.start
+                intent.confident = True
+        self._apply_intent(intent, item, evidence, pending)
+        return True
+
     def consume(self, item: _Message, text: str) -> None:
         message = item.message
         intent = read_intent(message, text, outbound=item.outbound)
+        evidence = Evidence(
+            kind="message", source_id=message.id, excerpt=text[:500] or message.subject
+        )
         if intent is None:
             if not item.outbound or message.meetingMessageType:
                 return
@@ -324,41 +521,13 @@ class _ThreadState:
                 return
             self.intent = Intent("live")
             self.unanswered += 1
-        else:
-            if (
-                self.calendar_booking
-                and intent.meeting_date_conflict
-                and (item.outbound or not intent.reschedules_meeting)
-            ):
+        elif intent.kind == "cancelled":
+            if not self._record_cancellation(intent.extracted.meeting):
                 return
-            if intent.kind in {"bounce", "ooo"} and self.intent.kind in {
-                "booked",
-                "deferred",
-                "referred",
-                "declined",
-            }:
-                return
-            if intent.kind != "booked":
-                self.calendar_booking = False
-            elif message.meetingMessageType in BOOKING_EVENT_TYPES:
-                self.calendar_booking = True
-            if intent.kind == "booked" and self.intent.kind == "booked":
-                if intent.extracted.meeting is None:
-                    intent.extracted.meeting = self.intent.extracted.meeting
-                    intent.confident = self.intent.confident
-            elif intent.kind != "ooo":
-                self.evidence.clear()
-            self.intent = intent
-            if intent.kind != "ooo":
-                self.unanswered = 0
+        elif not self._record_intent(intent, item, evidence):
+            return
         self.changed_on = message.sentDateTime.date()
-        self.evidence.append(
-            Evidence(
-                kind="message",
-                source_id=message.id,
-                excerpt=text[:500] or message.subject,
-            )
-        )
+        self.evidence.append(evidence)
 
 
 _LEGAL_SUFFIXES = {
@@ -431,6 +600,12 @@ def _next_action(
             reason="The last outreach message has not received a reply.",
         )
     if intent.kind == "booked":
+        if state.booking_cancelled:
+            return "meeting_booked", NextAction(
+                action="review_cancellation",
+                due_date=as_of,
+                reason="A cancellation was recorded. Check the calendar and CRM before following up.",
+            )
         return "meeting_booked", NextAction(
             action="update_crm_stage",
             due_date=as_of,

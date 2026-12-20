@@ -117,6 +117,7 @@ const threads: ThreadAssessment[] = scenarios.map(
     company_domain,
     contact_email,
     status,
+    meeting_disposition: status === "meeting_booked" ? "upcoming" : null,
     next_action: { action, due_date, reason },
     confidence: i === 3 ? "low" : "high",
     extracted: {
@@ -206,6 +207,7 @@ function draftEnvelope(
       "close_and_suppress",
       "fix_address",
       "close_or_try_other_contact",
+      "review_cancellation",
     ].includes(action)
   )
     return { kind: "note", to_email: null, subject: "Review note" };
@@ -280,6 +282,7 @@ export async function demoRequest(
           ...thread,
           thread_id: id,
           contact_email: sent.to_email,
+          meeting_disposition: null,
           confidence: "high",
           extracted: {
             meeting: null,

@@ -1,4 +1,5 @@
 from datetime import UTC, date, datetime, timedelta
+from itertools import product
 from random import Random
 
 import pytest
@@ -6,7 +7,8 @@ import pytest
 from terracotta.agent import add_working_days, assess
 from terracotta.agent.messages import read_intent
 from terracotta.contracts import Rules, SimulatedSend
-from terracotta.dataset import Address, Dataset, Recipient
+from terracotta.dataset import Address, Dataset, GraphTime, MessageBody, Recipient
+from terracotta.drafting import draft_target
 from tests.conftest import Label
 
 
@@ -295,6 +297,640 @@ def test_booked_follow_up_without_time_preserves_meeting_confidence(
     assert (after.status, after.confidence) == ("meeting_booked", "high")
     assert after.extracted.meeting == before.extracted.meeting
     assert follow_up.id in {item.source_id for item in after.evidence}
+
+
+@pytest.mark.parametrize("include_start", [True, False])
+def test_structured_cancellation_preserves_historical_booking(
+    dataset: Dataset, include_start: bool
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box, invite = next(
+        (box, message)
+        for box in data.mailbox.mailboxes
+        for message in box.value
+        if message.meetingMessageType == "meetingRequest"
+        and message.startDateTime is not None
+        and message.startDateTime.dateTime.date() > message.sentDateTime.date()
+    )
+    start = invite.startDateTime
+    assert start is not None
+    cancellation = invite.model_copy(
+        update={
+            "id": "cancellation",
+            "meetingMessageType": "meetingCancelled",
+            "sentDateTime": invite.sentDateTime + timedelta(days=1),
+            "startDateTime": start if include_start else None,
+        }
+    )
+    data.mailbox.mailboxes = [box]
+    box.value = [invite]
+    meeting_day = start.dateTime.date()
+
+    (on_meeting_day,) = assess(data, as_of=meeting_day, rules=Rules())
+    (after_meeting_day,) = assess(
+        data, as_of=meeting_day + timedelta(days=1), rules=Rules()
+    )
+    assert on_meeting_day.meeting_disposition == "upcoming"
+    assert after_meeting_day.meeting_disposition == "past"
+
+    box.value.append(cancellation)
+    (thread,) = assess(data, as_of=cancellation.sentDateTime.date(), rules=Rules())
+
+    assert thread.status == "meeting_booked"
+    assert thread.meeting_disposition == "cancelled"
+    assert thread.next_action.action == "review_cancellation"
+    assert draft_target(thread) == ("note", None)
+    assert [item.source_id for item in thread.evidence] == [invite.id, cancellation.id]
+
+
+@pytest.mark.parametrize("cancelled_hour", [14, 15])
+def test_structured_cancellation_matches_text_confirmation_by_clock_time(
+    dataset: Dataset, cancelled_hour: int
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box = data.mailbox.mailboxes[0]
+    data.mailbox.mailboxes = [box]
+    confirmation = box.value[0].model_copy(
+        update={
+            "meetingMessageType": None,
+            "sentDateTime": datetime(2026, 12, 10, 10, tzinfo=UTC),
+            "body": MessageBody(
+                contentType="text", content="Confirmed for 14 December at 2pm."
+            ),
+        }
+    )
+    cancellation = confirmation.model_copy(
+        update={
+            "id": "cancellation",
+            "meetingMessageType": "meetingCancelled",
+            "sentDateTime": datetime(2026, 12, 11, 10, tzinfo=UTC),
+            "startDateTime": GraphTime(
+                dateTime=datetime(2026, 12, 14, cancelled_hour, tzinfo=UTC),
+                timeZone="UTC",
+            ),
+        }
+    )
+    box.value = [confirmation]
+    as_of = cancellation.sentDateTime.date()
+    (before,) = assess(data, as_of=as_of, rules=Rules())
+    assert before.extracted.meeting == datetime(2026, 12, 14, 14)
+    assert before.meeting_disposition == "upcoming"
+
+    box.value.append(cancellation)
+    (after,) = assess(data, as_of=as_of, rules=Rules())
+
+    assert after.status == "meeting_booked"
+    if cancelled_hour == 14:
+        assert after.meeting_disposition == "cancelled"
+        assert after.next_action.action == "review_cancellation"
+        assert after.evidence[-1].source_id == cancellation.id
+    else:
+        assert after.meeting_disposition == "upcoming"
+        assert after.next_action.action == "update_crm_stage"
+
+
+@pytest.mark.parametrize("acceptance_has_start", [True, False])
+@pytest.mark.parametrize("replacement_has_start", [True, False])
+def test_late_acceptance_does_not_reinstate_a_cancelled_meeting(
+    dataset: Dataset, acceptance_has_start: bool, replacement_has_start: bool
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box, invite = next(
+        (box, message)
+        for box in data.mailbox.mailboxes
+        for message in box.value
+        if message.meetingMessageType == "meetingRequest"
+        and message.startDateTime is not None
+        and message.startDateTime.dateTime.date() > message.sentDateTime.date()
+    )
+    start = invite.startDateTime
+    assert start is not None
+    data.mailbox.mailboxes = [box]
+    cancellation = invite.model_copy(
+        update={
+            "id": "cancellation",
+            "meetingMessageType": "meetingCancelled",
+            "sentDateTime": invite.sentDateTime + timedelta(minutes=1),
+        }
+    )
+    acceptance = invite.model_copy(
+        update={
+            "id": "late-acceptance",
+            "meetingMessageType": "meetingAccepted",
+            "sentDateTime": invite.sentDateTime + timedelta(minutes=2),
+            "startDateTime": start if acceptance_has_start else None,
+        }
+    )
+    box.value = [invite, cancellation, acceptance]
+    as_of = start.dateTime.date()
+    (cancelled,) = assess(data, as_of=as_of, rules=Rules())
+
+    assert cancelled.status == "meeting_booked"
+    assert cancelled.meeting_disposition == "cancelled"
+    assert cancelled.next_action.action == "review_cancellation"
+    assert [item.source_id for item in cancelled.evidence] == [
+        invite.id,
+        cancellation.id,
+    ]
+
+    replacement = invite.model_copy(
+        update={
+            "id": "replacement-invite",
+            "sentDateTime": invite.sentDateTime + timedelta(minutes=3),
+            "startDateTime": start.model_copy(
+                update={"dateTime": start.dateTime + timedelta(days=1)}
+            )
+            if replacement_has_start
+            else None,
+        }
+    )
+    box.value.append(replacement)
+    (booked,) = assess(data, as_of=as_of, rules=Rules())
+    if replacement_has_start:
+        assert booked.meeting_disposition == "upcoming"
+        assert booked.next_action.action == "update_crm_stage"
+    else:
+        assert booked.meeting_disposition == "unknown"
+        assert booked.extracted.meeting is None
+        assert booked.next_action.due_date == as_of
+
+
+@pytest.mark.parametrize("second_cancellation", [False, True])
+@pytest.mark.parametrize("rebooked_has_start", [True, False])
+def test_late_acceptance_does_not_replace_a_new_invite(
+    dataset: Dataset, second_cancellation: bool, rebooked_has_start: bool
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box = data.mailbox.mailboxes[0]
+    data.mailbox.mailboxes = [box]
+    sent = datetime(2026, 12, 10, 10, tzinfo=UTC)
+    first_start = GraphTime(dateTime=sent + timedelta(days=1), timeZone="UTC")
+    next_start = GraphTime(dateTime=sent + timedelta(days=2), timeZone="UTC")
+    invite = box.value[0].model_copy(
+        update={
+            "meetingMessageType": "meetingRequest",
+            "sentDateTime": sent,
+            "startDateTime": first_start,
+        }
+    )
+    cancelled = invite.model_copy(
+        update={"id": "cancelled", "meetingMessageType": "meetingCancelled"}
+    )
+    replacement = invite.model_copy(
+        update={"id": "replacement", "startDateTime": next_start}
+    )
+    late = invite.model_copy(
+        update={"id": "late", "meetingMessageType": "meetingAccepted"}
+    )
+    replacement_cancelled = cancelled.model_copy(
+        update={"id": "replacement-cancelled", "startDateTime": next_start}
+    )
+    messages = [invite, cancelled, replacement]
+    if second_cancellation:
+        messages.append(replacement_cancelled)
+        next_start = GraphTime(dateTime=sent + timedelta(days=3), timeZone="UTC")
+        messages.append(
+            invite.model_copy(update={"id": "third", "startDateTime": next_start})
+        )
+    messages.append(late)
+    box.value = [
+        message.model_copy(update={"sentDateTime": sent + timedelta(minutes=i)})
+        for i, message in enumerate(messages)
+    ]
+    (booked,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert booked.extracted.meeting == next_start.dateTime
+    assert booked.meeting_disposition == "upcoming"
+    assert late.id not in [item.source_id for item in booked.evidence]
+
+    box.value.append(
+        cancelled.model_copy(
+            update={
+                "id": "final-cancellation",
+                "startDateTime": next_start,
+                "sentDateTime": sent + timedelta(minutes=len(messages)),
+            }
+        )
+    )
+    (booked,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert booked.meeting_disposition == "cancelled"
+
+    box.value.extend(
+        [
+            invite.model_copy(
+                update={
+                    "id": "rebooked",
+                    "sentDateTime": sent + timedelta(minutes=len(messages) + 1),
+                    "startDateTime": first_start if rebooked_has_start else None,
+                }
+            ),
+            late.model_copy(
+                update={
+                    "id": "rebooked-acceptance",
+                    "sentDateTime": sent + timedelta(minutes=len(messages) + 2),
+                }
+            ),
+        ]
+    )
+    (booked,) = assess(data, as_of=sent.date(), rules=Rules())
+    if rebooked_has_start:
+        assert booked.extracted.meeting == first_start.dateTime
+        assert booked.meeting_disposition == "upcoming"
+        assert booked.evidence[-1].source_id == "rebooked-acceptance"
+    else:
+        assert booked.meeting_disposition == "unknown"
+        assert booked.extracted.meeting is None
+        assert "rebooked-acceptance" not in [item.source_id for item in booked.evidence]
+
+
+@pytest.mark.parametrize(
+    ("reply", "reinvite_days", "reply_after_start", "calendar_event", "disposition"),
+    [
+        ("Thanks, noted.", 0, False, "dated_acceptance", "cancelled"),
+        ("Thanks, noted.\n\nBest,\nSam", 0, False, "dated_acceptance", "cancelled"),
+        (
+            "Thanks, noted.\n\nBest,\nSam\n\n> Please send the deck.",
+            0,
+            False,
+            "undated_acceptance",
+            "cancelled",
+        ),
+        ("Noted, thanks.", 0, False, "undated_acceptance", "cancelled"),
+        ("Please send the deck.", 0, False, "dated_acceptance", None),
+        ("Thanks. Please send the deck.", 0, False, "undated_acceptance", None),
+        (
+            "Thanks. Please send the deck.\n\nBest,\nSam",
+            0,
+            False,
+            "undated_acceptance",
+            None,
+        ),
+        ("Can we try another day?", 0, False, "dated_acceptance", None),
+        ("Can we try another day?", 1, False, "dated_acceptance", None),
+        (
+            "I can't make it. Are you free Monday instead?",
+            1,
+            False,
+            "dated_acceptance",
+            None,
+        ),
+        (
+            "Sorry, I can't make it. Are you free Monday instead?",
+            1,
+            False,
+            "dated_acceptance",
+            None,
+        ),
+        (
+            "If I can't make it, I'll let you know.",
+            1,
+            False,
+            "dated_acceptance",
+            "upcoming",
+        ),
+        ("Could you send an agenda?", 1, False, "dated_acceptance", "upcoming"),
+        ("Could you send the slides?", 1, True, "dated_acceptance", None),
+        ("Could you send the slides?", 1, True, "undated_acceptance", None),
+        ("Could you send an agenda?", 1, False, "cancellation", "cancelled"),
+        ("Could you send an agenda?", 1, False, "undated_cancellation", "cancelled"),
+        ("Could you send an agenda?", 2, False, "cancellation", "cancelled"),
+        ("Could you send an agenda?", 1, False, "undated_acceptance", "upcoming"),
+    ],
+)
+def test_reply_after_cancellation(
+    dataset: Dataset,
+    reply: str,
+    reinvite_days: int,
+    reply_after_start: bool,
+    calendar_event: str,
+    disposition: str | None,
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box = data.mailbox.mailboxes[0]
+    data.mailbox.mailboxes = [box]
+    sent = datetime(2026, 12, 10, 10, tzinfo=UTC)
+    invite = box.value[0].model_copy(
+        update={
+            "meetingMessageType": "meetingRequest",
+            "sentDateTime": sent,
+            "startDateTime": GraphTime(
+                dateTime=sent + timedelta(days=1), timeZone="UTC"
+            ),
+        }
+    )
+    cancellation = invite.model_copy(
+        update={
+            "id": "cancellation",
+            "meetingMessageType": "meetingCancelled",
+            "sentDateTime": sent + timedelta(minutes=1),
+        }
+    )
+    inbox = next(f.id for f in box.mailFolders if f.wellKnownName == "inbox")
+    response = invite.model_copy(
+        update={
+            "id": "prospect-reply",
+            "meetingMessageType": None,
+            "parentFolderId": inbox,
+            "subject": reply,
+            "body": invite.body.model_copy(update={"content": reply}),
+            "sentDateTime": sent + timedelta(minutes=2),
+        }
+    )
+    box.value = [invite, cancellation]
+    followup_start = GraphTime(
+        dateTime=sent + timedelta(days=reinvite_days or 1), timeZone="UTC"
+    )
+    if reinvite_days:
+        box.value.append(
+            invite.model_copy(
+                update={
+                    "id": "reinvite",
+                    "sentDateTime": response.sentDateTime,
+                    "startDateTime": followup_start,
+                }
+            )
+        )
+        response.sentDateTime += timedelta(minutes=1)
+    if reply_after_start:
+        response.sentDateTime += timedelta(days=reinvite_days + 1)
+    box.value.append(response)
+
+    as_of = response.sentDateTime.date()
+    (thread,) = assess(data, as_of=as_of, rules=Rules())
+    if not reinvite_days and disposition == "cancelled":
+        assert thread.meeting_disposition == "cancelled"
+        assert thread.next_action.action == "review_cancellation"
+        assert [item.source_id for item in thread.evidence] == [
+            invite.id,
+            cancellation.id,
+        ]
+    else:
+        assert thread.meeting_disposition is None
+        assert thread.status == "live"
+        assert thread.next_action.action == "reply"
+        assert thread.evidence[-1].source_id == response.id
+
+    followup = invite.model_copy(
+        update={
+            "id": "calendar-followup",
+            "meetingMessageType": (
+                "meetingCancelled"
+                if calendar_event in {"cancellation", "undated_cancellation"}
+                else "meetingAccepted"
+            ),
+            "sentDateTime": response.sentDateTime + timedelta(minutes=1),
+            "startDateTime": (
+                None if calendar_event.startswith("undated_") else followup_start
+            ),
+        }
+    )
+    box.value.append(followup)
+    (after_acceptance,) = assess(data, as_of=as_of, rules=Rules())
+    if disposition is None or (not reinvite_days and disposition == "cancelled"):
+        assert after_acceptance == thread
+    else:
+        assert after_acceptance.meeting_disposition == disposition
+        assert after_acceptance.extracted.meeting == followup_start.dateTime
+        assert after_acceptance.next_action.action == (
+            "review_cancellation" if disposition == "cancelled" else "update_crm_stage"
+        )
+        assert response.id in [item.source_id for item in after_acceptance.evidence]
+        assert after_acceptance.evidence[-1].source_id == followup.id
+        if calendar_event == "undated_cancellation":
+            assert [item.source_id for item in after_acceptance.evidence] == [
+                "reinvite",
+                response.id,
+                followup.id,
+            ]
+
+
+@pytest.mark.parametrize(
+    ("history", "reschedules", "time_passes", "accepts", "rep_replies"),
+    list(
+        product(
+            (
+                "no_invite",
+                "invite",
+                "undated_invite",
+                "confirmed",
+                "cancelled",
+                "same_slot",
+                "new_slot",
+                "undated_replacement",
+            ),
+            (False, True),
+            ("before_reply", "before_acceptance", "not_yet"),
+            ("undated", "original", "different", "unrelated"),
+            (False, True),
+        )
+    )
+    + [
+        ("outreach_only", False, time_passes, accepts, False)
+        for time_passes, accepts in product(
+            ("before_reply", "before_acceptance", "not_yet"),
+            ("original", "different", "unrelated"),
+        )
+    ],
+)
+def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
+    dataset: Dataset,
+    history: str,
+    reschedules: bool,
+    time_passes: str,
+    accepts: str,
+    rep_replies: bool,
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box = data.mailbox.mailboxes[0]
+    data.mailbox.mailboxes = [box]
+    template = box.value[0]
+    inbox = next(f.id for f in box.mailFolders if f.wellKnownName == "inbox")
+    sent_items = next(f.id for f in box.mailFolders if f.wellKnownName == "sentitems")
+    sent = datetime(2026, 12, 10, 10, tzinfo=UTC)
+    original, different, unrelated = (
+        GraphTime(dateTime=sent + timedelta(days=day), timeZone="UTC")
+        for day in (1, 2, 7)
+    )
+    box.value = []
+
+    def calendar_event(event_type: str, start: GraphTime | None) -> None:
+        box.value.append(
+            template.model_copy(
+                update={
+                    "id": f"event-{len(box.value)}",
+                    "parentFolderId": (
+                        inbox if event_type == "meetingAccepted" else sent_items
+                    ),
+                    "sentDateTime": sent + timedelta(minutes=len(box.value)),
+                    "meetingMessageType": event_type,
+                    "startDateTime": start,
+                }
+            )
+        )
+
+    outreach_only = history == "outreach_only"
+    if history != "no_invite" and not outreach_only:
+        calendar_event(
+            "meetingRequest", None if history == "undated_invite" else original
+        )
+    if history == "confirmed":
+        calendar_event("meetingAccepted", original)
+    if history in {"cancelled", "same_slot", "new_slot", "undated_replacement"}:
+        calendar_event("meetingCancelled", original)
+    if history in {"same_slot", "new_slot", "undated_replacement"}:
+        calendar_event(
+            "meetingRequest",
+            {"same_slot": original, "new_slot": different}.get(history),
+        )
+
+    if time_passes == "before_reply":
+        sent += timedelta(days=3)
+    if reschedules:
+        reply = "Sorry, I can't make it. Are you free Monday instead?"
+    elif time_passes == "before_reply":
+        reply = "Could you send the slides?"
+    else:
+        reply = "Could you send an agenda?"
+    box.value.append(
+        template.model_copy(
+            update={
+                "id": "outreach" if outreach_only else "prospect-reply",
+                "parentFolderId": sent_items if outreach_only else inbox,
+                "sentDateTime": sent + timedelta(minutes=len(box.value)),
+                "meetingMessageType": None,
+                "subject": "Introduction" if outreach_only else reply,
+                "body": template.body.model_copy(
+                    update={
+                        "content": "Would you be open to a chat?"
+                        if outreach_only
+                        else reply
+                    }
+                ),
+            }
+        )
+    )
+    if rep_replies:
+        box.value.append(
+            template.model_copy(
+                update={
+                    "id": "rep-reply",
+                    "parentFolderId": sent_items,
+                    "sentDateTime": sent + timedelta(minutes=len(box.value)),
+                    "meetingMessageType": None,
+                    "subject": "Re: Meeting",
+                    "body": template.body.model_copy(
+                        update={"content": "Thanks for your note."}
+                    ),
+                }
+            )
+        )
+    if time_passes == "before_acceptance":
+        sent += timedelta(days=3)
+    (before,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert before.next_action.action == (
+        "follow_up" if rep_replies or outreach_only else "reply"
+    )
+
+    start = {
+        "undated": None,
+        "original": original,
+        "different": different,
+        "unrelated": unrelated,
+    }[accepts]
+    calendar_event("meetingAccepted", start)
+    (after,) = assess(data, as_of=sent.date(), rules=Rules())
+    if outreach_only:
+        assert start is not None
+        assert after.status == "meeting_booked"
+        assert after.extracted.meeting == start.dateTime
+        assert after.next_action.action == "update_crm_stage"
+        return
+    pending_slot = {
+        "invite": "original",
+        "same_slot": "original",
+        "new_slot": "different",
+    }.get(history)
+    accepted_start = None
+    if (
+        pending_slot is not None
+        and not reschedules
+        and time_passes == "not_yet"
+        and accepts in {"undated", pending_slot}
+    ):
+        accepted_start = different if pending_slot == "different" else original
+    elif (
+        history in {"undated_invite", "undated_replacement"}
+        and not reschedules
+        and start is not None
+        and start.dateTime.date() >= sent.date()
+        and not (history == "undated_replacement" and accepts == "original")
+    ):
+        accepted_start = start
+    if accepted_start is not None:
+        assert after.meeting_disposition == "upcoming"
+        assert after.extracted.meeting == accepted_start.dateTime
+        assert after.next_action.action == "update_crm_stage"
+        assert [item.source_id for item in after.evidence[-(3 + rep_replies) :]] == [
+            "event-0" if history in {"invite", "undated_invite"} else "event-2",
+            "prospect-reply",
+            *(["rep-reply"] if rep_replies else []),
+            f"event-{len(box.value) - 1}",
+        ]
+    else:
+        assert after == before
+
+
+def test_dated_acceptance_can_replace_an_undated_booking_after_cancellation(
+    dataset: Dataset,
+) -> None:
+    data = dataset.model_copy(deep=True)
+    box = data.mailbox.mailboxes[0]
+    data.mailbox.mailboxes = [box]
+    sent = datetime(2026, 12, 10, 10, tzinfo=UTC)
+    invite = box.value[0].model_copy(
+        update={
+            "meetingMessageType": "meetingRequest",
+            "sentDateTime": sent,
+            "startDateTime": None,
+        }
+    )
+    start = GraphTime(dateTime=datetime(2026, 12, 14, 14, tzinfo=UTC), timeZone="UTC")
+    cancellation = invite.model_copy(
+        update={
+            "id": "cancellation",
+            "meetingMessageType": "meetingCancelled",
+            "sentDateTime": sent + timedelta(minutes=1),
+            "startDateTime": start,
+        }
+    )
+    acceptance = invite.model_copy(
+        update={
+            "id": "old-acceptance",
+            "meetingMessageType": "meetingAccepted",
+            "sentDateTime": sent + timedelta(minutes=2),
+            "startDateTime": start,
+        }
+    )
+    box.value = [invite, cancellation, acceptance]
+    (cancelled,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert cancelled.meeting_disposition == "cancelled"
+    assert cancelled.next_action.action == "review_cancellation"
+
+    replacement_start = start.dateTime + timedelta(days=1)
+    box.value.append(
+        acceptance.model_copy(
+            update={
+                "id": "replacement-acceptance",
+                "sentDateTime": sent + timedelta(minutes=3),
+                "startDateTime": start.model_copy(
+                    update={"dateTime": replacement_start}
+                ),
+            }
+        )
+    )
+    (booked,) = assess(data, as_of=sent.date(), rules=Rules())
+    assert booked.meeting_disposition == "upcoming"
+    assert booked.extracted.meeting == replacement_start
+    assert booked.next_action.action == "update_crm_stage"
 
 
 @pytest.mark.parametrize(
