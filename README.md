@@ -1,19 +1,24 @@
 # Terracotta
-AI follow-up agent for outreach teams. Reads outreach email, tracks the status of every thread, sets the next action and drafts follow-ups for human approval, with a team view of pipeline and conflicts. Built at the Algosoup FDE Hackathon for Claret Capital Partners.
+Terracotta reads outreach email, tracks thread status, sets next actions, and
+drafts follow-ups for human review. It was a hackathon submission for the
+[Claret Capital Partners challenge](claret-outreach/02_Claret_Capital_Outreach_Agent.md).
+Keet's PRD PDF is titled *Corgi FDE Hackathon* and calls the event the
+Algosoup FDE Hackathon in the text. See [how the submission was built](docs/ai-use.md#how-the-original-submission-was-built).
 
 ## Quickstart
 
 With Python 3.11+, uv and Node.js 22.12+ (LTS), run `make install` once, then `make dev`.
 Open [the local demo](http://127.0.0.1:3000) or
-[the OpenAPI schema](http://127.0.0.1:8000/openapi.json). The app reads the bundled synthetic
-dataset with no credentials. The workspace includes an owner queue, a searchable team
-pipeline, outreach overlaps, evidence-led draft approval, and editable timing rules.
+[the OpenAPI schema](http://127.0.0.1:8000/openapi.json). By default the app reads the
+bundled synthetic dataset with no credentials. The workspace includes an owner queue,
+a searchable team pipeline, outreach overlaps, evidence-led draft approval, and
+editable timing rules.
 Approving a draft simulates an outbound message: the thread becomes Awaiting reply
 and its follow-up is due after the configured working-day interval (7 by default).
 Confirmed meetings and declined threads retain their status and existing action.
 No real email is sent and no CRM is modified.
 
-The API and evaluator use the demo date and bank holidays from
+In synthetic mode the API and evaluator use the demo date and bank holidays from
 `claret-outreach/team.json`. Set `TERRACOTTA_AS_OF=YYYY-MM-DD` to override the
 API date, and use `PUT /api/rules` to save a different bank-holiday calendar.
 After rewinding, a draft created later cannot be approved; use **Regenerate draft**
@@ -76,7 +81,8 @@ live API. For a production build the flag must be set at build time.
 Run `make test` for the contract tests and workstream specs. See
 [Architecture](ARCHITECTURE.md) for API contracts and parallel ownership, and
 [Mailbox Connectors](docs/MAILBOX_CONNECTORS.md) for optional read-only
-Microsoft Graph and Gmail setup.
+Outlook (Microsoft Graph) and Gmail setup. Automated tests use mocked
+provider responses; the repo records no live mailbox validation or public deployment.
 
 ## Status evaluation
 
@@ -87,12 +93,12 @@ synthetic threads were exported, and prints both scores, confusion matrices
 and any misclassified IDs. CI runs the same command and tests that the
 published scores still match.
 
-| Set | Agent agreement with labels | Agent macro-F1 | Naive accuracy | Naive macro-F1 |
+| Set | Agent agreement with labels | Agent macro-F1 | Last-message direction baseline accuracy | Last-message direction baseline macro-F1 |
 | --- | ---: | ---: | ---: | ---: |
 | Public dev (used during development and in tests) | 40/40 (100.0%) | 1.000 | 19/40 (47.5%) | 0.182 |
 | Held-out sample (60 of the other 210; AI-annotated and frozen before evaluation) | 60/60 | 1.000 | 37/60 (61.7%) | 0.209 |
 
-The naive baseline uses only the latest message's direction: outbound →
+The last-message direction baseline uses only the latest message's direction: outbound →
 `awaiting_reply`, inbound → `live`. It needs no training or content
 and cannot detect the five more specific statuses. Macro-F1 gives each
 of the seven represented statuses equal weight. Dev due dates match 40/40
@@ -139,6 +145,13 @@ splits share the same synthetic mailbox and recurring email templates. The
 three held-out bookings are for times before the evaluation date; the score
 only checks that a booking was recorded, not that it is still upcoming. These
 results do not measure live-inbox performance, action safety, or draft quality.
+
+## Engagement notes
+
+- [Client note for Claret Capital](docs/claret-client-note.md): scope, a proposed ten-person rollout, and $0 runtime model charges per thread. Runtime CPU cost is not measured.
+- [Decisions log](docs/decisions.md): implementation choices, alternatives, and trade-offs.
+- [How AI was used and how its output was verified](docs/ai-use.md): what the repo records and what the checks establish.
+- [Interview questions](docs/interview-questions.md): 15 short answers with pointers into the code.
 
 ## License
 
