@@ -6,6 +6,7 @@ from typing import Literal
 
 from terracotta.contracts import Extracted, ReferredContact
 from terracotta.dataset import GraphMessage
+from terracotta.message_text import message_text
 
 _MONTHS = {name.lower(): index for index, name in enumerate(month_name) if name}
 _MONTH_PATTERN = "|".join(_MONTHS)
@@ -188,6 +189,7 @@ _ACKNOWLEDGMENT = re.compile(
     r"(?:noted|ok(?:ay)?|got it|understood)(?:[,!.] (?:thanks|thank you))?[.!]*",
     re.IGNORECASE,
 )
+_SIGN_OFFS = {"best,", "best regards,", "kind regards,", "regards,", "thanks,"}
 _RESCHEDULE = re.compile(
     r"\b(?:reschedul(?:e[ds]?|ing)|mov(?:e[ds]?|ing))\b", re.IGNORECASE
 )
@@ -270,6 +272,25 @@ def is_delivery_failure(message: GraphMessage, text: str) -> bool:
     return bool(_BOUNCE.search(message.subject) or _BOUNCE.search(text))
 
 
+def _is_acknowledgment(message: GraphMessage, text: str) -> bool:
+    if _ACKNOWLEDGMENT.fullmatch(text):
+        return True
+    if not _ACKNOWLEDGMENT.match(text):
+        return False
+    lines = [
+        line.strip() for line in message_text(message).splitlines() if line.strip()
+    ]
+    if len(lines) < 3 or lines[-2].casefold() not in _SIGN_OFFS:
+        return False
+    name = lines[-1]
+    sender = message.from_.emailAddress.name
+    if name.casefold() != sender.strip().casefold() and not (
+        name.isalpha() and name.istitle()
+    ):
+        return False
+    return bool(_ACKNOWLEDGMENT.fullmatch(" ".join(lines[:-2])))
+
+
 def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent | None:
     sent = message.sentDateTime.date()
     if message.meetingMessageType == "meetingCancelled":
@@ -319,5 +340,5 @@ def read_intent(message: GraphMessage, text: str, *, outbound: bool) -> Intent |
         "live",
         confident=bool(_LIVE.search(text)),
         reschedules_meeting=bool(_RESCHEDULE_REQUEST.search(text)),
-        acknowledgment=bool(_ACKNOWLEDGMENT.fullmatch(text)),
+        acknowledgment=_is_acknowledgment(message, text),
     )

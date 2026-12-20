@@ -546,9 +546,24 @@ def test_late_acceptance_does_not_replace_a_new_invite(
     ("reply", "reinvite_days", "reply_after_start", "calendar_event", "disposition"),
     [
         ("Thanks, noted.", 0, False, "dated_acceptance", "cancelled"),
+        ("Thanks, noted.\n\nBest,\nSam", 0, False, "dated_acceptance", "cancelled"),
+        (
+            "Thanks, noted.\n\nBest,\nSam\n\n> Please send the deck.",
+            0,
+            False,
+            "undated_acceptance",
+            "cancelled",
+        ),
         ("Noted, thanks.", 0, False, "undated_acceptance", "cancelled"),
         ("Please send the deck.", 0, False, "dated_acceptance", None),
         ("Thanks. Please send the deck.", 0, False, "undated_acceptance", None),
+        (
+            "Thanks. Please send the deck.\n\nBest,\nSam",
+            0,
+            False,
+            "undated_acceptance",
+            None,
+        ),
         ("Can we try another day?", 0, False, "dated_acceptance", None),
         ("Can we try another day?", 1, False, "dated_acceptance", None),
         (
