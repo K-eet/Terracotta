@@ -85,9 +85,6 @@
   --amber-soft: #faf3e6;
   --red: #a44236;
   --red-soft: #fff1ef;
-  --bg-accent-primary: 41 85 186;
-  --border-accent-primary: 41 85 186;
-  --text-on-accent: 255 255 255;
 }
 html[data-presentation="true"] {
   font-size: 28px;
@@ -163,6 +160,10 @@ html,
 body {
   margin: 0;
   min-height: 100%;
+}
+html {
+  scrollbar-width: thin;
+  scrollbar-color: #8b8b8b transparent;
 }
 body {
   font-family: var(--font);
@@ -569,13 +570,17 @@ main {
   max-width: 100%;
 }
 .search-field input {
+  display: block;
+  width: 100%;
   min-height: 36px;
+  padding: 4px 10px;
   background: var(--subtle);
   color: var(--text);
   -webkit-text-fill-color: var(--text);
   caret-color: var(--text);
   color-scheme: light;
   font-size: 0.6875rem;
+  line-height: 18px;
 }
 .search-field input::placeholder {
   color: var(--text-muted);
@@ -1021,6 +1026,8 @@ main {
   margin-bottom: 8px;
 }
 .draft-body-label textarea {
+  display: block;
+  scrollbar-width: thin;
   color: var(--text);
   -webkit-text-fill-color: var(--text);
   caret-color: var(--text);
@@ -1044,10 +1051,50 @@ main {
   gap: 9px;
   flex-wrap: wrap;
 }
+.action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgb(0 0 0 / 8%);
+  border-radius: 6px;
+  background: var(--surface);
+  color: #191919;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: -0.005em;
+}
+.action-button:enabled:hover {
+  filter: brightness(0.94);
+}
+.action-button:disabled {
+  opacity: 0.5;
+}
+.neutral-button {
+  background: #363636;
+  color: #fff;
+  border-color: rgb(0 0 0 / 10%);
+}
 .primary-button {
-  background: var(--primary-action) !important;
-  color: var(--primary-action-fg) !important;
-  border-color: var(--primary-action) !important;
+  background: var(--primary-action);
+  color: var(--primary-action-fg);
+  border-color: var(--primary-action);
+}
+.ghost-button {
+  background: transparent;
+  border-color: transparent;
+  color: rgb(25 25 25 / 56%);
+}
+.ghost-button:enabled:hover {
+  background: var(--subtle);
+}
+.search-field input,
+.draft-body-label textarea {
+  border: 1px solid rgb(0 0 0 / 6%);
+  border-radius: 6px;
+  letter-spacing: -0.005em;
 }
 .generate-state {
   text-align: center;

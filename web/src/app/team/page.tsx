@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Input } from "@devin/ds-kit";
 import type { Owner, ThreadAssessment } from "../../contracts.generated";
 import { useDemoSummary } from "../demo-summary";
 import {
@@ -69,9 +68,9 @@ export default function TeamPage() {
           </div>
           <label className="search-field">
             <span className="sr-only">Search pipeline</span>
-            <Input
+            <input
               value={search}
-              onValueChange={setSearch}
+              onChange={(event) => setSearch(event.currentTarget.value)}
               placeholder="Search the pipeline…"
             />
           </label>

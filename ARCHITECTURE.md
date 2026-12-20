@@ -6,6 +6,10 @@ renders the owner queue, team pipeline, overlaps and evidence/draft review.
 Approval records a simulated outbound touch for reassessment. It does not send
 email or write back to the CRM.
 
+Local drafts use deterministic templates, not mailbox voice matching. The
+classifier and draft context remove quoted history with the same preprocessing;
+the draft context keeps line breaks.
+
 ## Run locally
 
 Use GNU Make, uv, Python (`>=3.11`) and Node.js with npm. For Node, use 22 LTS
@@ -86,17 +90,38 @@ Time zones in free-text confirmations are not parsed; a same-clock match can pai
 
 | Method and path | Contract |
 | --- | --- |
-| GET `/api/health` | Ready after all required exports validate (implemented) |
+| GET `/api/health` | Ready after required exports validate and a SQLite write succeeds and is rolled back; 503 if storage is unavailable |
 | GET `/api/demo` | Loaded synthetic dataset summary (implemented) |
 | GET `/api/owners` | Team owner IDs, names and emails |
 | GET `/api/queue/{owner_id}` | Owner actions due on or before the demo date, earliest due first |
 | GET `/api/threads` | Team pipeline; optional `owner_id` and `status` filters |
 | GET `/api/threads/{thread_id}` | Assessment with message/signal evidence; 404 if unknown |
 | GET `/api/conflicts` | Company domains with more than one distinct mailbox owner |
-| GET, PUT `/api/rules` | Load or replace the rule set |
+| GET, PUT `/api/rules` | Load the rule set or update only the supplied fields |
 | GET `/api/threads/{thread_id}/draft?owner_id=…` | Saved draft or `null` for the thread owner; 403 for another owner and 404 for unknown thread |
 | POST `/api/threads/{thread_id}/draft?owner_id=…` | Generate and save a pending draft; 403 for another owner |
-| PATCH `/api/threads/{thread_id}/draft` | `DraftReview` payload to edit, approve or dismiss; approval stores a simulated send and returns the updated draft; 403 for another owner |
+| PATCH `/api/threads/{thread_id}/draft` | Edit, approve or dismiss a pending draft; 403 for another owner, 409 for editing or changing a final decision |
+
+Approved and dismissed drafts accept identical decision retries only. To make a
+different decision after dismissal through the API, generate a new pending draft
+with POST; there is no reopen button in the UI. Approval never sends real mail.
+A simulated reply normally starts a new follow-up clock, while existing meetings
+and declines can retain their status. A referral approval starts a separate
+introduction and leaves the original thread referred. An internal note records
+the decision without adding a simulated send. The demo summary counts source
+threads, whereas the pipeline can also include simulated introductions.
+
+To change just the calendar in the local API-backed workspace:
+
+```sh
+curl -fsS -X PUT http://127.0.0.1:8000/api/rules \
+  -H 'Content-Type: application/json' \
+  -d '{"bank_holidays":["2026-12-21"]}'
+```
+
+Omitted rules retain their saved values. An empty holiday array clears the
+calendar, and an empty object leaves all rules unchanged. Timing values must
+be positive integers; unknown fields and invalid calendar dates return 422.
 
 The local owner ID is for synthetic demo scoping, not authentication. Before
 connecting a real mailbox or deploying with real data, bind owner IDs to

@@ -1,8 +1,11 @@
 from collections.abc import Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from sqlite3 import connect
+from threading import Barrier
+from typing import cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -350,6 +353,42 @@ def test_timing_updates_only_change_calendar_if_set(
         assert cleared.json()["bank_holidays"] == []
 
 
+def test_calendar_update_keeps_previously_saved_intervals(client: TestClient) -> None:
+    path = "/api/rules"
+    saved = client.put(
+        path, json={"follow_up_working_days": 11, "reply_working_days": 5}
+    )
+    assert_status(saved, 200)
+
+    holidays = ["2026-12-21"]
+    calendar = client.put(path, json={"bank_holidays": holidays})
+    assert_status(calendar, 200)
+    expected = {**saved.json(), "bank_holidays": holidays}
+    assert calendar.json() == expected
+    assert client.put(path, json={}).json() == expected
+    assert client.get(path).json() == expected
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"reply_working_days": True},
+        {"reply_working_days": "5"},
+        {"reply_working_day": 5},
+        {"bank_holidays": [0]},
+        {"bank_holidays": ["2026-12-21T00:00:00"]},
+    ],
+)
+def test_invalid_rule_updates_leave_saved_rules_unchanged(
+    client: TestClient, payload: dict[str, object]
+) -> None:
+    path = "/api/rules"
+    saved = client.get(path).json()
+
+    assert_status(client.put(path, json=payload), 422)
+    assert client.get(path).json() == saved
+
+
 def test_pipeline_supports_owner_and_status_filters(
     client: TestClient, dataset: Dataset
 ) -> None:
@@ -400,6 +439,36 @@ def test_owner_list_comes_from_team_export(
     assert {row["user_id"] for row in response.json()} == {
         user.user_id for user in dataset.team.users
     }
+
+
+def test_concurrent_rule_updates_preserve_disjoint_fields(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository = SQLiteRepository(tmp_path / "rules.sqlite3")
+    read = repository.get_rules
+    read_barrier = Barrier(2)
+    start_barrier = Barrier(2)
+
+    def synchronize_separate_reads() -> Rules:
+        rules = read()
+        read_barrier.wait(timeout=5)
+        return rules
+
+    monkeypatch.setattr(repository, "get_rules", synchronize_separate_reads)
+    monkeypatch.setitem(app.dependency_overrides, get_repository, lambda: repository)
+    with TestClient(app) as client, ThreadPoolExecutor(max_workers=2) as workers:
+
+        def put(update: dict[str, object]) -> Response:
+            start_barrier.wait(timeout=5)
+            return cast(Response, client.put("/api/rules", json=update))
+
+        interval = workers.submit(put, {"reply_working_days": 5})
+        calendar = workers.submit(put, {"bank_holidays": ["2026-12-21"]})
+        assert_status(interval.result(), 200)
+        assert_status(calendar.result(), 200)
+    rules = read()
+    assert rules.reply_working_days == 5
+    assert rules.bank_holidays == (date(2026, 12, 21),)
 
 
 def test_rules_are_editable_persisted_and_used(
@@ -807,7 +876,111 @@ def test_referral_approval_starts_new_thread(
         (send,) = SQLiteRepository(db).list_simulated_sends()
         assert send.model_dump()["kind"] == "new_intro"
         assert send.model_dump()["to_email"] == recipient
+        assert_status(client.post(f"{path}/draft", params=params), 200)
+        edited = client.patch(
+            f"{path}/draft",
+            json={**params, "state": "approved", "body": "Retry with edited copy"},
+        )
+        assert_status(edited, 409)
+        assert edited.json() == {"detail": "Draft already sent"}
+        pending = client.get(f"{path}/draft", params=params).json()
+        assert pending["state"] == "pending"
+        assert pending["body"] == send.body
+
+        retry = client.patch(f"{path}/draft", json={**params, "state": "approved"})
+        assert_status(retry, 200)
+        assert retry.json() == review.json()
+        assert client.get(f"{path}/draft", params=params).json() == retry.json()
+        assert SQLiteRepository(db).list_simulated_sends() == (send,)
+        assert (
+            client.get(f"/api/threads/{intro_id}").json()["evidence"][0]["excerpt"]
+            == retry.json()["body"][:500]
+        )
         assert_status(client.post(f"/api/threads/{intro_id}/draft", params=params), 200)
+
+
+def test_regenerated_referral_can_retry_approval_after_recipient_case_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository = SQLiteRepository(tmp_path / "referral-case.sqlite3")
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(repository.path))
+    with TestClient(app) as client:
+        referral = next(
+            ThreadAssessment.model_validate(t)
+            for t in client.get("/api/threads", params={"status": "referred"}).json()
+            if t["extracted"]["referred_contact"]["email"]
+        )
+        path = f"/api/threads/{referral.thread_id}/draft"
+        owner = {"owner_id": referral.owner_id}
+        approval = {**owner, "state": "approved"}
+
+        assert_status(client.post(path, params=owner), 200)
+        assert_status(client.patch(path, json=approval), 200)
+        (send,) = repository.list_simulated_sends()
+
+        contact = referral.extracted.referred_contact
+        assert contact is not None and contact.email is not None
+        updated_email = contact.email.swapcase()
+        contact.email = updated_email
+        monkeypatch.setitem(
+            app.dependency_overrides,
+            get_assessment_source,
+            lambda: lambda _: [referral],
+        )
+        regenerated = client.post(path, params=owner)
+        assert_status(regenerated, 200)
+        assert regenerated.json()["to_email"] == updated_email != send.to_email
+
+        approved = client.patch(path, json=approval)
+        assert_status(approved, 200)
+        retried = client.patch(path, json=approval)
+        assert_status(retried, 200)
+        assert retried.json() == approved.json()
+        assert retried.json()["to_email"] == updated_email
+        assert repository.list_simulated_sends() == (send,)
+        monkeypatch.delitem(app.dependency_overrides, get_assessment_source)
+        intro = client.get(f"/api/threads/intro:{referral.thread_id}")
+        assert_status(intro, 200)
+        assert intro.json()["contact_email"] == send.to_email
+
+
+def test_referral_can_be_approved_before_a_later_send_when_rewinding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repository = SQLiteRepository(tmp_path / "referral-rewind.sqlite3")
+    monkeypatch.setenv("TERRACOTTA_DB_PATH", str(repository.path))
+    with TestClient(app) as client:
+        referral = next(
+            t
+            for t in client.get("/api/threads", params={"status": "referred"}).json()
+            if t["extracted"]["referred_contact"]["email"]
+        )
+        thread_id = referral["thread_id"]
+        draft_path = f"/api/threads/{thread_id}/draft"
+        intro_path = f"/api/threads/intro:{thread_id}"
+        owner = {"owner_id": referral["owner_id"]}
+
+        def approve_intro() -> None:
+            assert_status(client.post(draft_path, params=owner), 200)
+            response = client.patch(draft_path, json={**owner, "state": "approved"})
+            assert_status(response, 200)
+            assert response.json()["state"] == "approved"
+
+        monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-02")
+        approve_intro()
+        assert_status(client.get(intro_path), 200)
+
+        monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-01")
+        assert_status(client.get(intro_path), 404)
+        approve_intro()
+        assert_status(client.get(intro_path), 200)
+        approve_intro()
+        monkeypatch.setenv("TERRACOTTA_AS_OF", "2027-02-02")
+        intro = client.get(intro_path)
+        assert_status(intro, 200)
+        assert len(intro.json()["evidence"]) == 1
+        (send,) = repository.list_simulated_sends()
+        assert send.sent_at.date() == date(2027, 2, 1)
 
 
 @pytest.mark.parametrize("use_query", [False, True], ids=["path", "query"])
@@ -1024,6 +1197,11 @@ def test_approval_simulates_send_and_reassesses_with_current_rules(
             client.patch(draft_path, json={**params, "state": "dismissed"}), 200
         )
         assert client.get(path).json()["status"] == "live"
+        assert_status(
+            client.patch(draft_path, json={**params, "state": "approved"}), 409
+        )
+        assert client.get(draft_path, params=params).json()["state"] == "dismissed"
+        assert_status(client.post(draft_path, params=params), 200)
         approved = client.patch(
             draft_path,
             json={**params, "state": "approved", "body": "Approved copy"},
@@ -1112,3 +1290,28 @@ def test_draft_context_uses_original_subject_and_strips_quoted_history(
     assert reply.body.startswith("Yes, happy to chat.")
     assert "From:" not in reply.body
     assert "<p>" not in reply.body
+
+
+def test_draft_context_omits_html_blockquotes_but_keeps_line_breaks(
+    dataset: Dataset, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = dataset.model_copy(deep=True)
+    mailbox = data.mailbox.mailboxes[0]
+    message = mailbox.value[0]
+    mailbox.value = [message]
+    message.body.contentType = "html"
+    message.body.content = (
+        "<p>New reply.<br>Can we meet?</p><blockquote>Old decline.</blockquote>"
+    )
+    monkeypatch.setattr(main, "get_dataset", lambda: data)
+    as_of = message.sentDateTime.date()
+    thread = ThreadAssessment(
+        thread_id=data.thread_ids_by_mailbox()[mailbox.user_id, message.conversationId],
+        owner_id=mailbox.user_id,
+        status="live",
+        next_action=NextAction(action="follow_up", due_date=as_of, reason="Reply"),
+    )
+
+    context = get_thread_context_source(as_of)(thread)
+
+    assert [item.body for item in context.messages] == ["New reply.\nCan we meet?"]

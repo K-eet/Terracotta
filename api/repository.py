@@ -3,13 +3,24 @@ from contextlib import closing
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-from sqlite3 import Connection, connect
+from sqlite3 import Connection, Error, connect
 from typing import Protocol
 
-from terracotta.contracts import Draft, DraftKind, DraftReview, Rules, SimulatedSend
+from terracotta.contracts import (
+    Draft,
+    DraftKind,
+    DraftReview,
+    Rules,
+    RulesUpdate,
+    SimulatedSend,
+)
 
 
 class DraftAlreadySent(Exception):
+    pass
+
+
+class DraftAlreadyDismissed(Exception):
     pass
 
 
@@ -28,9 +39,11 @@ class _DraftRecord:
 
 
 class Repository(Protocol):
+    def check_ready(self) -> None: ...
+
     def get_rules(self) -> Rules: ...
 
-    def save_rules(self, rules: Rules) -> None: ...
+    def update_rules(self, update: RulesUpdate) -> Rules: ...
 
     def get_draft(self, thread_id: str, owner_id: str) -> Draft | None: ...
 
@@ -61,18 +74,43 @@ class SQLiteRepository:
         self.default_rules = default_rules if default_rules is not None else Rules()
         self.legacy_draft_as_of = legacy_draft_as_of
 
+    def check_ready(self) -> None:
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                db.execute("INSERT INTO rules (payload) VALUES (NULL)")
+            finally:
+                db.rollback()
+
     def get_rules(self) -> Rules:
         with closing(self._connect()) as db:
-            row = db.execute("SELECT payload FROM rules WHERE id = 1").fetchone()
+            return self._read_rules(db)
+
+    def _read_rules(self, db: Connection) -> Rules:
+        row = db.execute("SELECT payload FROM rules WHERE id = 1").fetchone()
         if row is not None:
             return Rules.model_validate_json(row[0])
         return self.default_rules.model_copy()
 
+    def update_rules(self, update: RulesUpdate) -> Rules:
+        changes = update.model_dump(exclude_unset=True)
+        if not changes:
+            return self.get_rules()
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            rules = self._read_rules(db).model_copy(update=changes)
+            self._write_rules(db, rules)
+            return rules
+
     def save_rules(self, rules: Rules) -> None:
         with closing(self._connect()) as db, db:
-            db.execute(
-                "INSERT OR REPLACE INTO rules VALUES (1, ?)", (rules.model_dump_json(),)
-            )
+            self._write_rules(db, rules)
+
+    @staticmethod
+    def _write_rules(db: Connection, rules: Rules) -> None:
+        db.execute(
+            "INSERT OR REPLACE INTO rules VALUES (1, ?)", (rules.model_dump_json(),)
+        )
 
     def get_draft(self, thread_id: str, owner_id: str) -> Draft | None:
         with closing(self._connect()) as db:
@@ -104,6 +142,10 @@ class SQLiteRepository:
                 return None
             stored = record.draft
             body = stored.body if review.body is None else review.body
+            if stored.state == "dismissed":
+                if review.state != "dismissed" or body != stored.body:
+                    raise DraftAlreadyDismissed()
+                return stored
             if stored.state == "approved":
                 if review.state != "approved" or body != stored.body:
                     raise DraftAlreadySent()
@@ -142,8 +184,38 @@ class SQLiteRepository:
                 ):
                     raise DraftFromFuture()
                 draft = stored.model_copy(update={"body": body, "state": review.state})
+            existing_send = None
+            if draft.state == "approved" and draft.kind == "new_intro":
+                matching_referral = (
+                    "WHERE thread_id = ? AND owner_id = ? "
+                    "AND json_extract(payload, '$.kind') = 'new_intro' "
+                    "AND json_extract(payload, '$.to_email') = ? COLLATE NOCASE"
+                )
+                target = (thread_id, draft.owner_id, draft.to_email)
+                row = db.execute(
+                    f"SELECT payload FROM simulated_sends {matching_referral} "
+                    "AND substr(json_extract(payload, '$.sent_at'), 1, 10) <= ? "
+                    "ORDER BY rowid LIMIT 1",
+                    (*target, sent_at.date().isoformat()),
+                ).fetchone()
+                if row is not None:
+                    existing_send = SimulatedSend.model_validate_json(row[0])
+                    if (draft.subject, draft.body) != (
+                        existing_send.subject,
+                        existing_send.body,
+                    ):
+                        raise DraftAlreadySent()
+                else:
+                    db.execute(
+                        f"DELETE FROM simulated_sends {matching_referral}", target
+                    )
+            if draft != stored:
                 self._write_draft(db, draft, record.created_as_of)
-            if draft.state == "approved" and draft.kind != "note":
+            if (
+                draft.state == "approved"
+                and draft.kind != "note"
+                and existing_send is None
+            ):
                 send = SimulatedSend(
                     thread_id=thread_id,
                     owner_id=draft.owner_id,
@@ -201,27 +273,34 @@ class SQLiteRepository:
     def _connect(self) -> Connection:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         db = connect(self.path)
-        with db:
-            db.execute(
-                "CREATE TABLE IF NOT EXISTS rules (id INTEGER PRIMARY KEY, payload TEXT)"
-            )
-            db.execute(
-                "CREATE TABLE IF NOT EXISTS drafts (thread_id TEXT, owner_id TEXT, payload TEXT, "
-                "PRIMARY KEY (thread_id, owner_id))"
-            )
-            db.execute(
-                "CREATE TABLE IF NOT EXISTS simulated_sends "
-                "(thread_id TEXT, owner_id TEXT, payload TEXT, "
-                "is_current INTEGER NOT NULL DEFAULT 1)"
-            )
+        try:
+            with db:
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS rules (id INTEGER PRIMARY KEY, payload TEXT)"
+                )
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS drafts (thread_id TEXT, owner_id TEXT, payload TEXT, "
+                    "PRIMARY KEY (thread_id, owner_id))"
+                )
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS simulated_sends "
+                    "(thread_id TEXT, owner_id TEXT, payload TEXT, "
+                    "is_current INTEGER NOT NULL DEFAULT 1)"
+                )
+        except Error:
+            db.close()
+            raise
         return db
 
 
 class SupabaseRepository:
+    def check_ready(self) -> None:
+        raise NotImplementedError("Supabase adapter is not configured")
+
     def get_rules(self) -> Rules:
         raise NotImplementedError("Supabase adapter is not configured")
 
-    def save_rules(self, rules: Rules) -> None:
+    def update_rules(self, update: RulesUpdate) -> Rules:
         raise NotImplementedError("Supabase adapter is not configured")
 
     def get_draft(self, thread_id: str, owner_id: str) -> Draft | None:

@@ -10,7 +10,6 @@ from terracotta.agent.messages import (
     BOOKING_EVENT_TYPES,
     Intent,
     is_delivery_failure,
-    message_text,
     read_intent,
 )
 from terracotta.contracts import (
@@ -24,6 +23,7 @@ from terracotta.contracts import (
     ThreadAssessment,
 )
 from terracotta.dataset import Company, Dataset, GraphMessage, Signal
+from terracotta.message_text import message_text
 
 
 def assess(
@@ -170,7 +170,7 @@ def _mail_threads(
                 and _domain(message.from_.emailAddress.address) == lender_domain
             )
             threads[box.user_id, message.conversationId].append(
-                _Message(message, outbound, message_text(message))
+                _Message(message, outbound, " ".join(message_text(message).split()))
             )
     return threads
 
