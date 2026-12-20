@@ -573,6 +573,7 @@ def test_late_acceptance_does_not_replace_a_new_invite(
         ("Could you send the slides?", 1, True, "dated_acceptance", None),
         ("Could you send the slides?", 1, True, "undated_acceptance", None),
         ("Could you send an agenda?", 1, False, "cancellation", "cancelled"),
+        ("Could you send an agenda?", 1, False, "undated_cancellation", "cancelled"),
         ("Could you send an agenda?", 2, False, "cancellation", "cancelled"),
         ("Could you send an agenda?", 1, False, "undated_acceptance", "upcoming"),
     ],
@@ -654,12 +655,12 @@ def test_reply_after_cancellation(
                 "id": "calendar-followup",
                 "meetingMessageType": (
                     "meetingCancelled"
-                    if calendar_event == "cancellation"
+                    if calendar_event in {"cancellation", "undated_cancellation"}
                     else "meetingAccepted"
                 ),
                 "sentDateTime": response.sentDateTime + timedelta(minutes=1),
                 "startDateTime": (
-                    None if calendar_event == "undated_acceptance" else followup_start
+                    None if calendar_event.startswith("undated_") else followup_start
                 ),
             }
         )
@@ -675,6 +676,12 @@ def test_reply_after_cancellation(
             )
             assert response.id in [item.source_id for item in after_acceptance.evidence]
             assert after_acceptance.evidence[-1].source_id == followup.id
+            if calendar_event == "undated_cancellation":
+                assert [item.source_id for item in after_acceptance.evidence] == [
+                    "reinvite",
+                    response.id,
+                    followup.id,
+                ]
         else:
             assert after_acceptance == thread
 

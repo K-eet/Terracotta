@@ -362,6 +362,12 @@ class _ThreadState:
         ):
             if self.intent.kind == "live":
                 current_start = pending.start or start
+                if (
+                    start is None
+                    and current_start is not None
+                    and pending.evidence not in self.evidence
+                ):
+                    self.evidence.insert(0, pending.evidence)
                 self.intent = Intent(
                     "booked",
                     Extracted(meeting=current_start),

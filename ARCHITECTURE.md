@@ -77,8 +77,11 @@ An intervening out-of-office message can prevent an undated acceptance from inhe
 Written confirmations can replace a live agenda request, including requests with
 a deadline or combined with a move. A conflicting recap can replace reply
 evidence even when the later acceptance itself is ignored. Written moves do not
-retire the old invite, and unrelated wording (such as “we moved offices”) can
-make a prospect's date-conflicting recap look like a reschedule.
+retire or replace structured invites. After a written move with a conflicting
+weekday, if the only pending invite is for the old time, a dated acceptance of
+the new time leaves a live prospect reply open. Unrelated wording (such as “we
+moved offices”) can make a prospect's date-conflicting recap look like a
+reschedule.
 Time zones in free-text confirmations are not parsed; a same-clock match can pair different instants.
 
 | Method and path | Contract |
