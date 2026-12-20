@@ -1,8 +1,9 @@
 # Terracotta
 Terracotta reads outreach email, tracks thread status, sets next actions, and
-drafts follow-ups for human review. It was a Corgi FDE Hackathon submission
-for the [Claret Capital Partners challenge](claret-outreach/02_Claret_Capital_Outreach_Agent.md),
-not a client deployment. See [how Devin was used to build it](docs/ai-use.md#how-the-original-submission-was-built).
+drafts follow-ups for human review. It was a hackathon submission for the
+[Claret Capital Partners challenge](claret-outreach/02_Claret_Capital_Outreach_Agent.md).
+Keet's PRD PDF is titled *Corgi FDE Hackathon* and calls the event the
+Algosoup FDE Hackathon in the text. See [how the submission was built](docs/ai-use.md#how-the-original-submission-was-built).
 
 ## Quickstart
 
@@ -80,8 +81,8 @@ live API. For a production build the flag must be set at build time.
 Run `make test` for the contract tests and workstream specs. See
 [Architecture](ARCHITECTURE.md) for API contracts and parallel ownership, and
 [Mailbox Connectors](docs/MAILBOX_CONNECTORS.md) for optional read-only
-Outlook (Microsoft Graph) and Gmail setup. Neither connector has been run
-against a real mailbox; automated tests use mocked provider responses.
+Outlook (Microsoft Graph) and Gmail setup. Automated tests use mocked
+provider responses; the repo records no live mailbox validation or public deployment.
 
 ## Status evaluation
 
@@ -147,7 +148,7 @@ results do not measure live-inbox performance, action safety, or draft quality.
 
 ## Engagement notes
 
-- [Client note for Claret Capital](docs/claret-client-note.md): what the prototype covers, a proposed ten-person rollout, and cost per thread.
+- [Client note for Claret Capital](docs/claret-client-note.md): scope, a proposed ten-person rollout, and $0 runtime model charges per thread. Runtime CPU cost is not measured.
 - [Decisions log](docs/decisions.md): implementation choices, alternatives, and trade-offs.
 - [How AI was used and how its output was verified](docs/ai-use.md): what the repo records and what the checks establish.
 - [Interview questions](docs/interview-questions.md): 15 short answers with pointers into the code.

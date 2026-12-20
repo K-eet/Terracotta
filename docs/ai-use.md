@@ -2,10 +2,13 @@
 
 ## How the original submission was built
 
-Terracotta was a submission to the Corgi FDE Hackathon. Gabriel Yang wrote
-the project PRD, *Claret outreach follow-up agent: PRD*. Keet Lee gave that
-PRD to Devin, an AI coding agent, which wrote the code for the original
-submission. That is Keet's account of how the project started.
+Terracotta was a hackathon submission for the Claret Capital Partners
+challenge. Keet Lee says Gabriel Yang wrote the PRD and describes Devin's
+role this way: “I simply set you loose on the PRD.” Devin wrote the original
+code from it.
+
+Source: Keet's supplied PRD PDF, titled *Corgi FDE Hackathon* (not committed
+to the repo). Its opening text calls the event the Algosoup FDE Hackathon.
 
 ## What the repo records
 
@@ -55,7 +58,7 @@ checks of behavior, not proof that a human audited every AI contribution.
 
 The [connector integration tests](../tests/test_connector_integration.py)
 use mocked HTTP responses to exercise the optional read-only Outlook (Microsoft
-Graph) and Gmail paths. Neither connector has been run against a real mailbox.
+Graph) and Gmail paths; the repo records no live mailbox validation or public deployment.
 The [setup guide](MAILBOX_CONNECTORS.md#what-has-not-been-verified-against-a-real-mailbox)
 lists what still needs live verification.
 

@@ -13,9 +13,10 @@
 2. **What runs today, and what is deliberately out of scope?**
 
    The local app defaults to synthetic exports. Optional read-only
-   [Outlook and Gmail connectors](MAILBOX_CONNECTORS.md) exist, but neither has
-   been run against a real mailbox. There is no CRM write-back, public deployment,
-   or Outlook add-in. The browser-only demo is illustrative.
+   [Outlook and Gmail connectors](MAILBOX_CONNECTORS.md) have tests with
+   mocked responses; the repo records no live mailbox validation or public
+   deployment. There is no CRM write-back or Outlook add-in. The browser-only
+   demo is illustrative.
    [Code: `load_dataset_from_env`](../terracotta/connectors/loader.py) and
    [`demoRequest`.](../web/src/app/demo-api.ts)
 
@@ -110,9 +111,9 @@
 
 13. **What did AI do, and how was its output checked?**
 
-    Terracotta was a Corgi FDE Hackathon submission. Gabriel Yang wrote the
-    project PRD. Keet Lee gave it to Devin, which wrote the code for the
-    original submission. The repo tests exercise edge cases; the evaluator
+    Terracotta was a hackathon submission. Gabriel Yang wrote the PRD;
+    Keet Lee says, “I simply set you loose on the PRD.” Devin wrote the
+    original code from it. The repo tests exercise edge cases; the evaluator
     checks coverage and scores agent and baseline predictions against the
     labels. The held-out labels came from an AI labeller, not a human.
     [Code: agent tests](../tests/test_agent_tdd.py),
@@ -123,11 +124,9 @@
 
     $0 in model charges at runtime: both [assessment](../terracotta/agent/__init__.py)
     and [template drafting](../terracotta/drafting/__init__.py) are local.
-    At an assumed $0.05 per CPU-hour, the measured synthetic batch implies
-    about $0.000000013 per thread for assessment and one draft
-    ($0.0000000052 for assessment alone), excluding hosting and review.
-    It is not a production bill.
-    [Measurement and formula.](claret-client-note.md#cost-per-thread)
+    Runtime CPU cost is not measured. It would depend on CPU time per
+    thread and the applicable rate; hosting and review are separate costs.
+    [Cost breakdown and formula.](claret-client-note.md#cost-per-thread)
 
 15. **How would you put it in front of the ten-person team safely?**
 

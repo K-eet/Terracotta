@@ -1,8 +1,8 @@
 # Claret Capital Partners: outreach follow-up
 
-This note is written for the Claret Capital Partners challenge at the Corgi
-FDE Hackathon. It describes the submission and a proposed rollout, not a
-record of a client engagement.
+This note is written for the Claret Capital Partners hackathon challenge.
+It describes the submission and a proposed rollout, not a record of a
+client engagement. See [the PRD provenance](ai-use.md#how-the-original-submission-was-built).
 
 ## What the brief and data show
 
@@ -47,10 +47,10 @@ provider does not learn the sender's voice. Approval records a local
 simulation, not a real send. The brief rules out an Outlook add-in and does
 not require a live integration. The repo now includes optional read-only
 [Outlook (Microsoft Graph) and Gmail connectors](MAILBOX_CONNECTORS.md).
-Both have tests with mocked responses; neither has been run against a real
-mailbox. The API's connector configuration loads one mailbox per process,
-not a shared team inbox or a recurring sync. There is no CRM write-back or
-public deployment. Warm-intro routing and a weekly digest are brief stretch
+Automated tests use mocked provider responses; the repo records no live
+mailbox validation or public deployment. The API's connector configuration
+loads one mailbox per process, not a shared team inbox or a recurring sync.
+There is no CRM write-back. Warm-intro routing and a weekly digest are brief stretch
 goals, not current features. There is no production sign-in or tenant
 isolation; the demo owner selector is not an access control. See
 [drafting](../terracotta/drafting/__init__.py) and [Architecture](../ARCHITECTURE.md).
@@ -99,49 +99,16 @@ Classification is local Python and the default draft provider is a local
 template; there are no billable model calls. This does not make operation free.
 There is no measured hosting bill or production usage in the repo.
 
-**Illustrative incremental compute: about $0.000000013 per thread** for
-one assessment plus one draft per thread. This uses an assumed conversion
-of **$0.05 per CPU-hour** (a scenario input dated 2026-12-14, not a vendor
-quote or an observed price). For assessment alone the same math gives about
-**$0.0000000052 per thread**.
+**Runtime CPU cost is not measured.** To estimate it, measure CPU-seconds
+for a batch and divide by the number of assessed threads:
 
-On 2026-12-14 at `92ce680`, CPython 3.14.11 on a Linux x86-64 Xeon runner
-used a median 0.094362 CPU-seconds per 250-thread assessment and 0.131775
-CPU-seconds per 250 contexts and template drafts (31 passes, one Python
-process). Using the sum of those medians:
-`(0.094362 + 0.131775) / 250 / 3600 × $0.05 ≈ $0.0000000126` per thread.
-This is a batch CPU calculation, not per-request latency or a billable
-cloud duration. It excludes startup and export loading, HTTP, SQLite,
-hosting idle time, storage, connectors, paid providers, and human review.
-One draft per thread is an illustrative workload, not an adoption forecast.
+`CPU cost per thread = (assessment CPU-seconds + context and drafting CPU-seconds) / threads / 3600 × USD per CPU-hour`
 
-Reproduce the measurement from the repo root (no API keys):
-
-```sh
-uv run --locked python - <<'PY'
-from statistics import median
-from time import process_time
-from api.main import _build_context, get_dataset
-from terracotta.agent import assess
-from terracotta.contracts import Rules
-from terracotta.drafting import draft
-
-data = get_dataset()
-as_of = data.team.lender.today
-rules = Rules(bank_holidays=data.team.lender.bank_holidays)
-owners = {owner.user_id: owner for owner in data.team.users}
-assessment, drafting = [], []
-for _ in range(31):
-    start = process_time()
-    rows = assess(data, as_of=as_of, rules=rules)
-    assessed = process_time()
-    for row in rows:
-        draft(row, _build_context(row, as_of=as_of), owners[row.owner_id])
-    assessment.append(assessed - start)
-    drafting.append(process_time() - assessed)
-print(len(rows), median(assessment), median(drafting))
-PY
-```
+For assessment alone, omit the drafting term. For a scenario calculation,
+$0.05 per CPU-hour is an assumed rate, not a vendor quote or observed price.
+Use the actual rate for a cost estimate. This formula excludes startup,
+HTTP, SQLite, idle hosting, storage, connectors, paid providers, and human
+review.
 
 If a paid provider is added later, measure input/output tokens and calls
 including retries, then multiply each token total by its price per million
