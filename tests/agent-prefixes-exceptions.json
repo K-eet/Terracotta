@@ -1,68 +1,20 @@
 {
-  "Keep pending invite evidence through the prospect reply": [
-    ["reschedule-accept-old",2,["live",null,null,"reply","d1e35f2ff23eeb94"]],
-    ["reschedule-accept-new",2,["live",null,null,"reply","4bd284016099c2a3"]],
-    ["reschedule-move-Friday-True-old",2,["live",null,null,"reply","460f007a7a8cc562"]],
-    ["reschedule-move-Friday-True-old",3,["awaiting_reply",null,null,"follow_up","c3e2492fb6634bad"]],
-    ["reschedule-move-Friday-True-new",2,["live",null,null,"reply","baa2c27782b41a45"]],
-    ["reschedule-move-Friday-True-new",3,["awaiting_reply",null,null,"follow_up","d4392acaadd25953"]],
-    ["reschedule-move-Tuesday-True-old",2,["live",null,null,"reply","a2f84213878e4cf9"]],
-    ["reschedule-move-Tuesday-True-old",3,["awaiting_reply",null,null,"follow_up","7afcc67ae21f9769"]],
-    ["reschedule-move-Tuesday-True-new",2,["live",null,null,"reply","bc35ec9f485a8bf2"]],
-    ["reschedule-move-Tuesday-True-new",3,["awaiting_reply",null,null,"follow_up","a8044a305acd2a23"]],
-    ["reschedule-confirmed-move-Friday-True-old",2,["live",null,null,"reply","1922da98c7627daa"]],
-    ["reschedule-confirmed-move-Friday-True-new",2,["live",null,null,"reply","ebe3d3a95d81fd16"]],
-    ["reschedule-confirmed-move-Tuesday-True-old",2,["live",null,null,"reply","8ba9d741b6c6659e"]],
-    ["reschedule-confirmed-move-Tuesday-True-old",3,["live",null,null,"reply","63cd19b6a367963a"]],
-    ["reschedule-confirmed-move-Tuesday-True-new",2,["live",null,null,"reply","6a72da52ed2d1ff6"]],
-    ["reschedule-confirmed-move-Tuesday-True-new",3,["live",null,null,"reply","3c5b57074e05d186"]],
-    ["reschedule-recap-Friday-True-old",2,["live",null,null,"reply","36bf86576fb7d81c"]],
-    ["reschedule-recap-Friday-True-new",2,["live",null,null,"reply","b1613ff1483c5559"]],
-    ["reschedule-recap-Tuesday-True-old",2,["live",null,null,"reply","e1ce378a2e5b0554"]],
-    ["reschedule-recap-Tuesday-True-new",2,["live",null,null,"reply","b17e9a96f470b18d"]]
+  "A matching acceptance can confirm the outstanding structured invite; cite that invite and the current exchange.": [
+    ["reschedule-move-Friday-True-old",4,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","295f04ee9c351848"]],
+    ["reschedule-move-Tuesday-True-old",4,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","9973fb6840fdb1a0"]],
+    ["reschedule-confirmed-move-Tuesday-True-old",4,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","475c66915b5a9eeb"]],
+    ["reschedule-recap-Tuesday-True-old",4,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","f04bab2248b54403"]]
   ],
-  "An acceptance for the superseded slot does not update the assessment": [
-    ["reschedule-accept-old",4,["meeting_booked","upcoming","2026-12-18T10:00:00","update_crm_stage","171531f92a17e55e"]],
-    ["reschedule-move-Friday-False-old",3,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","58cf7c9a69e4501b"]],
-    ["reschedule-move-Friday-True-old",4,["awaiting_reply",null,null,"follow_up","c3e2492fb6634bad"]],
-    ["reschedule-move-Tuesday-False-old",3,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","8b2fd5a199d2fe61"]],
-    ["reschedule-move-Tuesday-True-old",4,["awaiting_reply",null,null,"follow_up","7afcc67ae21f9769"]],
-    ["reschedule-confirmed-move-Friday-False-old",3,["meeting_booked","upcoming","2026-12-18T10:00:00","update_crm_stage","4a9b8e3622a347f4"]],
-    ["reschedule-confirmed-move-Friday-True-old",4,["meeting_booked","upcoming","2026-12-18T10:00:00","update_crm_stage","ad1a31a1b50f0d4c"]],
-    ["reschedule-confirmed-move-Tuesday-False-old",3,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","e88c0bafa3fee7f6"]],
-    ["reschedule-confirmed-move-Tuesday-True-old",4,["live",null,null,"reply","63cd19b6a367963a"]]
-  ],
-  "Dated acceptance keeps the outstanding invite and live-reply evidence": [
-    ["reschedule-move-Friday-True-new",4,["meeting_booked","upcoming","2026-12-18T10:00:00+00:00","update_crm_stage","be1653a560283b97"]],
-    ["reschedule-move-Tuesday-True-new",4,["meeting_booked","upcoming","2026-12-18T10:00:00+00:00","update_crm_stage","d33e64bc3ab7d2cf"]],
-    ["reschedule-confirmed-move-Tuesday-True-new",4,["meeting_booked","upcoming","2026-12-18T10:00:00+00:00","update_crm_stage","05def2e5c1aea45e"]],
-    ["reschedule-recap-Friday-True-old",4,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","0a1596dbe2c584f4"]],
-    ["reschedule-recap-Tuesday-True-old",4,["meeting_booked","upcoming","2026-12-12T10:00:00+00:00","update_crm_stage","651e19796d9d68b9"]]
-  ],
-  "A recap is evidence, not an answer to a separate agenda request": [
-    ["reschedule-recap-Friday-True-old",3,["live",null,null,"reply","a8b901eb26c4297f"]],
-    ["reschedule-recap-Friday-True-new",3,["live",null,null,"reply","46731ff381f859ee"]],
-    ["reschedule-recap-Tuesday-True-old",3,["live",null,null,"reply","b48b721f70c1b747"]],
-    ["reschedule-recap-Tuesday-True-new",3,["live",null,null,"reply","fa265eb7585f25f7"]],
-    ["reschedule-deadline-date-Friday",2,["live",null,null,"reply","0ca4b8aabb2a745d"]],
-    ["reschedule-deadline-date-Tuesday",2,["live",null,null,"reply","7b210c9e0ae5707e"]],
-    ["reschedule-deadline-weekday-Friday",2,["live",null,null,"reply","410f6b1e2c98a317"]],
-    ["reschedule-deadline-weekday-Tuesday",2,["live",null,null,"reply","d680da1b99b1f732"]],
-    ["reschedule-deadline-preamble-Friday",2,["live",null,null,"reply","461ea98536c30a00"]],
-    ["reschedule-deadline-preamble-Tuesday",2,["live",null,null,"reply","c8bf983966feefaa"]],
-    ["reschedule-deadline-availability-Friday",2,["live",null,null,"reply","ccb5ecf3b03cac8c"]],
-    ["reschedule-deadline-availability-Tuesday",2,["live",null,null,"reply","da1ae5df65fa7e23"]]
-  ],
-  "An unmatched acceptance cannot replace a live agenda reply": [
-    ["reschedule-recap-Friday-True-new",4,["live",null,null,"reply","46731ff381f859ee"]],
-    ["reschedule-recap-Tuesday-True-new",4,["live",null,null,"reply","fa265eb7585f25f7"]],
-    ["reschedule-deadline-date-Friday",3,["live",null,null,"reply","0ca4b8aabb2a745d"]],
-    ["reschedule-deadline-date-Tuesday",3,["live",null,null,"reply","7b210c9e0ae5707e"]],
-    ["reschedule-deadline-weekday-Friday",3,["live",null,null,"reply","410f6b1e2c98a317"]],
-    ["reschedule-deadline-weekday-Tuesday",3,["live",null,null,"reply","d680da1b99b1f732"]],
-    ["reschedule-deadline-preamble-Friday",3,["live",null,null,"reply","461ea98536c30a00"]],
-    ["reschedule-deadline-preamble-Tuesday",3,["live",null,null,"reply","c8bf983966feefaa"]],
-    ["reschedule-deadline-availability-Friday",3,["live",null,null,"reply","ccb5ecf3b03cac8c"]],
-    ["reschedule-deadline-availability-Tuesday",3,["live",null,null,"reply","da1ae5df65fa7e23"]]
+  "Without a matching pending invite, an acceptance leaves the live reply and its current evidence unchanged.": [
+    ["reschedule-move-Friday-True-new",4,["awaiting_reply",null,null,"follow_up","9184427e66070ffc"]],
+    ["reschedule-move-Tuesday-True-new",4,["awaiting_reply",null,null,"follow_up","dd8a626c66efbc79"]],
+    ["reschedule-confirmed-move-Tuesday-True-new",4,["live",null,null,"reply","a2132eb432535d69"]],
+    ["reschedule-recap-Tuesday-True-new",4,["live",null,null,"reply","a78ec977ace9fa47"]],
+    ["reschedule-deadline-date-Tuesday",3,["live",null,null,"reply","1b7280b29eb66975"]],
+    ["reschedule-deadline-weekday-Tuesday",3,["live",null,null,"reply","bec7c742f5159348"]],
+    ["reschedule-deadline-preamble-Tuesday",3,["live",null,null,"reply","45dd08eba3674cb4"]],
+    ["reschedule-deadline-availability-Tuesday",3,["live",null,null,"reply","53888dae96841a75"]],
+    ["reschedule-deadline-availability-to-send-Tuesday",3,["live",null,null,"reply","2068e704f812f4e7"]],
+    ["reschedule-agenda-recap-Tuesday",3,["live",null,null,"reply","5a255482b4bf3e61"]]
   ]
 }

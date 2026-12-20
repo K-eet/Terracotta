@@ -138,6 +138,10 @@ def _reschedule_timelines(dataset: Dataset) -> Iterator[Timeline]:
                 "deadline-availability",
                 "Is the agenda available by Friday 18 December at 10:00?",
             ),
+            (
+                "deadline-availability-to-send",
+                "Are you available to send the agenda by Friday 18 December at 10:00?",
+            ),
         ),
         ("Friday", "Tuesday"),
     ):
@@ -148,6 +152,7 @@ def _reschedule_timelines(dataset: Dataset) -> Iterator[Timeline]:
         ]
     for name, reply in (
         ("preamble", "Thanks. Are you available Friday 18 December at 10:00?"),
+        ("availability", "Would you be available Friday 18 December at 10:00?"),
         (
             "two-offers",
             "Could we do Thursday 17 December at 10:00 or Friday 18 December at 10:00?",
@@ -157,6 +162,22 @@ def _reschedule_timelines(dataset: Dataset) -> Iterator[Timeline]:
             ("inbox", reply, None, None),
             ("sentitems", "Confirmed for Friday 18 December at 10:00.", None, None),
             ("inbox", "Accepted", "meetingAccepted", new),
+        ]
+    for weekday in ("Friday", "Tuesday"):
+        timelines[f"reschedule-agenda-recap-{weekday}"] = [
+            ("inbox", "Could you send an agenda?", None, None),
+            ("sentitems", f"Confirmed for {weekday} 18 December at 10:00.", None, None),
+            ("inbox", "Accepted", "meetingAccepted", new),
+        ]
+        timelines[f"reschedule-move-undated-{weekday}"] = [
+            invite,
+            (
+                "sentitems",
+                f"Confirmed, I've rescheduled to {weekday} 18 December at 10:00.",
+                None,
+                None,
+            ),
+            ("inbox", "Accepted", "meetingAccepted", None),
         ]
     for key, events in timelines.items():
         yield Timeline(

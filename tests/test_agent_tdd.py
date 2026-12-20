@@ -680,7 +680,7 @@ def test_reply_after_cancellation(
 
 
 @pytest.mark.parametrize(
-    ("history", "reschedules", "time_passes", "accepts", "rep_replies", "recap"),
+    ("history", "reschedules", "time_passes", "accepts", "rep_replies"),
     list(
         product(
             (
@@ -697,62 +697,13 @@ def test_reply_after_cancellation(
             ("before_reply", "before_acceptance", "not_yet"),
             ("undated", "original", "different", "unrelated"),
             (False, True),
-            ("",),
         )
     )
     + [
-        ("outreach_only", False, time_passes, accepts, False, "")
+        ("outreach_only", False, time_passes, accepts, False)
         for time_passes, accepts in product(
             ("before_reply", "before_acceptance", "not_yet"),
             ("original", "different", "unrelated"),
-        )
-    ]
-    + [
-        (history, False, time_passes, accepts, rep_replies, recap)
-        for history, time_passes, accepts, recap, rep_replies in product(
-            ("no_invite", "new_slot"),
-            ("not_yet", "before_acceptance"),
-            ("different", "undated"),
-            (
-                "rep_matching",
-                "rep_mismatched",
-                "rep_combined",
-                "prospect_mismatched",
-                "prospect_combined",
-            ),
-            (False, True),
-        )
-    ]
-    + [
-        ("no_invite", False, "not_yet", "proposal", rep_replies, recap)
-        for rep_replies, recap in product(
-            (False, True),
-            (
-                "rep_answers_proposal",
-                "rep_answers_preamble",
-                "rep_answers_two_slots",
-                "rep_other_slot",
-                "rep_mismatched_proposal",
-                "rep_confirms_with_question",
-            ),
-        )
-    ]
-    + [
-        (history, False, "not_yet", accepts, True, recap)
-        for (history, recap), accepts in product(
-            (
-                ("no_invite", "prospect_recap_question"),
-                ("new_slot", "rep_reschedules"),
-            ),
-            ("different", "undated"),
-        )
-    ]
-    + [
-        ("invite", False, "not_yet", accepts, rep_replies, recap)
-        for accepts, rep_replies, recap in product(
-            ("original", "proposal"),
-            (False, True),
-            ("rep_reschedules", "rep_reschedules_correctly", "rep_tentative_move"),
         )
     ],
 )
@@ -763,7 +714,6 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     time_passes: str,
     accepts: str,
     rep_replies: bool,
-    recap: str,
 ) -> None:
     data = dataset.model_copy(deep=True)
     box = data.mailbox.mailboxes[0]
@@ -816,23 +766,6 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
         reply = "Could you send the slides?"
     else:
         reply = "Could you send an agenda?"
-    if recap == "prospect_combined":
-        reply = "Confirmed for Tuesday 18 December at 10:00. " + reply
-    if recap in {
-        "rep_answers_proposal",
-        "rep_answers_preamble",
-        "rep_answers_two_slots",
-        "rep_other_slot",
-        "rep_mismatched_proposal",
-        "rep_confirms_with_question",
-    }:
-        reply = "Are you free Friday 18 December at 10:00?"
-        if recap == "rep_confirms_with_question":
-            reply += " Could you send an agenda?"
-        elif recap == "rep_answers_preamble":
-            reply = "Thanks. " + reply
-        elif recap == "rep_answers_two_slots":
-            reply = "Could we do Thursday 17 December at 16:00 or Friday 18 December at 10:00?"
     box.value.append(
         template.model_copy(
             update={
@@ -866,78 +799,22 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
                 }
             )
         )
-    if recap and recap != "prospect_combined":
-        weekday = "Friday" if recap == "rep_matching" else "Tuesday"
-        confirmation = f"Confirmed for {weekday} 18 December at 10:00."
-        if recap.startswith("rep_answers_") or recap == "rep_confirms_with_question":
-            confirmation = "Confirmed for Friday 18 December at 10:00."
-        elif recap == "rep_other_slot":
-            confirmation = "Confirmed for Saturday 19 December at 10:00."
-        if recap == "rep_combined":
-            confirmation += " Could you send an agenda?"
-        elif recap == "prospect_recap_question":
-            confirmation += " Could you send the slides?"
-        elif recap.startswith("rep_reschedules"):
-            move_day = "Friday" if recap == "rep_reschedules_correctly" else "Tuesday"
-            confirmation = (
-                f"Confirmed, I've rescheduled to {move_day} 18 December at 10:00."
-            )
-        elif recap == "rep_tentative_move":
-            confirmation = (
-                "Confirmed for Friday 18 December at 10:00. Could we move the call?"
-            )
-        box.value.append(
-            template.model_copy(
-                update={
-                    "id": "written-recap",
-                    "parentFolderId": sent_items if recap.startswith("rep_") else inbox,
-                    "sentDateTime": sent + timedelta(minutes=len(box.value)),
-                    "meetingMessageType": None,
-                    "subject": "Re: Meeting",
-                    "body": template.body.model_copy(update={"content": confirmation}),
-                }
-            )
-        )
-
     if time_passes == "before_acceptance":
         sent += timedelta(days=3)
     (before,) = assess(data, as_of=sent.date(), rules=Rules())
-    rep_books = recap.startswith("rep_answers_") or recap in {
-        "rep_other_slot",
-        "rep_reschedules_correctly",
-    }
-    if rep_books:
-        assert before.meeting_disposition == "upcoming"
-        assert before.extracted.meeting == datetime(
-            2026, 12, 19 if recap == "rep_other_slot" else 18, 10
-        )
-        assert before.next_action.action == "update_crm_stage"
-    else:
-        assert before.next_action.action == (
-            "follow_up"
-            if (rep_replies or outreach_only) and recap != "prospect_recap_question"
-            else "reply"
-        )
+    assert before.next_action.action == (
+        "follow_up" if rep_replies or outreach_only else "reply"
+    )
 
     start = {
         "undated": None,
         "original": original,
         "different": different,
         "unrelated": unrelated,
-        "proposal": GraphTime(
-            dateTime=datetime(2026, 12, 18, 10, tzinfo=UTC), timeZone="UTC"
-        ),
     }[accepts]
     calendar_event("meetingAccepted", start)
     (after,) = assess(data, as_of=sent.date(), rules=Rules())
-    if recap == "rep_reschedules_correctly" and accepts == "original":
-        assert after == before
-        return
-    if (
-        outreach_only
-        or rep_books
-        or (recap == "rep_reschedules" and accepts == "proposal")
-    ):
+    if outreach_only:
         assert start is not None
         assert after.status == "meeting_booked"
         assert after.extracted.meeting == start.dateTime
@@ -952,7 +829,6 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
     if (
         pending_slot is not None
         and not reschedules
-        and recap != "rep_reschedules"
         and time_passes == "not_yet"
         and accepts in {"undated", pending_slot}
     ):
@@ -969,91 +845,14 @@ def test_calendar_acceptance_only_supersedes_reply_with_pending_invite(
         assert after.meeting_disposition == "upcoming"
         assert after.extracted.meeting == accepted_start.dateTime
         assert after.next_action.action == "update_crm_stage"
-        assert [
-            item.source_id
-            for item in after.evidence[
-                -(3 + rep_replies + bool(recap and recap != "prospect_combined")) :
-            ]
-        ] == [
+        assert [item.source_id for item in after.evidence[-(3 + rep_replies) :]] == [
             "event-0" if history in {"invite", "undated_invite"} else "event-2",
             "prospect-reply",
             *(["rep-reply"] if rep_replies else []),
-            *(["written-recap"] if recap and recap != "prospect_combined" else []),
             f"event-{len(box.value) - 1}",
         ]
     else:
         assert after == before
-
-
-@pytest.mark.parametrize(
-    ("timeline", "action"),
-    [
-        (
-            [
-                ("inbox", "Could you send an agenda?"),
-                ("sentitems", "Confirmed for Tuesday 18 December at 10:00."),
-            ],
-            "reply",
-        ),
-        (
-            [
-                ("inbox", "Could you send an agenda?"),
-                ("sentitems", "Thanks for your note."),
-                ("sentitems", "Confirmed for Friday 18 December at 10:00."),
-            ],
-            "follow_up",
-        ),
-        (
-            [
-                (
-                    "inbox",
-                    "Confirmed for Tuesday 18 December at 10:00. Could you send an agenda?",
-                )
-            ],
-            "reply",
-        ),
-    ],
-)
-def test_written_recap_does_not_displace_agenda_request(
-    dataset: Dataset, timeline: list[tuple[str, str]], action: str
-) -> None:
-    data = dataset.model_copy(deep=True)
-    box = data.mailbox.mailboxes[0]
-    data.mailbox.mailboxes = [box]
-    template = box.value[0]
-    folders: dict[str, str] = {f.wellKnownName: f.id for f in box.mailFolders}
-    sent = datetime(2026, 12, 10, 10, tzinfo=UTC)
-    box.value = [
-        template.model_copy(
-            update={
-                "id": f"message-{index}",
-                "parentFolderId": folders[folder],
-                "sentDateTime": sent + timedelta(minutes=index),
-                "meetingMessageType": None,
-                "subject": "Re: Meeting",
-                "body": template.body.model_copy(update={"content": body}),
-            }
-        )
-        for index, (folder, body) in enumerate(timeline)
-    ]
-    (before,) = assess(data, as_of=sent.date(), rules=Rules())
-    assert before.next_action.action == action
-    assert any("send an agenda" in item.excerpt for item in before.evidence)
-    box.value.append(
-        template.model_copy(
-            update={
-                "id": "unmatched-acceptance",
-                "parentFolderId": folders["inbox"],
-                "sentDateTime": sent + timedelta(minutes=len(timeline)),
-                "meetingMessageType": "meetingAccepted",
-                "startDateTime": GraphTime(
-                    dateTime=datetime(2026, 12, 18, 10, tzinfo=UTC), timeZone="UTC"
-                ),
-            }
-        )
-    )
-    (after,) = assess(data, as_of=sent.date(), rules=Rules())
-    assert after == before
 
 
 def test_dated_acceptance_can_replace_an_undated_booking_after_cancellation(
